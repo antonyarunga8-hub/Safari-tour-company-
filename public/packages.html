@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Safari Packages | Wild Safari Tours</title>
+    <meta name="description" content="Explore our curated selection of premium African safari packages across Tanzania, Kenya, Rwanda, and more.">
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
+    
+    <link rel="stylesheet" href="/assets/css/style.css">
+    
+    <!-- Import Map for ES Modules -->
+    <script type="importmap">
+    {
+      "imports": {
+        "firebase/app": "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js",
+        "firebase/auth": "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js",
+        "firebase/firestore": "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js",
+        "firebase/storage": "https://www.gstatic.com/firebasejs/10.8.0/firebase-storage.js"
+      }
+    }
+    </script>
+</head>
+<body>
+    <!-- NAVIGATION -->
+    <header class="site-header">
+        <nav class="navbar container">
+            <a href="/" class="logo">
+                <span class="logo-text">Wild Safari Tours</span>
+            </a>
+            
+            <button class="mobile-menu-toggle" aria-label="Toggle menu">
+                <span class="hamburger"></span>
+            </button>
+            
+            <div class="nav-links">
+                <a href="/">Home</a>
+                <a href="/packages.html" class="active">Packages</a>
+                <a href="/destinations.html">Destinations</a>
+                <a href="/about.html">About Us</a>
+                <a href="/contact.html">Contact</a>
+            </div>
+            
+            <div class="nav-auth">
+                <button id="nav-login-btn" class="btn btn-outline">Login</button>
+                <div id="nav-user-menu" class="user-menu hidden">
+                    <span id="nav-username" class="username"></span>
+                    <div class="dropdown">
+                        <a href="/profile.html">My Profile</a>
+                        <a href="/bookings.html">My Bookings</a>
+                        <button id="nav-logout-btn">Logout</button>
+                    </div>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <!-- PAGE HEADER -->
+    <section class="page-header" style="background-image: linear-gradient(rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.5)), url('/assets/images/wildebeest-migration.jpg');">
+        <div class="container text-center">
+            <h1>Safari Packages</h1>
+            <p class="subtitle">Find your perfect African adventure</p>
+            <div class="breadcrumb">
+                <a href="/">Home</a> &gt; <span>Packages</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- MAIN CONTENT -->
+    <main class="packages-page container section">
+        
+        <!-- SEARCH & FILTER SECTION -->
+        <section class="filters-section">
+            <div class="search-bar">
+                <span class="search-icon">🔍</span>
+                <input type="text" id="search-input" placeholder="Search packages, destinations...">
+            </div>
+            
+            <div class="filter-controls">
+                <select id="filter-destination" class="filter-dropdown">
+                    <option value="">All Destinations</option>
+                    <option value="Serengeti Tanzania">Serengeti Tanzania</option>
+                    <option value="Masai Mara Kenya">Masai Mara Kenya</option>
+                    <option value="Amboseli Kenya">Amboseli Kenya</option>
+                    <option value="Zanzibar">Zanzibar</option>
+                    <option value="Rwanda">Rwanda</option>
+                </select>
+                
+                <select id="filter-duration" class="filter-dropdown">
+                    <option value="">All Durations</option>
+                    <option value="1-4">1-4 Days</option>
+                    <option value="5-7">5-7 Days</option>
+                    <option value="8-10">8-10 Days</option>
+                    <option value="11+">10+ Days</option>
+                </select>
+                
+                <select id="filter-price" class="filter-dropdown">
+                    <option value="">All Prices</option>
+                    <option value="0-1500">Under $1,500</option>
+                    <option value="1500-2500">$1,500-$2,500</option>
+                    <option value="2500-4000">$2,500-$4,000</option>
+                    <option value="4000+">$4,000+</option>
+                </select>
+                
+                <select id="sort-by" class="filter-dropdown">
+                    <option value="rating-desc">Sort by: Rating (High to Low)</option>
+                    <option value="price-asc">Price (Low to High)</option>
+                    <option value="price-desc">Price (High to Low)</option>
+                    <option value="duration-asc">Duration (Short to Long)</option>
+                    <option value="newest">Newest</option>
+                </select>
+            </div>
+            
+            <div id="active-filters" class="active-filters"></div>
+            
+            <div class="results-count">
+                <p>Showing <span id="packages-count">0</span> packages</p>
+            </div>
+        </section>
+
+        <!-- PACKAGES GRID -->
+        <section class="packages-grid-section">
+            <!-- Loading State -->
+            <div id="packages-loading" class="packages-grid">
+                <!-- Skeleton cards -->
+                <div class="skeleton-card"></div>
+                <div class="skeleton-card"></div>
+                <div class="skeleton-card"></div>
+                <div class="skeleton-card"></div>
+                <div class="skeleton-card"></div>
+                <div class="skeleton-card"></div>
+            </div>
+            
+            <!-- Grid Container -->
+            <div id="packages-grid" class="packages-grid hidden">
+                <!-- Cards will be injected by packages.js -->
+            </div>
+            
+            <!-- No Results State -->
+            <div id="no-results" class="no-results hidden">
+                <h3>No packages found</h3>
+                <p>Try adjusting your filters or search term to find what you're looking for.</p>
+                <button id="clear-all-filters" class="btn btn-primary">Clear All Filters</button>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="site-footer">
+        <div class="container footer-content">
+            <div class="footer-col">
+                <a href="/" class="logo">
+                    <span class="logo-text">Wild Safari Tours</span>
+                </a>
+                <p>Your premier partner for authentic, unforgettable African safari experiences.</p>
+            </div>
+            <div class="footer-col">
+                <h3>Quick Links</h3>
+                <ul>
+                    <li><a href="/about.html">About Us</a></li>
+                    <li><a href="/packages.html">Safari Packages</a></li>
+                    <li><a href="/destinations.html">Destinations</a></li>
+                    <li><a href="/faq.html">FAQ</a></li>
+                </ul>
+            </div>
+            <div class="footer-col">
+                <h3>Contact Us</h3>
+                <p>Email: info@wildsafaritours.com</p>
+                <p>Phone: +254 700 000 000</p>
+            </div>
+        </div>
+        <div class="footer-bottom text-center">
+            <p>&copy; 2026 Wild Safari Tours. All rights reserved.</p>
+        </div>
+    </footer>
+
+    <!-- AUTH MODAL -->
+    <div id="auth-modal" class="modal hidden">
+        <div class="modal-content">
+            <span class="close-modal">&times;</span>
+            <div class="auth-form-container">
+                <h2>Login</h2>
+                <form id="login-form">
+                    <input type="email" placeholder="Email" required>
+                    <input type="password" placeholder="Password" required>
+                    <button type="submit" class="btn btn-primary full-width">Login</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST CONTAINER -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- Scripts -->
+    <script type="module" src="/assets/js/main.js"></script>
+    <script type="module" src="/assets/js/packages.js"></script>
+</body>
+</html>

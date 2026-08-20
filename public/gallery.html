@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Safari Gallery | Wild Safari Tours</title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- CSS -->
+    <link rel="stylesheet" href="./assets/css/style.css">
+    
+    <!-- Firebase Importmap -->
+    <script type="importmap">
+      {
+        "imports": {
+          "firebase/app": "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js",
+          "firebase/auth": "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js",
+          "firebase/firestore": "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js",
+          "firebase/storage": "https://www.gstatic.com/firebasejs/10.8.0/firebase-storage.js",
+          "firebase/functions": "https://www.gstatic.com/firebasejs/10.8.0/firebase-functions.js"
+        }
+      }
+    </script>
+</head>
+<body>
+    <!-- NAVIGATION -->
+    <nav class="main-nav solid-nav">
+        <div class="nav-container">
+            <a href="index.html" class="logo">
+                <h1>Wild Safari Tours</h1>
+            </a>
+            <div class="nav-links">
+                <a href="index.html">Home</a>
+                <a href="destinations.html">Destinations</a>
+                <a href="gallery.html" class="active">Gallery</a>
+                <a href="reviews.html">Reviews</a>
+                <a href="about.html">About</a>
+                <a href="contact.html">Contact</a>
+            </div>
+            <div class="auth-section">
+                <button id="login-btn" class="btn btn-outline">Log In</button>
+                <div id="user-menu" class="hidden">
+                    <span id="user-name"></span>
+                    <button id="logout-btn" class="btn btn-text">Log Out</button>
+                </div>
+            </div>
+            <button class="mobile-menu-btn" aria-label="Toggle menu">
+                <span></span><span></span><span></span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- PAGE HEADER -->
+    <header class="page-header animate-on-scroll">
+        <div class="container">
+            <h1>Safari Gallery</h1>
+            <p class="subtitle">Stunning moments captured in the wild</p>
+            <div class="breadcrumb">
+                <a href="index.html">Home</a> &gt; <span>Gallery</span>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <!-- FILTER TAGS -->
+        <section class="gallery-filters container animate-on-scroll">
+            <div class="filter-group">
+                <button class="filter-btn active" data-filter="all">All</button>
+                <button class="filter-btn" data-filter="wildlife">Wildlife</button>
+                <button class="filter-btn" data-filter="landscape">Landscape</button>
+                <button class="filter-btn" data-filter="safari">Safari</button>
+                <button class="filter-btn" data-filter="birds">Birds</button>
+                <button class="filter-btn" data-filter="culture">Culture</button>
+            </div>
+        </section>
+
+        <!-- GALLERY GRID -->
+        <section class="gallery-section container">
+            <!-- Loading State -->
+            <div id="gallery-loading" class="gallery-grid skeleton-grid">
+                <!-- Skeleton items injected via JS initially if needed -->
+                <div class="skeleton-item"></div>
+                <div class="skeleton-item"></div>
+                <div class="skeleton-item"></div>
+                <div class="skeleton-item"></div>
+            </div>
+            
+            <div id="gallery-grid" class="gallery-grid hidden">
+                <!-- Items will be generated via JS -->
+            </div>
+        </section>
+    </main>
+
+    <!-- LIGHTBOX -->
+    <div id="lightbox" class="lightbox hidden">
+        <button class="lightbox-close" aria-label="Close lightbox">&times;</button>
+        <div class="lightbox-content">
+            <button class="lightbox-prev" aria-label="Previous image">&lt;</button>
+            <figure class="lightbox-figure">
+                <img id="lightbox-img" src="" alt="Gallery Image">
+                <figcaption id="lightbox-caption"></figcaption>
+            </figure>
+            <button class="lightbox-next" aria-label="Next image">&gt;</button>
+        </div>
+        <div class="lightbox-counter"><span id="lightbox-current">1</span> / <span id="lightbox-total">12</span></div>
+    </div>
+
+    <!-- FOOTER -->
+    <footer class="main-footer">
+        <div class="footer-container">
+            <div class="footer-about">
+                <h3>Wild Safari Tours</h3>
+                <p>Crafting unforgettable African safari experiences since 2010.</p>
+            </div>
+            <div class="footer-links">
+                <h4>Quick Links</h4>
+                <ul>
+                    <li><a href="about.html">About Us</a></li>
+                    <li><a href="destinations.html">Destinations</a></li>
+                    <li><a href="gallery.html">Gallery</a></li>
+                    <li><a href="contact.html">Contact</a></li>
+                </ul>
+            </div>
+            <div class="footer-contact">
+                <h4>Contact Us</h4>
+                <p>Email: info@wildsafaritours.com</p>
+                <p>Phone: +254 700 000 000</p>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <p>&copy; 2026 Wild Safari Tours. All rights reserved.</p>
+        </div>
+    </footer>
+
+    <!-- AUTH MODAL -->
+    <div id="auth-modal" class="modal hidden">
+        <!-- Auth content managed by main.js -->
+    </div>
+
+    <!-- TOAST CONTAINER -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- Scripts -->
+    <script type="module" src="./assets/js/main.js"></script>
+    <script type="module" src="./assets/js/gallery.js"></script>
+</body>
+</html>

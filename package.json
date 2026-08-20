@@ -1,0 +1,15 @@
+{
+  "name": "wild-safari-tours",
+  "version": "1.0.0",
+  "description": "Safari tour booking platform powered by Firebase",
+  "scripts": {
+    "dev": "firebase emulators:start",
+    "deploy": "firebase deploy",
+    "deploy:hosting": "firebase deploy --only hosting",
+    "deploy:functions": "firebase deploy --only functions",
+    "deploy:rules": "firebase deploy --only firestore:rules,storage:rules",
+    "seed": "node scripts/seed-data.js",
+    "setup-admin": "node scripts/setup-admin.js"
+  },
+  "engines": { "node": "20" }
+}

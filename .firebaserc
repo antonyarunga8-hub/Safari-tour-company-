@@ -1,0 +1,8 @@
+{
+  "projects": {
+    "default": "wild-safari-dev",
+    "dev": "wild-safari-dev",
+    "staging": "wild-safari-staging",
+    "production": "wild-safari-prod"
+  }
+}

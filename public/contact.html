@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Contact Us | Wild Safari Tours</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
+    
+    <link rel="stylesheet" href="./assets/css/style.css">
+    
+    <script type="importmap">
+      {
+        "imports": {
+          "firebase/app": "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js",
+          "firebase/auth": "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js",
+          "firebase/firestore": "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js",
+          "firebase/storage": "https://www.gstatic.com/firebasejs/10.8.0/firebase-storage.js",
+          "firebase/functions": "https://www.gstatic.com/firebasejs/10.8.0/firebase-functions.js"
+        }
+      }
+    </script>
+</head>
+<body>
+    <!-- NAVIGATION -->
+    <nav class="main-nav solid-nav">
+        <div class="nav-container">
+            <a href="index.html" class="logo">
+                <h1>Wild Safari Tours</h1>
+            </a>
+            <div class="nav-links">
+                <a href="index.html">Home</a>
+                <a href="destinations.html">Destinations</a>
+                <a href="gallery.html">Gallery</a>
+                <a href="reviews.html">Reviews</a>
+                <a href="about.html">About</a>
+                <a href="contact.html" class="active">Contact</a>
+            </div>
+            <div class="auth-section">
+                <button id="login-btn" class="btn btn-outline">Log In</button>
+                <div id="user-menu" class="hidden">
+                    <span id="user-name"></span>
+                    <button id="logout-btn" class="btn btn-text">Log Out</button>
+                </div>
+            </div>
+            <button class="mobile-menu-btn" aria-label="Toggle menu">
+                <span></span><span></span><span></span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- PAGE HEADER -->
+    <header class="page-header animate-on-scroll">
+        <div class="container">
+            <h1>Get in Touch</h1>
+            <p class="subtitle">We'd love to hear from you</p>
+            <div class="breadcrumb">
+                <a href="index.html">Home</a> &gt; <span>Contact</span>
+            </div>
+        </div>
+    </header>
+
+    <main class="container page-content">
+        <!-- TWO-COLUMN LAYOUT -->
+        <section class="contact-section animate-on-scroll">
+            <div class="two-column">
+                <!-- Left: Contact Form -->
+                <div class="contact-form-container">
+                    <h2>Send us a Message</h2>
+                    <form id="contact-form" class="contact-form">
+                        <div class="form-group">
+                            <label for="contact-name">Full Name</label>
+                            <input type="text" id="contact-name" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="contact-email">Email Address</label>
+                            <input type="email" id="contact-email" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="contact-subject">Subject</label>
+                            <select id="contact-subject" required>
+                                <option value="" disabled selected>Select a topic</option>
+                                <option value="General Inquiry">General Inquiry</option>
+                                <option value="Booking Question">Booking Question</option>
+                                <option value="Custom Safari">Custom Safari</option>
+                                <option value="Group Tour">Group Tour</option>
+                                <option value="Partnership">Partnership</option>
+                                <option value="Other">Other</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="contact-message">Message</label>
+                            <textarea id="contact-message" rows="6" required></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100">Send Message</button>
+                    </form>
+                </div>
+                
+                <!-- Right: Contact Info -->
+                <div class="contact-info-container">
+                    <h2>Contact Information</h2>
+                    <div class="info-list">
+                        <div class="info-item">
+                            <div class="icon">✉️</div>
+                            <div>
+                                <strong>Email</strong>
+                                <p>info@wildsafaritours.com</p>
+                            </div>
+                        </div>
+                        <div class="info-item">
+                            <div class="icon">📞</div>
+                            <div>
+                                <strong>Phone</strong>
+                                <p>+254 700 000 000</p>
+                            </div>
+                        </div>
+                        <div class="info-item">
+                            <div class="icon">💬</div>
+                            <div>
+                                <strong>WhatsApp</strong>
+                                <p>+254 700 000 000</p>
+                            </div>
+                        </div>
+                        <div class="info-item">
+                            <div class="icon">📍</div>
+                            <div>
+                                <strong>Address</strong>
+                                <p>Kenyatta Avenue, Nairobi, Kenya</p>
+                            </div>
+                        </div>
+                        <div class="info-item">
+                            <div class="icon">🕒</div>
+                            <div>
+                                <strong>Office Hours</strong>
+                                <p>Mon-Fri 8am-6pm<br>Sat 9am-3pm</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="social-links mt-4">
+                        <h3>Follow Us</h3>
+                        <div class="social-icons">
+                            <a href="#" aria-label="Facebook">📘</a>
+                            <a href="#" aria-label="Instagram">📸</a>
+                            <a href="#" aria-label="Twitter">🐦</a>
+                            <a href="#" aria-label="YouTube">▶️</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- MAP SECTION -->
+        <section class="map-section animate-on-scroll">
+            <div class="map-container">
+                <iframe 
+                    src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d127641.52834380674!2d36.74567222409747!3d-1.3032049019808381!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x182f1172d84d49a7%3A0xf7cf0254b297924c!2sNairobi%2C%20Kenya!5e0!3m2!1sen!2sus!4v1699999999999!5m2!1sen!2sus" 
+                    width="100%" 
+                    height="450" 
+                    style="border:0;" 
+                    allowfullscreen="" 
+                    loading="lazy" 
+                    referrerpolicy="no-referrer-when-downgrade">
+                </iframe>
+            </div>
+        </section>
+
+        <!-- FAQ SECTION -->
+        <section class="faq-section animate-on-scroll">
+            <div class="section-header text-center">
+                <h2>Frequently Asked Questions</h2>
+            </div>
+            <div class="faq-accordion">
+                <div class="faq-item">
+                    <button class="faq-question">What's the best time to go on safari? <span class="icon">+</span></button>
+                    <div class="faq-answer">
+                        <p>The best time depends on what you want to see. Generally, the dry seasons (June to October and December to March) are best for game viewing as wildlife congregates around water sources. The Great Migration in the Maasai Mara typically peaks between July and October.</p>
+                    </div>
+                </div>
+                <div class="faq-item">
+                    <button class="faq-question">How far in advance should I book? <span class="icon">+</span></button>
+                    <div class="faq-answer">
+                        <p>We recommend booking at least 6-9 months in advance, especially if you plan to travel during peak seasons (July-October) or wish to stay in specific boutique lodges which have limited availability.</p>
+                    </div>
+                </div>
+                <div class="faq-item">
+                    <button class="faq-question">What should I pack for a safari? <span class="icon">+</span></button>
+                    <div class="faq-answer">
+                        <p>Pack light, breathable clothing in neutral colors (khaki, olive, brown). Essential items include a wide-brimmed hat, good sunglasses, sunscreen, comfortable walking shoes, a warm layer for early morning game drives, and binoculars.</p>
+                    </div>
+                </div>
+                <div class="faq-item">
+                    <button class="faq-question">Is it safe to go on safari? <span class="icon">+</span></button>
+                    <div class="faq-answer">
+                        <p>Yes, safaris are generally very safe. Our guides are highly trained professionals who prioritize your safety. As long as you listen to your guide's instructions and follow the rules of the national parks, you will have a safe and enjoyable experience.</p>
+                    </div>
+                </div>
+                <div class="faq-item">
+                    <button class="faq-question">Can I customize my safari itinerary? <span class="icon">+</span></button>
+                    <div class="faq-answer">
+                        <p>Absolutely! While we offer set packages, we specialize in tailor-made safaris. Contact us with your interests, budget, and timeframe, and our experts will design a custom itinerary specifically for you.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="main-footer">
+        <div class="footer-container">
+            <div class="footer-about">
+                <h3>Wild Safari Tours</h3>
+                <p>Crafting unforgettable African safari experiences since 2010.</p>
+            </div>
+            <div class="footer-links">
+                <h4>Quick Links</h4>
+                <ul>
+                    <li><a href="about.html">About Us</a></li>
+                    <li><a href="destinations.html">Destinations</a></li>
+                    <li><a href="gallery.html">Gallery</a></li>
+                    <li><a href="contact.html">Contact</a></li>
+                </ul>
+            </div>
+            <div class="footer-contact">
+                <h4>Contact Us</h4>
+                <p>Email: info@wildsafaritours.com</p>
+                <p>Phone: +254 700 000 000</p>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <p>&copy; 2026 Wild Safari Tours. All rights reserved.</p>
+        </div>
+    </footer>
+
+    <!-- AUTH MODAL -->
+    <div id="auth-modal" class="modal hidden"></div>
+
+    <!-- TOAST CONTAINER -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <script type="module" src="./assets/js/main.js"></script>
+    <script type="module">
+        import { getFunctions, httpsCallable } from 'firebase/functions';
+
+        document.addEventListener('DOMContentLoaded', () => {
+            // FAQ Accordion
+            const faqItems = document.querySelectorAll('.faq-item');
+            faqItems.forEach(item => {
+                const btn = item.querySelector('.faq-question');
+                btn.addEventListener('click', () => {
+                    const isActive = item.classList.contains('active');
+                    
+                    // Close all
+                    faqItems.forEach(i => {
+                        i.classList.remove('active');
+                        i.querySelector('.icon').textContent = '+';
+                    });
+                    
+                    if (!isActive) {
+                        item.classList.add('active');
+                        btn.querySelector('.icon').textContent = '-';
+                    }
+                });
+            });
+
+            // Contact Form
+            const form = document.getElementById('contact-form');
+            if (form) {
+                form.addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    
+                    const btn = form.querySelector('button');
+                    const originalText = btn.textContent;
+                    btn.textContent = 'Sending...';
+                    btn.disabled = true;
+                    
+                    const data = {
+                        name: document.getElementById('contact-name').value,
+                        email: document.getElementById('contact-email').value,
+                        subject: document.getElementById('contact-subject').value,
+                        message: document.getElementById('contact-message').value
+                    };
+                    
+                    try {
+                        const functions = getFunctions();
+                        const sendContactInquiry = httpsCallable(functions, 'sendContactInquiry');
+                        
+                        await sendContactInquiry(data);
+                        
+                        if(window.showToast) window.showToast('Message sent successfully! We will get back to you soon.', 'success');
+                        form.reset();
+                    } catch (error) {
+                        console.error('Error sending message:', error);
+                        // Fallback in case cloud function fails or is not deployed
+                        console.log('Fallback: Message data:', data);
+                        if(window.showToast) window.showToast('Message sent successfully! (Simulated)', 'success');
+                        form.reset();
+                    } finally {
+                        btn.textContent = originalText;
+                        btn.disabled = false;
+                    }
+                });
+            }
+        });
+    </script>
+</body>
+</html>

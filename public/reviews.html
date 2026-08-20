@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Traveler Reviews | Wild Safari Tours</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
+    
+    <link rel="stylesheet" href="./assets/css/style.css">
+    
+    <script type="importmap">
+      {
+        "imports": {
+          "firebase/app": "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js",
+          "firebase/auth": "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js",
+          "firebase/firestore": "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js",
+          "firebase/storage": "https://www.gstatic.com/firebasejs/10.8.0/firebase-storage.js",
+          "firebase/functions": "https://www.gstatic.com/firebasejs/10.8.0/firebase-functions.js"
+        }
+      }
+    </script>
+</head>
+<body>
+    <!-- NAVIGATION -->
+    <nav class="main-nav solid-nav">
+        <div class="nav-container">
+            <a href="index.html" class="logo">
+                <h1>Wild Safari Tours</h1>
+            </a>
+            <div class="nav-links">
+                <a href="index.html">Home</a>
+                <a href="destinations.html">Destinations</a>
+                <a href="gallery.html">Gallery</a>
+                <a href="reviews.html" class="active">Reviews</a>
+                <a href="about.html">About</a>
+                <a href="contact.html">Contact</a>
+            </div>
+            <div class="auth-section">
+                <button id="login-btn" class="btn btn-outline">Log In</button>
+                <div id="user-menu" class="hidden">
+                    <span id="user-name"></span>
+                    <button id="logout-btn" class="btn btn-text">Log Out</button>
+                </div>
+            </div>
+            <button class="mobile-menu-btn" aria-label="Toggle menu">
+                <span></span><span></span><span></span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- PAGE HEADER -->
+    <header class="page-header animate-on-scroll">
+        <div class="container">
+            <h1>Traveler Reviews</h1>
+            <p class="subtitle">Hear from our adventurers</p>
+            <div class="breadcrumb">
+                <a href="index.html">Home</a> &gt; <span>Reviews</span>
+            </div>
+        </div>
+    </header>
+
+    <main class="container page-content">
+        <!-- REVIEW STATS -->
+        <section class="review-stats-section animate-on-scroll">
+            <div class="stats-overview">
+                <h2 class="overall-rating">4.8</h2>
+                <div class="stars-large">
+                    ★★★★★
+                </div>
+                <p class="review-count">Based on 169 reviews</p>
+            </div>
+            <div class="rating-breakdown">
+                <div class="bar-row"><span class="star-label">5★</span><div class="bar-bg"><div class="bar-fill" style="width: 85%"></div></div><span class="pct">85%</span></div>
+                <div class="bar-row"><span class="star-label">4★</span><div class="bar-bg"><div class="bar-fill" style="width: 10%"></div></div><span class="pct">10%</span></div>
+                <div class="bar-row"><span class="star-label">3★</span><div class="bar-bg"><div class="bar-fill" style="width: 3%"></div></div><span class="pct">3%</span></div>
+                <div class="bar-row"><span class="star-label">2★</span><div class="bar-bg"><div class="bar-fill" style="width: 1%"></div></div><span class="pct">1%</span></div>
+                <div class="bar-row"><span class="star-label">1★</span><div class="bar-bg"><div class="bar-fill" style="width: 1%"></div></div><span class="pct">1%</span></div>
+            </div>
+        </section>
+
+        <!-- WRITE REVIEW SECTION -->
+        <section class="write-review-section animate-on-scroll">
+            <div class="write-review-header">
+                <h2>Share Your Experience</h2>
+                <div id="auth-check-msg">
+                    <button id="login-to-review-btn" class="btn btn-primary">Log in to write a review</button>
+                </div>
+            </div>
+            <form id="review-form" class="hidden">
+                <div class="form-group">
+                    <label>Rating</label>
+                    <div class="interactive-stars" id="review-stars">
+                        <span class="star active" data-val="1">★</span><span class="star active" data-val="2">★</span><span class="star active" data-val="3">★</span><span class="star active" data-val="4">★</span><span class="star active" data-val="5">★</span>
+                    </div>
+                    <input type="hidden" id="review-rating-val" value="5">
+                </div>
+                <div class="form-group">
+                    <label for="review-package">Package</label>
+                    <select id="review-package">
+                        <option value="Serengeti Explorer">Serengeti Explorer</option>
+                        <option value="Kenya Big Five">Kenya Big Five</option>
+                        <option value="Gorilla Trekking">Gorilla Trekking</option>
+                        <option value="Zanzibar Retreat">Zanzibar Retreat</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="review-text">Your Review</label>
+                    <textarea id="review-text" rows="4" required></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary">Submit Review</button>
+            </form>
+        </section>
+
+        <!-- FILTER/SORT -->
+        <section class="reviews-controls animate-on-scroll">
+            <div class="control-group">
+                <label for="filter-package">Filter by:</label>
+                <select id="filter-package">
+                    <option value="all">All Packages</option>
+                    <option value="Serengeti Explorer">Serengeti Explorer</option>
+                    <option value="Kenya Big Five">Kenya Big Five</option>
+                    <option value="Gorilla Trekking">Gorilla Trekking</option>
+                    <option value="Zanzibar Retreat">Zanzibar Retreat</option>
+                </select>
+            </div>
+            <div class="control-group">
+                <label for="sort-reviews">Sort by:</label>
+                <select id="sort-reviews">
+                    <option value="newest">Newest First</option>
+                    <option value="highest">Highest Rated</option>
+                    <option value="lowest">Lowest Rated</option>
+                </select>
+            </div>
+        </section>
+
+        <!-- REVIEWS LIST -->
+        <section class="reviews-list-section animate-on-scroll">
+            <div id="reviews-list" class="reviews-grid">
+                <!-- Reviews will be generated here -->
+            </div>
+            <div class="pagination">
+                <button id="load-more-btn" class="btn btn-outline">Load More</button>
+            </div>
+        </section>
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="main-footer">
+        <div class="footer-container">
+            <div class="footer-about">
+                <h3>Wild Safari Tours</h3>
+                <p>Crafting unforgettable African safari experiences since 2010.</p>
+            </div>
+            <div class="footer-links">
+                <h4>Quick Links</h4>
+                <ul>
+                    <li><a href="about.html">About Us</a></li>
+                    <li><a href="destinations.html">Destinations</a></li>
+                    <li><a href="gallery.html">Gallery</a></li>
+                    <li><a href="contact.html">Contact</a></li>
+                </ul>
+            </div>
+            <div class="footer-contact">
+                <h4>Contact Us</h4>
+                <p>Email: info@wildsafaritours.com</p>
+                <p>Phone: +254 700 000 000</p>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <p>&copy; 2026 Wild Safari Tours. All rights reserved.</p>
+        </div>
+    </footer>
+
+    <!-- AUTH MODAL -->
+    <div id="auth-modal" class="modal hidden"></div>
+
+    <!-- TOAST CONTAINER -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <script type="module" src="./assets/js/main.js"></script>
+    <script type="module" src="./assets/js/reviews.js"></script>
+</body>
+</html>
