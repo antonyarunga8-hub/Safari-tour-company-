@@ -3,6 +3,8 @@
     "public": "public",
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
     "rewrites": [
+      { "source": "/login", "destination": "/login.html" },
+      { "source": "/signup", "destination": "/signup.html" },
       { "source": "/packages/**", "destination": "/packages.html" },
       { "source": "/package/**", "destination": "/package-detail.html" },
       { "source": "/gallery", "destination": "/gallery.html" },
@@ -12,12 +14,12 @@
     ],
     "headers": [
       {
-        "source": "**/*.@(jpg|jpeg|gif|png|svg|webp)",
-        "headers": [{ "key": "Cache-Control", "value": "max-age=31536000" }]
+        "source": "**/*.@(html|js)",
+        "headers": [{ "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }]
       },
       {
-        "source": "**/*.@(css|js)",
-        "headers": [{ "key": "Cache-Control", "value": "max-age=604800" }]
+        "source": "**/*.@(jpg|jpeg|gif|png|svg|webp)",
+        "headers": [{ "key": "Cache-Control", "value": "max-age=31536000" }]
       }
     ]
   },

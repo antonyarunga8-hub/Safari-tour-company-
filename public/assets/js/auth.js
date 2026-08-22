@@ -48,20 +48,6 @@ export const initAuthUI = () => {
     }
   });
 
-  document.querySelectorAll('[data-action="login-modal"]').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-      e.preventDefault();
-      showAuthModal('login');
-    });
-  });
-
-  document.querySelectorAll('[data-action="signup-modal"]').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-      e.preventDefault();
-      showAuthModal('signup');
-    });
-  });
-
   document.querySelectorAll('[data-action="logout"]').forEach(btn => {
     btn.addEventListener('click', (e) => {
       e.preventDefault();
