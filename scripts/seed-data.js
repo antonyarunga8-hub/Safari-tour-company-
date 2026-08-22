@@ -154,18 +154,18 @@ const packages = [
 ];
 
 const reviews = [
-  { id: 'review-1', packageId: 'package-serengeti-explorer', rating: 5, name: 'Alice Smith', comment: 'Absolutely stunning experience! The guide was amazing.', status: 'approved' },
-  { id: 'review-2', packageId: 'package-serengeti-explorer', rating: 4, name: 'Bob Jones', comment: 'Great trip, food could be slightly better but the wildlife was spectacular.', status: 'approved' },
-  { id: 'review-3', packageId: 'package-kenya-big-five', rating: 5, name: 'Charlie D.', comment: 'Saw all the Big Five on the first day! Unbelievable.', status: 'approved' },
-  { id: 'review-4', packageId: 'package-kenya-big-five', rating: 5, name: 'Dana White', comment: 'Highly recommend this package. Perfect mix of adventure and comfort.', status: 'approved' },
-  { id: 'review-5', packageId: 'package-great-migration', rating: 5, name: 'Evan R.', comment: 'The river crossing is something I will never forget.', status: 'approved' },
-  { id: 'review-6', packageId: 'package-great-migration', rating: 4, name: 'Fiona M.', comment: 'Long drives but totally worth it for the views.', status: 'approved' },
-  { id: 'review-7', packageId: 'package-amboseli-elephant', rating: 5, name: 'George P.', comment: 'Elephants everywhere with Kili in the background. Postcard perfect.', status: 'approved' },
-  { id: 'review-8', packageId: 'package-amboseli-elephant', rating: 4, name: 'Hannah S.', comment: 'Short but sweet safari. Very relaxing.', status: 'approved' },
-  { id: 'review-9', packageId: 'package-zanzibar-combo', rating: 5, name: 'Ian T.', comment: 'Best of both worlds. The beaches in Zanzibar are breathtaking.', status: 'approved' },
-  { id: 'review-10', packageId: 'package-zanzibar-combo', rating: 5, name: 'Julia W.', comment: 'Loved the spice tour. The safari was also well organized.', status: 'approved' },
-  { id: 'review-11', packageId: 'package-gorilla-trekking', rating: 5, name: 'Kevin L.', comment: 'A once in a lifetime opportunity. Respect to the rangers.', status: 'approved' },
-  { id: 'review-12', packageId: 'package-gorilla-trekking', rating: 5, name: 'Laura B.', comment: 'Worth every penny. The gorillas were so peaceful.', status: 'approved' }
+  { id: 'review-1', packageId: 'package-serengeti-explorer', rating: 5, name: 'Rose Kadembeki', comment: 'Absolutely stunning experience! The guide was amazing.', status: 'approved' },
+  { id: 'review-2', packageId: 'package-serengeti-explorer', rating: 5, name: 'Maureen Ambasa', comment: 'Great trip, accommodations and food were world-class and the wildlife was spectacular.', status: 'approved' },
+  { id: 'review-3', packageId: 'package-kenya-big-five', rating: 5, name: 'Jeremy Okutoyi', comment: 'Saw all the Big Five on the first day in Masai Mara! Unbelievable.', status: 'approved' },
+  { id: 'review-4', packageId: 'package-kenya-big-five', rating: 5, name: 'Munawar Khalid', comment: 'Highly recommend this package. Perfect mix of adventure, luxury, and cultural connection.', status: 'approved' },
+  { id: 'review-5', packageId: 'package-great-migration', rating: 5, name: 'Marvin Kichamu', comment: 'The river crossing is something I will never forget. Truly majestic.', status: 'approved' },
+  { id: 'review-6', packageId: 'package-great-migration', rating: 5, name: 'Rose Kadembeki', comment: 'Seamless cross-border organization and breathtaking vistas.', status: 'approved' },
+  { id: 'review-7', packageId: 'package-amboseli-elephant', rating: 5, name: 'Jeremy Okutoyi', comment: 'Elephants everywhere with Kilimanjaro in the background. Postcard perfect.', status: 'approved' },
+  { id: 'review-8', packageId: 'package-amboseli-elephant', rating: 5, name: 'Maureen Ambasa', comment: 'Unbeatable sunrise game drives and warm hospitality.', status: 'approved' },
+  { id: 'review-9', packageId: 'package-zanzibar-combo', rating: 5, name: 'Munawar Khalid', comment: 'Best of both worlds. The beaches in Zanzibar combined with Serengeti safari are breathtaking.', status: 'approved' },
+  { id: 'review-10', packageId: 'package-zanzibar-combo', rating: 5, name: 'Marvin Kichamu', comment: 'Loved the spice tour and dhow cruise. The safari was flawlessly executed.', status: 'approved' },
+  { id: 'review-11', packageId: 'package-gorilla-trekking', rating: 5, name: 'Rose Kadembeki', comment: 'A once in a lifetime opportunity. Deepest respect to the ranger guides.', status: 'approved' },
+  { id: 'review-12', packageId: 'package-gorilla-trekking', rating: 5, name: 'Jeremy Okutoyi', comment: 'Worth every single penny. An unforgettable encounter with mountain gorillas.', status: 'approved' }
 ];
 
 const galleryImages = Array.from({ length: 10 }).map((_, i) => ({

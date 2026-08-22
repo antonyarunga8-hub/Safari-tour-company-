@@ -192,8 +192,13 @@ export const signUpWithEmail = async (email, password, name) => {
       role: 'customer'
     });
 
-    showToast('Account created successfully!', 'success');
+    showToast('Account created successfully! Redirecting to packages...', 'success');
     closeAuthModal();
+    setTimeout(() => {
+      if (!window.location.pathname.includes('packages.html') && !window.location.pathname.includes('package-detail.html')) {
+        window.location.href = 'packages.html';
+      }
+    }, 1000);
   } catch (error) {
     showToast(error.message, 'error');
   }
@@ -202,8 +207,13 @@ export const signUpWithEmail = async (email, password, name) => {
 export const signInWithEmail = async (email, password) => {
   try {
     await signInWithEmailAndPassword(auth, email, password);
-    showToast('Logged in successfully!', 'success');
+    showToast('Logged in successfully! Redirecting to packages...', 'success');
     closeAuthModal();
+    setTimeout(() => {
+      if (!window.location.pathname.includes('packages.html') && !window.location.pathname.includes('package-detail.html')) {
+        window.location.href = 'packages.html';
+      }
+    }, 1000);
   } catch (error) {
     showToast(error.message, 'error');
   }
@@ -222,8 +232,13 @@ export const signInWithGoogle = async () => {
       role: 'customer'
     }, { merge: true });
 
-    showToast('Logged in with Google successfully!', 'success');
+    showToast('Logged in with Google successfully! Redirecting to packages...', 'success');
     closeAuthModal();
+    setTimeout(() => {
+      if (!window.location.pathname.includes('packages.html') && !window.location.pathname.includes('package-detail.html')) {
+        window.location.href = 'packages.html';
+      }
+    }, 1000);
   } catch (error) {
     showToast(error.message, 'error');
   }

@@ -267,10 +267,12 @@ const initCatalog = () => {
 
 const initDetail = () => {
   const urlParams = new URLSearchParams(window.location.search);
-  const slug = urlParams.get('slug');
-  if (!slug) return;
+  let slug = urlParams.get('slug');
+  if (!slug) {
+    slug = 'serengeti-explorer';
+  }
 
-  const pkg = fallbackPackages.find(p => p.slug === slug);
+  const pkg = fallbackPackages.find(p => p.slug === slug) || fallbackPackages[0];
   const loading = document.getElementById('detail-loading');
   const content = document.getElementById('page-content');
   const error = document.getElementById('detail-error');
@@ -298,7 +300,9 @@ const initDetail = () => {
   if (price) price.textContent = formatCurrency(pkg.price);
 
   const hero = document.getElementById('package-hero');
-  if (hero) hero.style.backgroundImage = `url(${pkg.image})`;
+  if (hero) {
+    hero.style.backgroundImage = `linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.6)), url('${pkg.image}')`;
+  }
 
   // Populate content
   const desc = document.getElementById('package-description');
@@ -306,17 +310,18 @@ const initDetail = () => {
 
   const highlights = document.getElementById('package-highlights');
   if (highlights) {
-    highlights.innerHTML = '<ul>' + pkg.highlights.map(h => `<li>${h}</li>`).join('') + '</ul>';
+    highlights.innerHTML = pkg.highlights.map(h => `<li style="margin-bottom: 8px;">✨ ${h}</li>`).join('');
   }
 
   const itinerary = document.getElementById('package-itinerary');
   if (itinerary) {
     itinerary.innerHTML = pkg.itinerary.map((item, index) => `
-      <div class="itinerary-item">
-        <div class="itinerary-header" style="cursor:pointer; font-weight:bold; padding: 10px; background: #eee; margin-top: 10px;">
-          Day ${item.day}: ${item.title}
+      <div class="itinerary-item" style="margin-bottom: 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); overflow: hidden;">
+        <div class="itinerary-header" style="cursor:pointer; font-weight:600; padding: 14px 18px; background: var(--color-surface-alt); display: flex; justify-content: space-between; align-items: center;">
+          <span>Day ${item.day}: ${item.title}</span>
+          <span style="font-size: 1.2rem;">${index === 0 ? '−' : '+'}</span>
         </div>
-        <div class="itinerary-content" style="padding: 10px; border: 1px solid #eee; display: ${index === 0 ? 'block' : 'none'};">
+        <div class="itinerary-content" style="padding: 16px 18px; line-height: 1.6; display: ${index === 0 ? 'block' : 'none'}; background: var(--color-surface);">
           ${item.content}
         </div>
       </div>
@@ -324,12 +329,36 @@ const initDetail = () => {
 
     itinerary.querySelectorAll('.itinerary-header').forEach(header => {
       header.addEventListener('click', (e) => {
-        const content = e.target.nextElementSibling;
+        const itemHeader = e.currentTarget;
+        const content = itemHeader.nextElementSibling;
+        const toggleIcon = itemHeader.querySelector('span:last-child');
         const isHidden = content.style.display === 'none';
+        
         itinerary.querySelectorAll('.itinerary-content').forEach(c => c.style.display = 'none');
-        if (isHidden) content.style.display = 'block';
+        itinerary.querySelectorAll('.itinerary-header span:last-child').forEach(s => s.textContent = '+');
+        
+        if (isHidden) {
+          content.style.display = 'block';
+          if (toggleIcon) toggleIcon.textContent = '−';
+        }
       });
     });
+  }
+
+  // Gallery Thumbnails
+  const gallery = document.getElementById('package-gallery');
+  if (gallery && pkg.images && pkg.images.length > 0) {
+    gallery.innerHTML = pkg.images.map(img => `
+      <div style="border-radius: var(--radius-md); overflow: hidden; height: 180px; box-shadow: var(--shadow-sm);">
+        <img src="${img}" alt="${pkg.title}" style="width: 100%; height: 100%; object-fit: cover; transition: transform var(--transition-normal);" onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">
+      </div>
+    `).join('');
+  } else if (gallery) {
+    gallery.innerHTML = `
+      <div style="border-radius: var(--radius-md); overflow: hidden; height: 180px;">
+        <img src="${pkg.image}" alt="${pkg.title}" style="width: 100%; height: 100%; object-fit: cover;">
+      </div>
+    `;
   }
 
   const sidebarPrice = document.getElementById('card-price');
@@ -342,7 +371,14 @@ const initDetail = () => {
   const avgRating = document.getElementById('avg-rating');
   if (avgRating) avgRating.textContent = pkg.rating.toFixed(1);
   const totalReviews = document.getElementById('total-reviews');
-  if (totalReviews) totalReviews.textContent = `${pkg.reviews} reviews`;
+  if (totalReviews) totalReviews.textContent = `Based on ${pkg.reviews} verified reviews`;
+
+  // Related packages
+  const relatedGrid = document.getElementById('related-grid');
+  if (relatedGrid) {
+    const related = fallbackPackages.filter(p => p.slug !== pkg.slug).slice(0, 3);
+    relatedGrid.innerHTML = related.map(createCard).join('');
+  }
 
   // Dispatch event for booking.js
   window.dispatchEvent(new CustomEvent('packageLoaded', { detail: pkg }));
@@ -352,7 +388,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (document.getElementById('packages-grid')) {
     initCatalog();
   }
-  if (document.getElementById('page-content')) {
+  if (document.getElementById('page-content') || document.getElementById('package-hero')) {
     initDetail();
   }
 });
