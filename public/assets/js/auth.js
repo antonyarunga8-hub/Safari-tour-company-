@@ -1,203 +1,23 @@
-/**
- * Authentication Module
- * Handles sign up, sign in, sign out, and auth state management.
- */
-
 import { auth, db, onAuthChange } from './firebase-config.js';
-import { 
-  createUserWithEmailAndPassword, 
-  signInWithEmailAndPassword,
-  GoogleAuthProvider,
-  signInWithPopup,
-  signOut as firebaseSignOut,
-  sendPasswordResetEmail,
-  updateProfile
-} from 'firebase/auth';
-import { doc, setDoc, getDoc, serverTimestamp } from 'firebase/firestore';
+import { signInWithEmailAndPassword, createUserWithEmailAndPassword, signInWithPopup, GoogleAuthProvider, signOut as firebaseSignOut, updateProfile, sendPasswordResetEmail } from 'firebase/auth';
+import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { showToast } from './main.js';
 
-// Auth Provider for Google Sign-In
-const googleProvider = new GoogleAuthProvider();
-
-/**
- * Sign up a new user with email and password
- * @param {string} email - User email
- * @param {string} password - User password
- * @param {string} name - User's full name
- * @returns {Promise<Object>} - User object
- */
-export const signUpWithEmail = async (email, password, name) => {
-  try {
-    const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-    const user = userCredential.user;
-    
-    // Update profile with display name
-    await updateProfile(user, { displayName: name });
-    
-    // Create user document in Firestore
-    await setDoc(doc(db, 'users', user.uid), {
-      uid: user.uid,
-      name: name,
-      email: email,
-      createdAt: serverTimestamp(),
-      role: 'customer' // default role
-    });
-    
-    return user;
-  } catch (error) {
-    throw handleAuthError(error);
-  }
-};
-
-/**
- * Sign in an existing user with email and password
- * @param {string} email - User email
- * @param {string} password - User password
- * @returns {Promise<Object>} - User object
- */
-export const signInWithEmail = async (email, password) => {
-  try {
-    const userCredential = await signInWithEmailAndPassword(auth, email, password);
-    return userCredential.user;
-  } catch (error) {
-    throw handleAuthError(error);
-  }
-};
-
-/**
- * Sign in or sign up with Google
- * @returns {Promise<Object>} - User object
- */
-export const signInWithGoogle = async () => {
-  try {
-    const userCredential = await signInWithPopup(auth, googleProvider);
-    const user = userCredential.user;
-    
-    // Check if user doc exists, if not create it
-    const userRef = doc(db, 'users', user.uid);
-    const userSnap = await getDoc(userRef);
-    
-    if (!userSnap.exists()) {
-      await setDoc(userRef, {
-        uid: user.uid,
-        name: user.displayName,
-        email: user.email,
-        photoURL: user.photoURL,
-        createdAt: serverTimestamp(),
-        role: 'customer'
-      });
-    }
-    
-    return user;
-  } catch (error) {
-    throw handleAuthError(error);
-  }
-};
-
-/**
- * Sign out the current user
- * @returns {Promise<void>}
- */
-export const signOut = async () => {
-  try {
-    await firebaseSignOut(auth);
-  } catch (error) {
-    console.error("Error signing out:", error);
-    throw error;
-  }
-};
-
-/**
- * Send password reset email
- * @param {string} email - User email
- * @returns {Promise<void>}
- */
-export const resetPassword = async (email) => {
-  try {
-    await sendPasswordResetEmail(auth, email);
-  } catch (error) {
-    throw handleAuthError(error);
-  }
-};
-
-/**
- * Handle Firebase auth errors and return user-friendly messages
- * @param {Error} error - Firebase error object
- * @returns {Error} - Error with friendly message
- */
-const handleAuthError = (error) => {
-  let message = "An error occurred during authentication.";
-  switch (error.code) {
-    case 'auth/email-already-in-use':
-      message = "This email is already in use.";
-      break;
-    case 'auth/invalid-email':
-      message = "The email address is invalid.";
-      break;
-    case 'auth/weak-password':
-      message = "The password is too weak. Please use a stronger password.";
-      break;
-    case 'auth/user-not-found':
-    case 'auth/wrong-password':
-    case 'auth/invalid-credential':
-      message = "Invalid email or password.";
-      break;
-    case 'auth/popup-closed-by-user':
-      message = "Sign in popup was closed.";
-      break;
-  }
-  const customError = new Error(message);
-  customError.code = error.code;
-  return customError;
-};
-
-/* =========================================================
-   UI HELPERS (DOM interaction for auth)
-   ========================================================= */
-
-/**
- * Initialize auth UI state observers
- */
 export const initAuthUI = () => {
-  const loggedOutViews = document.querySelectorAll('.auth-logged-out');
-  const loggedInViews = document.querySelectorAll('.auth-logged-in');
-  const userAvatarEls = document.querySelectorAll('.user-avatar-display');
-  const userNameEls = document.querySelectorAll('.user-name-display');
+  const loggedOutElements = document.querySelectorAll('.auth-logged-out');
+  const loggedInElements = document.querySelectorAll('.auth-logged-in');
+  const userNameDisplays = document.querySelectorAll('.user-name-display');
 
   onAuthChange((user) => {
     if (user) {
-      // User is signed in
-      loggedOutViews.forEach(el => el.classList.add('hidden'));
-      loggedInViews.forEach(el => el.classList.remove('hidden'));
-      
-      // Update user info display
-      userNameEls.forEach(el => el.textContent = user.displayName || user.email.split('@')[0]);
-      userAvatarEls.forEach(el => {
-        if (user.photoURL) {
-          el.src = user.photoURL;
-        } else {
-          // Setup fallback avatar based on name initial
-          const initial = (user.displayName || user.email).charAt(0).toUpperCase();
-          el.outerHTML = `<div class="avatar-fallback bg-primary text-white rounded-full flex items-center justify-center font-bold" style="width: 32px; height: 32px;">${initial}</div>`;
-        }
-      });
+      loggedOutElements.forEach(el => el.classList.add('hidden'));
+      loggedInElements.forEach(el => el.classList.remove('hidden'));
+      userNameDisplays.forEach(el => el.textContent = user.displayName || 'User');
     } else {
-      // User is signed out
-      loggedInViews.forEach(el => el.classList.add('hidden'));
-      loggedOutViews.forEach(el => el.classList.remove('hidden'));
+      loggedOutElements.forEach(el => el.classList.remove('hidden'));
+      loggedInElements.forEach(el => el.classList.add('hidden'));
+      userNameDisplays.forEach(el => el.textContent = '');
     }
-  });
-
-  // Attach global event listeners for auth buttons if they exist
-  document.querySelectorAll('[data-action="logout"]').forEach(btn => {
-    btn.addEventListener('click', async (e) => {
-      e.preventDefault();
-      try {
-        await signOut();
-        // Optional: showToast("Successfully logged out", "success");
-      } catch (err) {
-        console.error(err);
-      }
-    });
   });
 
   document.querySelectorAll('[data-action="login-modal"]').forEach(btn => {
@@ -213,42 +33,216 @@ export const initAuthUI = () => {
       showAuthModal('signup');
     });
   });
+
+  document.querySelectorAll('[data-action="logout"]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      signOut();
+    });
+  });
 };
 
-/**
- * Show the authentication modal
- * @param {string} mode - 'login' or 'signup'
- */
 export const showAuthModal = (mode = 'login') => {
-  const modal = document.getElementById('auth-modal');
-  if (!modal) return;
-  
+  let modal = document.getElementById('auth-modal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'auth-modal';
+    modal.className = 'modal'; // Assuming base modal class exists
+    document.body.appendChild(modal);
+  }
+
+  modal.innerHTML = `
+    <div class="modal-backdrop"></div>
+    <div class="modal-content">
+      <div class="modal-header" style="justify-content: space-between;">
+        <div class="auth-tabs" style="display: flex; gap: 10px;">
+          <button class="btn ${mode === 'login' ? 'btn-primary' : 'btn-outline'} auth-tab" data-target="login-pane">Login</button>
+          <button class="btn ${mode === 'signup' ? 'btn-primary' : 'btn-outline'} auth-tab" data-target="signup-pane">Sign Up</button>
+        </div>
+        <button class="btn-close">&times;</button>
+      </div>
+      
+      <div class="modal-body">
+        <div class="auth-pane ${mode === 'login' ? 'active' : 'hidden'}" id="login-pane">
+          <form id="login-form">
+            <div class="form-group">
+              <label class="form-label" for="login-email">Email Address</label>
+              <input type="email" class="form-control" id="login-email" required placeholder="you@example.com">
+              <div class="invalid-feedback">Please enter a valid email</div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="login-password">Password</label>
+              <input type="password" class="form-control" id="login-password" required placeholder="••••••••">
+            </div>
+            <button type="submit" class="btn btn-primary w-100" style="width: 100%;">Log In</button>
+            <button type="button" class="btn btn-outline w-100 mt-2" id="login-google" style="width: 100%; margin-top: 10px;">Sign in with Google</button>
+            <div class="text-center mt-3" style="text-align: center; margin-top: 15px;">
+              <a href="#" id="forgot-password" class="text-sm text-muted">Forgot Password?</a>
+            </div>
+          </form>
+        </div>
+
+        <div class="auth-pane ${mode === 'signup' ? 'active' : 'hidden'}" id="signup-pane">
+          <form id="signup-form">
+            <div class="form-group">
+              <label class="form-label" for="signup-name">Full Name</label>
+              <input type="text" class="form-control" id="signup-name" required placeholder="John Doe">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="signup-email">Email Address</label>
+              <input type="email" class="form-control" id="signup-email" required placeholder="you@example.com">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="signup-password">Password (min 6 characters)</label>
+              <input type="password" class="form-control" id="signup-password" required minlength="6" placeholder="••••••••">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="signup-confirm">Confirm Password</label>
+              <input type="password" class="form-control" id="signup-confirm" required placeholder="••••••••">
+              <div class="invalid-feedback">Passwords do not match</div>
+            </div>
+            <button type="submit" class="btn btn-primary w-100" style="width: 100%;">Create Account</button>
+            <button type="button" class="btn btn-outline w-100 mt-2" id="signup-google" style="width: 100%; margin-top: 10px;">Sign up with Google</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  `;
+
   modal.classList.add('show');
+
+  // Event Listeners for Modal
+  modal.querySelector('.btn-close').addEventListener('click', closeAuthModal);
+  const backdrop = modal.querySelector('.modal-backdrop');
+  if (backdrop) backdrop.addEventListener('click', closeAuthModal);
   
-  // Switch to the correct tab
-  const tabs = modal.querySelectorAll('.auth-tab');
-  const panes = modal.querySelectorAll('.auth-pane');
-  
-  tabs.forEach(tab => {
-    if (tab.dataset.target === mode) tab.classList.add('active');
-    else tab.classList.remove('active');
+  modal.querySelectorAll('.auth-tab').forEach(tab => {
+    tab.addEventListener('click', (e) => {
+      e.preventDefault();
+      modal.querySelectorAll('.auth-tab').forEach(t => {
+        t.classList.remove('btn-primary');
+        t.classList.add('btn-outline');
+      });
+      modal.querySelectorAll('.auth-pane').forEach(p => p.classList.add('hidden'));
+      
+      tab.classList.remove('btn-outline');
+      tab.classList.add('btn-primary');
+      const targetId = tab.getAttribute('data-target');
+      const targetPane = document.getElementById(targetId);
+      if (targetPane) {
+        targetPane.classList.remove('hidden');
+        targetPane.classList.add('active');
+      }
+    });
   });
-  
-  panes.forEach(pane => {
-    if (pane.id === `pane-${mode}`) pane.classList.add('active');
-    else pane.classList.remove('active');
+
+  document.getElementById('login-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email = document.getElementById('login-email').value;
+    const pass = document.getElementById('login-password').value;
+    await signInWithEmail(email, pass);
+  });
+
+  document.getElementById('signup-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const name = document.getElementById('signup-name').value;
+    const email = document.getElementById('signup-email').value;
+    const pass = document.getElementById('signup-password').value;
+    const confirm = document.getElementById('signup-confirm').value;
+    
+    if (pass !== confirm) {
+      document.getElementById('signup-confirm').classList.add('is-invalid');
+      return;
+    }
+    await signUpWithEmail(email, pass, name);
+  });
+
+  document.getElementById('login-google').addEventListener('click', signInWithGoogle);
+  document.getElementById('signup-google').addEventListener('click', signInWithGoogle);
+
+  document.getElementById('forgot-password').addEventListener('click', async (e) => {
+    e.preventDefault();
+    const email = document.getElementById('login-email').value;
+    if (!email) {
+      showToast('Please enter your email address first', 'warning');
+      return;
+    }
+    await resetPassword(email);
   });
 };
 
-/**
- * Close the authentication modal
- */
 export const closeAuthModal = () => {
   const modal = document.getElementById('auth-modal');
   if (modal) {
     modal.classList.remove('show');
-    // Clear forms
-    modal.querySelectorAll('form').forEach(form => form.reset());
-    modal.querySelectorAll('.invalid-feedback').forEach(el => el.textContent = '');
+  }
+};
+
+export const signUpWithEmail = async (email, password, name) => {
+  try {
+    const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+    const user = userCredential.user;
+    
+    await updateProfile(user, { displayName: name });
+    
+    await setDoc(doc(db, 'users', user.uid), {
+      name,
+      email,
+      createdAt: serverTimestamp(),
+      role: 'customer'
+    });
+
+    showToast('Account created successfully!', 'success');
+    closeAuthModal();
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+};
+
+export const signInWithEmail = async (email, password) => {
+  try {
+    await signInWithEmailAndPassword(auth, email, password);
+    showToast('Logged in successfully!', 'success');
+    closeAuthModal();
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+};
+
+export const signInWithGoogle = async () => {
+  try {
+    const provider = new GoogleAuthProvider();
+    const result = await signInWithPopup(auth, provider);
+    const user = result.user;
+
+    await setDoc(doc(db, 'users', user.uid), {
+      name: user.displayName,
+      email: user.email,
+      lastLogin: serverTimestamp(),
+      role: 'customer'
+    }, { merge: true });
+
+    showToast('Logged in with Google successfully!', 'success');
+    closeAuthModal();
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+};
+
+export const signOut = async () => {
+  try {
+    await firebaseSignOut(auth);
+    showToast('Logged out successfully', 'info');
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+};
+
+export const resetPassword = async (email) => {
+  try {
+    await sendPasswordResetEmail(auth, email);
+    showToast('Password reset email sent!', 'success');
+  } catch (error) {
+    showToast(error.message, 'error');
   }
 };

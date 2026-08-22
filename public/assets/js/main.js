@@ -1,17 +1,6 @@
-/**
- * Main application scripts and utilities for Wild Safari Tours.
- * Handles UI interactions, animations, and common utility functions.
- */
-
 import { initAuthUI } from './auth.js';
 
-/* =========================================================
-   UTILITY FUNCTIONS
-   ========================================================= */
-
-/**
- * Debounce function to limit the rate at which a function fires
- */
+// Utilities
 export const debounce = (func, wait) => {
   let timeout;
   return function executedFunction(...args) {
@@ -24,9 +13,6 @@ export const debounce = (func, wait) => {
   };
 };
 
-/**
- * Throttle function to limit execution rate
- */
 export const throttle = (func, limit) => {
   let inThrottle;
   return function(...args) {
@@ -38,9 +24,6 @@ export const throttle = (func, limit) => {
   };
 };
 
-/**
- * Format currency amounts
- */
 export const formatCurrency = (amount, currency = 'USD') => {
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
@@ -49,36 +32,22 @@ export const formatCurrency = (amount, currency = 'USD') => {
   }).format(amount);
 };
 
-/**
- * Format dates
- */
 export const formatDate = (dateString) => {
   const options = { year: 'numeric', month: 'long', day: 'numeric' };
-  return new Date(dateString).toLocaleDateString(undefined, options);
+  return new Date(dateString).toLocaleDateString('en-US', options);
 };
 
-/**
- * Truncate text with ellipsis
- */
-export const truncateText = (text, maxLength = 100) => {
-  if (!text || text.length <= maxLength) return text;
+export const truncateText = (text, maxLength) => {
+  if (text.length <= maxLength) return text;
   return text.substr(0, maxLength) + '...';
 };
 
-/* =========================================================
-   UI COMPONENTS & HELPERS
-   ========================================================= */
-
-/**
- * Toast Notification System
- * @param {string} message - Message to display
- * @param {string} type - 'success', 'error', 'info', 'warning'
- * @param {number} duration - Display time in ms
- */
-export const showToast = (message, type = 'info', duration = 3000) => {
-  let container = document.querySelector('.toast-container');
+// Toast Notifications
+export const showToast = (message, type = 'info', duration = 4000) => {
+  let container = document.getElementById('toast-container');
   if (!container) {
     container = document.createElement('div');
+    container.id = 'toast-container';
     container.className = 'toast-container';
     document.body.appendChild(container);
   }
@@ -86,14 +55,13 @@ export const showToast = (message, type = 'info', duration = 3000) => {
   const toast = document.createElement('div');
   toast.className = `toast toast-${type}`;
   
-  // Choose icon based on type
-  let iconPath = '';
-  if (type === 'success') iconPath = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>';
-  else if (type === 'error') iconPath = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>';
-  else iconPath = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>';
+  let icon = 'ℹ️';
+  if (type === 'success') icon = '✅';
+  if (type === 'error') icon = '❌';
+  if (type === 'warning') icon = '⚠️';
 
   toast.innerHTML = `
-    <svg class="toast-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">${iconPath}</svg>
+    <div class="toast-icon">${icon}</div>
     <div class="toast-content">
       <div class="toast-message">${message}</div>
     </div>
@@ -101,184 +69,220 @@ export const showToast = (message, type = 'info', duration = 3000) => {
   `;
 
   container.appendChild(toast);
-  
-  // Animate in
-  setTimeout(() => toast.classList.add('show'), 10);
-  
-  // Setup close events
+
+  // Trigger reflow
+  toast.offsetHeight;
+  toast.classList.add('show');
+
   const closeBtn = toast.querySelector('.toast-close');
-  const hideToast = () => {
+  closeBtn.addEventListener('click', () => {
     toast.classList.remove('show');
     toast.classList.add('hide');
-    setTimeout(() => toast.remove(), 500); // Wait for transition
-  };
-  
-  closeBtn.addEventListener('click', hideToast);
-  setTimeout(hideToast, duration);
+    setTimeout(() => toast.remove(), 300);
+  });
+
+  if (duration > 0) {
+    setTimeout(() => {
+      if (toast.parentElement) {
+        toast.classList.remove('show');
+        toast.classList.add('hide');
+        setTimeout(() => toast.remove(), 300);
+      }
+    }, duration);
+  }
 };
 
-/**
- * Loading state helpers
- */
-export const showLoading = (containerEl) => {
-  containerEl.classList.add('relative');
-  const overlay = document.createElement('div');
-  overlay.className = 'absolute inset-0 bg-white/80 dark:bg-black/80 flex items-center justify-center z-10 loader-overlay rounded-lg';
-  overlay.innerHTML = '<div class="loader-spinner"></div>';
-  containerEl.appendChild(overlay);
-};
-
-export const hideLoading = (containerEl) => {
-  const overlay = containerEl.querySelector('.loader-overlay');
-  if (overlay) overlay.remove();
-};
-
-/**
- * Counter Animation for stats
- */
-export const animateCounter = (element, target, duration = 2000) => {
-  let startTimestamp = null;
-  const startValue = parseInt(element.textContent || 0, 10);
-  
-  const step = (timestamp) => {
-    if (!startTimestamp) startTimestamp = timestamp;
-    const progress = Math.min((timestamp - startTimestamp) / duration, 1);
-    
-    // Easing out quart
-    const easeOut = 1 - Math.pow(1 - progress, 4);
-    
-    element.textContent = Math.floor(easeOut * (target - startValue) + startValue);
-    
-    if (progress < 1) {
-      window.requestAnimationFrame(step);
-    } else {
-      element.textContent = target; // Ensure exact final value
-    }
-  };
-  window.requestAnimationFrame(step);
-};
-
-/* =========================================================
-   INITIALIZATION
-   ========================================================= */
-
-document.addEventListener('DOMContentLoaded', () => {
-  
-  // 1. Mobile Navigation Toggle
+// Navigation
+const initNav = () => {
   const hamburger = document.querySelector('.hamburger');
-  const navDrawer = document.querySelector('.nav-drawer');
-  const navOverlay = document.querySelector('.nav-overlay');
-  
-  if (hamburger && navDrawer) {
+  const navDrawer = document.getElementById('nav-drawer');
+  const navOverlay = document.getElementById('nav-overlay');
+  const navbar = document.querySelector('.navbar');
+  const navLinks = document.querySelectorAll('.nav-link');
+
+  if (hamburger && navDrawer && navOverlay) {
     const toggleNav = () => {
       hamburger.classList.toggle('active');
       navDrawer.classList.toggle('open');
       navOverlay.classList.toggle('open');
       document.body.style.overflow = navDrawer.classList.contains('open') ? 'hidden' : '';
     };
-    
+
     hamburger.addEventListener('click', toggleNav);
-    navOverlay?.addEventListener('click', toggleNav);
-    
-    // Close on link click
-    navDrawer.querySelectorAll('.nav-link').forEach(link => {
-      link.addEventListener('click', toggleNav);
+    navOverlay.addEventListener('click', toggleNav);
+
+    // Close drawer on nav-link click inside drawer
+    const drawerLinks = navDrawer.querySelectorAll('.nav-link');
+    drawerLinks.forEach(link => {
+      link.addEventListener('click', () => {
+        if (navDrawer.classList.contains('open')) toggleNav();
+      });
     });
   }
 
-  // 2. Sticky Navigation
-  const navbar = document.querySelector('.navbar');
+  // Sticky nav
   if (navbar) {
-    const handleScroll = throttle(() => {
+    window.addEventListener('scroll', throttle(() => {
       if (window.scrollY > 50) {
         navbar.classList.add('scrolled');
       } else {
         navbar.classList.remove('scrolled');
       }
-    }, 100);
-    window.addEventListener('scroll', handleScroll);
-    handleScroll(); // Check initial state
+    }, 100));
   }
 
-  // 3. Active Nav Link
+  // Active nav link
   const currentPath = window.location.pathname;
-  document.querySelectorAll('.nav-link').forEach(link => {
+  navLinks.forEach(link => {
     const linkPath = new URL(link.href).pathname;
-    if (linkPath === currentPath || (currentPath === '/' && linkPath.includes('index'))) {
+    if (currentPath === linkPath || (currentPath === '/' && linkPath.endsWith('index.html'))) {
       link.classList.add('active');
     }
   });
+};
 
-  // 4. Dark Mode Toggle
-  const themeToggles = document.querySelectorAll('.theme-toggle');
+// Dark Mode
+const initDarkMode = () => {
+  const toggleBtn = document.querySelector('#theme-toggle') || document.querySelector('.theme-toggle');
   
-  // Check local storage or system preference
-  const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-  const savedTheme = localStorage.getItem('theme');
-  
-  if (savedTheme === 'dark' || (!savedTheme && prefersDark)) {
-    document.documentElement.setAttribute('data-theme', 'dark');
+  const setTheme = (isDark) => {
+    if (isDark) {
+      document.documentElement.setAttribute('data-theme', 'dark');
+      localStorage.setItem('theme', 'dark');
+      if (toggleBtn) {
+        const sun = toggleBtn.querySelector('.sun-icon');
+        const moon = toggleBtn.querySelector('.moon-icon');
+        if (sun) sun.style.display = 'block';
+        if (moon) moon.style.display = 'none';
+      }
+    } else {
+      document.documentElement.setAttribute('data-theme', 'light');
+      localStorage.setItem('theme', 'light');
+      if (toggleBtn) {
+        const sun = toggleBtn.querySelector('.sun-icon');
+        const moon = toggleBtn.querySelector('.moon-icon');
+        if (sun) sun.style.display = 'none';
+        if (moon) moon.style.display = 'block';
+      }
+    }
+  };
+
+  const storedTheme = localStorage.getItem('theme');
+  if (storedTheme) {
+    setTheme(storedTheme === 'dark');
+  } else {
+    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    setTheme(prefersDark);
   }
 
-  themeToggles.forEach(toggle => {
-    toggle.addEventListener('click', (e) => {
-      e.preventDefault();
-      const currentTheme = document.documentElement.getAttribute('data-theme');
-      const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
-      
-      if (newTheme === 'dark') {
-        document.documentElement.setAttribute('data-theme', 'dark');
-        localStorage.setItem('theme', 'dark');
-      } else {
-        document.documentElement.removeAttribute('data-theme');
-        localStorage.setItem('theme', 'light');
+  if (toggleBtn) {
+    toggleBtn.addEventListener('click', () => {
+      const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+      setTheme(!isDark);
+    });
+  }
+};
+
+// Scroll Animations
+const initScrollAnimations = () => {
+  const elements = document.querySelectorAll('.animate-on-scroll');
+  
+  const observer = new IntersectionObserver((entries, obs) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        const el = entry.target;
+        el.classList.add('animated');
+        const anim = el.getAttribute('data-animation');
+        if (anim) el.classList.add(anim);
+        obs.unobserve(el);
       }
     });
-  });
+  }, { threshold: 0.1, rootMargin: "0px 0px -50px 0px" });
 
-  // 5. Scroll Animations (Intersection Observer)
-  const animElements = document.querySelectorAll('.animate-on-scroll');
-  if ('IntersectionObserver' in window && animElements.length > 0) {
-    const observer = new IntersectionObserver((entries) => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('animated');
-          observer.unobserve(entry.target);
-        }
-      });
-    }, { threshold: 0.1, rootMargin: '0px 0px -50px 0px' });
-    
-    animElements.forEach(el => observer.observe(el));
-  } else {
-    // Fallback for older browsers
-    animElements.forEach(el => el.classList.add('animated'));
-  }
+  elements.forEach(el => observer.observe(el));
+};
 
-  // 6. Init Auth UI Listeners
-  initAuthUI();
+// Counter Animation
+export const animateCounter = (element, target, duration = 2000) => {
+  let start = 0;
+  const increment = target / (duration / 16); // 60fps
   
-  // 7. Remove page loader if present
-  const pageLoader = document.querySelector('.page-loader');
-  if (pageLoader) {
-    setTimeout(() => {
-      pageLoader.classList.add('hidden');
-      setTimeout(() => pageLoader.remove(), 500);
-    }, 300); // small delay to ensure rendering
-  }
+  const updateCounter = () => {
+    start += increment;
+    if (start < target) {
+      element.textContent = Math.ceil(start);
+      requestAnimationFrame(updateCounter);
+    } else {
+      element.textContent = target;
+    }
+  };
+  
+  updateCounter();
+};
 
-  // 8. Lazy loading images
-  const lazyImages = document.querySelectorAll('img[data-src]');
-  if ('IntersectionObserver' in window && lazyImages.length > 0) {
-    const imgObserver = new IntersectionObserver((entries) => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          const img = entry.target;
-          img.src = img.dataset.src;
-          img.removeAttribute('data-src');
-          imgObserver.unobserve(img);
+const initCounters = () => {
+  const counters = document.querySelectorAll('[data-count]');
+  
+  const observer = new IntersectionObserver((entries, obs) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        const el = entry.target;
+        const target = parseInt(el.getAttribute('data-count'), 10);
+        if (!isNaN(target)) {
+          animateCounter(el, target);
         }
-      });
+        obs.unobserve(el);
+      }
     });
-    lazyImages.forEach(img => imgObserver.observe(img));
-  }
+  }, { threshold: 0.5 });
+
+  counters.forEach(c => observer.observe(c));
+};
+
+// Lazy Loading
+const initLazyLoading = () => {
+  const lazyImages = document.querySelectorAll('img[data-src]');
+  
+  const observer = new IntersectionObserver((entries, obs) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        const img = entry.target;
+        img.src = img.getAttribute('data-src');
+        img.removeAttribute('data-src');
+        obs.unobserve(img);
+      }
+    });
+  }, { threshold: 0.1, rootMargin: "0px 0px 200px 0px" });
+
+  lazyImages.forEach(img => observer.observe(img));
+};
+
+// Back to Top
+const initBackToTop = () => {
+  const btn = document.getElementById('back-to-top');
+  if (!btn) return;
+
+  window.addEventListener('scroll', throttle(() => {
+    if (window.scrollY > 300) {
+      btn.classList.add('show');
+    } else {
+      btn.classList.remove('show');
+    }
+  }, 200));
+
+  btn.addEventListener('click', (e) => {
+    e.preventDefault();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+};
+
+// Initialization
+document.addEventListener('DOMContentLoaded', () => {
+  initNav();
+  initDarkMode();
+  initScrollAnimations();
+  initCounters();
+  initLazyLoading();
+  initBackToTop();
+  initAuthUI();
 });

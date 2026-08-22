@@ -1,207 +1,151 @@
-import { getFirestore, collection, getDocs, addDoc, query, orderBy, serverTimestamp } from 'firebase/firestore';
-import { getAuth, onAuthStateChanged } from 'firebase/auth';
+import { renderStars } from './packages.js';
+import { db, auth } from './firebase-config.js';
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { showToast, formatDate } from './main.js';
 
-const hardcodedReviews = [
-    { name: 'Sarah Jenkins', rating: 5, date: '2025-10-15', package: 'Serengeti Explorer', text: 'An absolutely incredible experience. The guides were so knowledgeable and we saw the Big Five on our second day. The accommodations were luxurious and perfectly located.', verified: true },
-    { name: 'Michael T.', rating: 4, date: '2025-09-22', package: 'Kenya Big Five', text: 'Great tour overall. The Maasai Mara was breathtaking. Only giving 4 stars because one of the camps lacked hot water on the first night, but the wildlife made up for it.', verified: true },
-    { name: 'Emma Watson', rating: 5, date: '2025-08-10', package: 'Gorilla Trekking', text: 'Life changing. Coming face to face with a silverback is a moment I will never forget. The trek was tough but 100% worth it.', verified: true },
-    { name: 'David & Lisa', rating: 5, date: '2025-07-05', package: 'Zanzibar Retreat', text: 'The perfect end to our honeymoon after our safari. Crystal clear waters and fantastic seafood.', verified: false },
-    { name: 'Robert Chen', rating: 5, date: '2025-06-18', package: 'Serengeti Explorer', text: 'Well organized from start to finish. Our guide James was exceptional.', verified: true },
-    { name: 'Amanda P.', rating: 3, date: '2025-05-30', package: 'Kenya Big Five', text: 'The wildlife was amazing, but there was a lot of driving between parks. Would recommend flying between destinations if budget allows.', verified: true },
-    { name: 'John Smith', rating: 4, date: '2025-04-12', package: 'Gorilla Trekking', text: 'Very good experience. The local community visits added a lot of value.', verified: true },
-    { name: 'Claire D.', rating: 5, date: '2025-03-25', package: 'Serengeti Explorer', text: 'Saw the wildebeest migration crossing the river. Words cannot describe it!', verified: true },
-    { name: 'Tom H.', rating: 5, date: '2025-02-14', package: 'Zanzibar Retreat', text: 'Beautiful beaches and great culture in Stone Town.', verified: false },
-    { name: 'Elena V.', rating: 4, date: '2025-01-08', package: 'Kenya Big Five', text: 'Fabulous trip. Amboseli with elephants and Kilimanjaro in the background is a must-see.', verified: true }
+const fallbackReviews = [
+  { id: 1, name: 'John Doe', date: '2025-10-15T10:00:00Z', rating: 5, comment: 'Absolutely amazing experience! The guide was extremely knowledgeable.', package: 'masai-mara-migration' },
+  { id: 2, name: 'Jane Smith', date: '2025-11-02T14:30:00Z', rating: 4, comment: 'Great trip, beautiful lodges. The food could have been slightly better.', package: 'serengeti-explorer' },
+  { id: 3, name: 'Mike Johnson', date: '2025-12-12T09:15:00Z', rating: 5, comment: 'Seeing the gorillas was a dream come true. Highly recommended!', package: 'uganda-gorilla-trek' },
+  { id: 4, name: 'Sarah Williams', date: '2026-01-20T16:45:00Z', rating: 5, comment: 'Luxury at its finest in the Kruger. We saw the Big 5 on day one.', package: 'kruger-luxury' },
+  { id: 5, name: 'David Brown', date: '2026-02-14T11:20:00Z', rating: 4, comment: 'Very peaceful mokoro rides. A bit too quiet for teenagers maybe.', package: 'okavango-delta' },
+  { id: 6, name: 'Emily Davis', date: '2026-03-05T13:10:00Z', rating: 5, comment: 'The elephant herds in Amboseli were magnificent with Kilimanjaro in the back.', package: 'amboseli-elephants' },
+  { id: 7, name: 'Tom Wilson', date: '2026-04-18T08:55:00Z', rating: 4, comment: 'Well organized and professional. Safari vehicles were comfortable.', package: 'masai-mara-migration' },
+  { id: 8, name: 'Lisa Taylor', date: '2026-05-22T15:40:00Z', rating: 5, comment: 'Our guide made this special. They spotted things we would never have seen.', package: 'serengeti-explorer' },
+  { id: 9, name: 'Mark Anderson', date: '2026-06-30T10:25:00Z', rating: 5, comment: 'A life-changing experience. The Batwa cultural visit was also very touching.', package: 'uganda-gorilla-trek' },
+  { id: 10, name: 'Anna Thomas', date: '2026-07-11T12:00:00Z', rating: 5, comment: 'Top notch service and incredible wildlife viewing.', package: 'kruger-luxury' }
 ];
 
-let allReviews = [];
-let displayedReviews = [];
+document.addEventListener('DOMContentLoaded', () => {
+  const reviewsList = document.getElementById('reviews-list');
+  if (!reviewsList) return;
 
-document.addEventListener('DOMContentLoaded', initReviews);
-
-async function initReviews() {
-    setupAuthListener();
-    setupFilters();
-    setupReviewForm();
-    await fetchReviews();
-    applyFilters();
-}
-
-function setupAuthListener() {
-    const auth = getAuth();
-    onAuthStateChanged(auth, (user) => {
-        const authCheckMsg = document.getElementById('auth-check-msg');
-        const reviewForm = document.getElementById('review-form');
-        
-        if (user) {
-            authCheckMsg.classList.add('hidden');
-            reviewForm.classList.remove('hidden');
-        } else {
-            authCheckMsg.classList.remove('hidden');
-            reviewForm.classList.add('hidden');
-        }
-    });
-
-    const loginBtn = document.getElementById('login-to-review-btn');
-    if (loginBtn) {
-        loginBtn.addEventListener('click', () => {
-            const mainAuthBtn = document.getElementById('login-btn');
-            if (mainAuthBtn) mainAuthBtn.click();
-        });
-    }
-}
-
-async function fetchReviews() {
-    try {
-        const db = getFirestore();
-        const q = query(collection(db, 'reviews'), orderBy('createdAt', 'desc'));
-        const snapshot = await getDocs(q);
-        
-        if (!snapshot.empty) {
-            allReviews = snapshot.docs.map(doc => {
-                const data = doc.data();
-                return {
-                    ...data,
-                    date: data.createdAt ? new Date(data.createdAt.toMillis()).toISOString().split('T')[0] : 'Recent'
-                };
-            });
-        } else {
-            allReviews = [...hardcodedReviews];
-        }
-    } catch (error) {
-        console.warn('Could not fetch reviews, using hardcoded:', error);
-        allReviews = [...hardcodedReviews];
-    }
-}
-
-function renderReviewCard(review) {
-    const starsHtml = renderStarRating(review.rating, false);
+  const pkgFilter = document.getElementById('filter-package');
+  const sortFilter = document.getElementById('sort-reviews');
+  const writeReviewBtn = document.getElementById('write-review-btn');
+  const reviewFormContainer = document.getElementById('review-form-container');
+  const reviewForm = document.getElementById('write-review-form');
+  
+  const createReviewCard = (review) => {
     const initial = review.name.charAt(0).toUpperCase();
-    const bgColor = generateAvatarColor(review.name);
-    const verifiedBadge = review.verified ? `<span class="verified-badge" title="Verified Traveler">✓</span>` : '';
-    
     return `
-        <div class="review-card">
-            <div class="review-header">
-                <div class="review-avatar" style="background-color: ${bgColor}">${initial}</div>
-                <div class="review-meta">
-                    <h4>${review.name} ${verifiedBadge}</h4>
-                    <span class="review-date">${review.date}</span>
-                </div>
-            </div>
-            <div class="review-rating">${starsHtml}</div>
-            <div class="review-package">${review.package}</div>
-            <p class="review-text">"${review.text}"</p>
+      <div class="review-card">
+        <div class="review-header">
+          <div class="review-avatar">${initial}</div>
+          <div class="review-meta">
+            <h4 class="review-name">${review.name}</h4>
+            <div class="review-date">${formatDate(review.date)}</div>
+          </div>
         </div>
+        <div class="review-rating">
+          ${renderStars(review.rating)}
+        </div>
+        <p class="review-comment">${review.comment}</p>
+      </div>
     `;
-}
+  };
 
-function renderReviewsList(reviews) {
-    const container = document.getElementById('reviews-list');
-    container.innerHTML = reviews.map(r => renderReviewCard(r)).join('');
-}
-
-function renderStarRating(rating, interactive) {
-    let html = '';
-    for (let i = 1; i <= 5; i++) {
-        const activeClass = i <= rating ? 'active' : '';
-        html += `<span class="star ${activeClass}">★</span>`;
+  const renderReviews = (reviews) => {
+    if (reviews.length === 0) {
+      reviewsList.innerHTML = '<p>No reviews found for this selection.</p>';
+      return;
     }
-    return html;
-}
+    reviewsList.innerHTML = reviews.map(createReviewCard).join('');
+  };
 
-function generateAvatarColor(name) {
-    let hash = 0;
-    for (let i = 0; i < name.length; i++) {
-        hash = name.charCodeAt(i) + ((hash << 5) - hash);
-    }
-    const colors = ['#2D5016', '#CC5500', '#D4A017', '#4A7A2E', '#8B4513'];
-    return colors[Math.abs(hash) % colors.length];
-}
-
-function setupFilters() {
-    document.getElementById('filter-package').addEventListener('change', applyFilters);
-    document.getElementById('sort-reviews').addEventListener('change', applyFilters);
-}
-
-function applyFilters() {
-    const pkgFilter = document.getElementById('filter-package').value;
-    const sortVal = document.getElementById('sort-reviews').value;
+  const applyFilters = () => {
+    let filtered = [...fallbackReviews];
     
-    let filtered = [...allReviews];
-    
-    if (pkgFilter !== 'all') {
-        filtered = filtered.filter(r => r.package === pkgFilter);
+    if (pkgFilter && pkgFilter.value) {
+      filtered = filtered.filter(r => r.package === pkgFilter.value);
     }
     
-    if (sortVal === 'newest') {
+    if (sortFilter && sortFilter.value) {
+      if (sortFilter.value === 'newest') {
         filtered.sort((a, b) => new Date(b.date) - new Date(a.date));
-    } else if (sortVal === 'highest') {
+      } else if (sortFilter.value === 'oldest') {
+        filtered.sort((a, b) => new Date(a.date) - new Date(b.date));
+      } else if (sortFilter.value === 'highest') {
         filtered.sort((a, b) => b.rating - a.rating);
-    } else if (sortVal === 'lowest') {
+      } else if (sortFilter.value === 'lowest') {
         filtered.sort((a, b) => a.rating - b.rating);
+      }
     }
     
-    displayedReviews = filtered;
-    renderReviewsList(displayedReviews);
-}
+    renderReviews(filtered);
+  };
 
-function setupReviewForm() {
-    const stars = document.querySelectorAll('#review-stars .star');
-    const ratingInput = document.getElementById('review-rating-val');
-    
-    stars.forEach(star => {
-        star.addEventListener('click', (e) => {
-            const val = parseInt(e.target.dataset.val);
-            ratingInput.value = val;
-            stars.forEach(s => {
-                s.classList.toggle('active', parseInt(s.dataset.val) <= val);
-            });
-        });
-    });
+  if (pkgFilter) pkgFilter.addEventListener('change', applyFilters);
+  if (sortFilter) sortFilter.addEventListener('change', applyFilters);
 
-    document.getElementById('review-form').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        
-        const auth = getAuth();
-        const user = auth.currentUser;
-        if (!user) return;
-        
-        const btn = e.target.querySelector('button');
-        const originalText = btn.textContent;
-        btn.textContent = 'Submitting...';
-        btn.disabled = true;
-        
-        const reviewData = {
-            name: user.displayName || 'Anonymous',
-            rating: parseInt(ratingInput.value),
-            package: document.getElementById('review-package').value,
-            text: document.getElementById('review-text').value,
-            verified: true,
-            createdAt: serverTimestamp()
-        };
-        
-        try {
-            const db = getFirestore();
-            await addDoc(collection(db, 'reviews'), reviewData);
-            
-            // Add locally to update UI immediately
-            reviewData.date = new Date().toISOString().split('T')[0];
-            allReviews.unshift(reviewData);
-            applyFilters();
-            
-            e.target.reset();
-            ratingInput.value = 5;
-            stars.forEach(s => s.classList.add('active'));
-            
-            // Assuming showToast is globally available from main.js
-            if(window.showToast) window.showToast('Review submitted successfully!', 'success');
-        } catch (error) {
-            console.error('Error submitting review', error);
-            if(window.showToast) window.showToast('Failed to submit review.', 'error');
-        } finally {
-            btn.textContent = originalText;
-            btn.disabled = false;
+  // Star Selection logic
+  let selectedRating = 0;
+  const starSelects = document.querySelectorAll('.star-select');
+  starSelects.forEach(star => {
+    star.addEventListener('click', () => {
+      selectedRating = parseInt(star.getAttribute('data-value'));
+      starSelects.forEach(s => {
+        if (parseInt(s.getAttribute('data-value')) <= selectedRating) {
+          s.classList.add('active');
+          s.textContent = '★';
+          s.className = 'star-select star-filled';
+        } else {
+          s.classList.remove('active');
+          s.textContent = '★';
+          s.className = 'star-select star-empty';
         }
+      });
     });
-}
+  });
+
+  if (writeReviewBtn && reviewFormContainer) {
+    writeReviewBtn.addEventListener('click', () => {
+      if (!auth.currentUser) {
+        showToast('Please login to write a review', 'warning');
+        return;
+      }
+      reviewFormContainer.classList.toggle('hidden');
+    });
+  }
+
+  if (reviewForm) {
+    reviewForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      
+      if (!auth.currentUser) {
+        showToast('You must be logged in to submit a review.', 'error');
+        return;
+      }
+      
+      if (selectedRating === 0) {
+        showToast('Please select a rating', 'warning');
+        return;
+      }
+
+      const packageId = document.getElementById('review-package').value;
+      const comment = document.getElementById('review-comment').value;
+
+      try {
+        await addDoc(collection(db, 'reviews'), {
+          userId: auth.currentUser.uid,
+          name: auth.currentUser.displayName || 'Anonymous',
+          package: packageId,
+          rating: selectedRating,
+          comment: comment,
+          date: serverTimestamp()
+        });
+        
+        showToast('Review submitted successfully!', 'success');
+        reviewForm.reset();
+        selectedRating = 0;
+        starSelects.forEach(s => s.className = 'star-select star-empty');
+        reviewFormContainer.classList.add('hidden');
+      } catch (error) {
+        showToast(error.message, 'error');
+      }
+    });
+  }
+
+  // Initial render
+  applyFilters();
+});

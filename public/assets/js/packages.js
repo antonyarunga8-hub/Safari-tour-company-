@@ -1,568 +1,360 @@
-import { db } from './firebase-config.js';
-import { collection, getDocs, doc, getDoc, query, where, orderBy, limit } from 'firebase/firestore';
-import { formatCurrency, showToast } from './main.js';
+import { formatCurrency } from './main.js';
 
-// Hardcoded fallback packages (used when Firestore is unavailable)
-const FALLBACK_PACKAGES = [
+// Fallback Data
+const fallbackPackages = [
   {
-    id: "pkg-1",
-    title: "Serengeti Explorer",
-    slug: "serengeti-explorer",
-    destination: "Serengeti Tanzania",
-    durationDays: 5,
-    priceFrom: 2200,
-    rating: 4.9,
-    reviewCount: 124,
-    isActive: true,
-    description: "Experience the ultimate African safari in the world-renowned Serengeti National Park. Witness the breathtaking landscapes, dense predator populations, and depending on the season, the majestic Great Migration. This 5-day adventure offers unparalleled wildlife viewing in one of the most famous sanctuaries on Earth.",
-    highlights: [
-      "Extensive game drives in the Serengeti",
-      "Chance to witness the Great Migration",
-      "Stay in premium tented camps",
-      "Expert local Maasai guides"
-    ],
-    heroImage: "/assets/images/hero-safari.jpg",
-    images: ["/assets/images/lion-pride.jpg", "/assets/images/sunset-acacia.jpg", "/assets/images/safari-vehicle.jpg"],
-    itinerary: [
-      {
-        day: 1,
-        title: "Arrival in Arusha & Briefing",
-        description: "Arrive at Kilimanjaro International Airport where you will be met by our representative. Transfer to your boutique hotel in Arusha for a pre-safari briefing and welcome dinner."
-      },
-      {
-        day: 2,
-        title: "Journey to the Serengeti",
-        description: "After breakfast, depart for the Serengeti. Enjoy a game drive en route to your lodge. The vast rolling plains will slowly reveal herds of zebras and wildebeests."
-      },
-      {
-        day: 3,
-        title: "Full Day Serengeti Game Drive",
-        description: "Spend the entire day exploring the Serengeti. Morning and afternoon game drives offer the best chances to spot the Big Five, particularly the elusive leopard."
-      },
-      {
-        day: 4,
-        title: "Following the Migration",
-        description: "Today focuses on tracking the massive herds of the Great Migration (seasonal). Witness predator-prey interactions and enjoy a picnic lunch in the bush."
-      },
-      {
-        day: 5,
-        title: "Morning Drive & Departure",
-        description: "One last early morning game drive to catch the predators active. After breakfast, transfer to the airstrip for your flight back to Arusha for onward connections."
-      }
-    ]
-  },
-  {
-    id: "pkg-2",
-    title: "Kenya Big Five Safari",
-    slug: "kenya-big-five-safari",
-    destination: "Masai Mara Kenya",
-    durationDays: 7,
-    priceFrom: 3100,
+    id: 'pkg-1',
+    slug: 'serengeti-explorer',
+    title: 'Serengeti Explorer',
+    destination: 'Serengeti, Tanzania',
+    duration: 7,
+    price: 1800,
     rating: 4.8,
-    reviewCount: 98,
-    isActive: true,
-    description: "Discover the magic of Kenya's premium parks. This 7-day safari is specifically designed to maximize your chances of seeing the legendary Big Five: Lion, Leopard, Elephant, Rhino, and Buffalo. Journey through diverse landscapes from lakes to savannahs.",
-    highlights: [
-      "High probability of seeing the Big Five",
-      "Visit Lake Nakuru's rhino sanctuary",
-      "Extensive time in the Masai Mara",
-      "Cultural visit to a Maasai Village"
-    ],
-    heroImage: "/assets/images/lion-pride.jpg",
-    images: ["/assets/images/hero-safari.jpg", "/assets/images/safari-vehicle.jpg", "/assets/images/maasai-culture.jpg"],
+    reviews: 34,
+    image: 'assets/images/hero-safari.jpg',
+    description: 'Experience the world-renowned wildlife of Serengeti National Park and the stunning Ngorongoro Crater on this comprehensive 7-day guided safari.',
+    highlights: ['Big Five game drives', 'Sunset hot air balloon option', 'Ngorongoro Crater full-day tour', 'Maasai village cultural immersion'],
     itinerary: [
-      { day: 1, title: "Arrival in Nairobi", description: "Meet and greet in Nairobi, transfer to your luxury hotel." },
-      { day: 2, title: "Lake Nakuru National Park", description: "Drive to Lake Nakuru. Afternoon game drive focusing on flamingos and rhinos." },
-      { day: 3, title: "Lake Naivasha", description: "Morning boat ride on Lake Naivasha to see hippos, followed by a walking safari on Crescent Island." },
-      { day: 4, title: "To the Masai Mara", description: "Drive to the famous Masai Mara. Afternoon game drive in this wildlife haven." },
-      { day: 5, title: "Masai Mara Big Five Tracking", description: "Full day game drive with picnic lunch, specifically looking for big cats and the Big Five." },
-      { day: 6, title: "Masai Mara & Cultural Visit", description: "Morning game drive. Afternoon visit to a traditional Maasai village." },
-      { day: 7, title: "Return to Nairobi", description: "Final sunrise game drive. After breakfast, drive back to Nairobi." }
-    ]
+      { day: 1, title: 'Arrival in Arusha', content: 'Arrive at Kilimanjaro International Airport. Meet your safari guide and transfer to your luxury hotel in Arusha for briefing and welcome dinner.' },
+      { day: 2, title: 'Arusha to Tarangire National Park', content: 'Morning drive to Tarangire National Park, famous for its ancient baobab trees and massive elephant herds. Afternoon game drive.' },
+      { day: 3, title: 'Ngorongoro Crater Conservation Area', content: 'Descend 600 meters into the Ngorongoro Crater for a full day of game viewing. Spot black rhinos, lions, and flamingos on the crater floor.' },
+      { day: 4, title: 'Serengeti National Park (Central)', content: 'Travel through the Malanja Depression into the endless plains of the Serengeti. Afternoon game drive in the Seronera Valley.' },
+      { day: 5, title: 'Full Day Serengeti Game Drives', content: 'Dawn and dusk game drives exploring riverbanks and kopjes for leopard, cheetah, and large prides of lions.' },
+      { day: 6, title: 'Northern Serengeti & Mara River', content: 'Explore northern Serengeti plains and river ecosystems with a bush picnic lunch.' },
+      { day: 7, title: 'Departure flight to Arusha', content: 'Early morning game drive, bush breakfast, and scenic flight back to Arusha for your connecting journey.' }
+    ],
+    images: ['assets/images/hero-safari.jpg', 'assets/images/sunset-acacia.jpg', 'assets/images/safari-vehicle.jpg']
   },
   {
-    id: "pkg-3",
-    title: "Great Migration Safari",
-    slug: "great-migration-safari",
-    destination: "Masai Mara Kenya",
-    durationDays: 8,
-    priceFrom: 4500,
-    rating: 5.0,
-    reviewCount: 210,
-    isActive: true,
-    description: "Witness one of the natural world's most spectacular events. This safari times your visit to coincide with the dramatic river crossings of the Great Migration. An unforgettable experience of survival, drama, and sheer numbers.",
-    highlights: [
-      "Witness river crossings (seasonal)",
-      "Hot air balloon safari included",
-      "Stay in luxury mobile camps near the action",
-      "Photography-focused guides"
-    ],
-    heroImage: "/assets/images/wildebeest-migration.jpg",
-    images: ["/assets/images/lion-pride.jpg", "/assets/images/hero-safari.jpg", "/assets/images/sunset-acacia.jpg"],
-    itinerary: [
-      { day: 1, title: "Nairobi to Mara", description: "Fly directly from Nairobi to the Mara for maximum time in the park." },
-      { day: 2, title: "Mara River Exploration", description: "Full day exploring the Mara River banks, waiting for crossings." },
-      { day: 3, title: "The Drama of the Crossing", description: "Another day focused on the migration herds and the predators that follow them." },
-      { day: 4, title: "Hot Air Balloon Safari", description: "Dawn hot air balloon ride over the herds, followed by a champagne breakfast." },
-      { day: 5, title: "Mara Triangle", description: "Explore the less crowded Mara Triangle for diverse wildlife viewing." },
-      { day: 6, title: "Predator Tracking", description: "Focus on lions, cheetahs, and leopards hunting the migratory herds." },
-      { day: 7, title: "Farewell to the Mara", description: "Final full day of game drives and a spectacular sundowner." },
-      { day: 8, title: "Departure", description: "Morning flight back to Nairobi." }
-    ]
-  },
-  {
-    id: "pkg-4",
-    title: "Amboseli Elephant Safari",
-    slug: "amboseli-elephant-safari",
-    destination: "Amboseli Kenya",
-    durationDays: 4,
-    priceFrom: 1450,
-    rating: 4.7,
-    reviewCount: 85,
-    isActive: true,
-    description: "Get up close and personal with the massive elephant herds of Amboseli, all set against the stunning backdrop of Mount Kilimanjaro. A shorter but incredibly impactful safari experience perfect for wildlife photography.",
-    highlights: [
-      "Iconic views of Mount Kilimanjaro",
-      "Massive herds of free-ranging elephants",
-      "Observation Hill panoramic views",
-      "Compact, highly rewarding itinerary"
-    ],
-    heroImage: "/assets/images/elephant-kilimanjaro.jpg",
-    images: ["/assets/images/sunset-acacia.jpg", "/assets/images/safari-vehicle.jpg", "/assets/images/hero-safari.jpg"],
-    itinerary: [
-      { day: 1, title: "Nairobi to Amboseli", description: "Drive to Amboseli. Afternoon game drive as Kilimanjaro's peak often clears." },
-      { day: 2, title: "Elephant Encounters", description: "Full day exploring the swamps and plains, focusing on the huge elephant herds." },
-      { day: 3, title: "Observation Hill", description: "Morning drive to Observation Hill for panoramic views. Afternoon tracking predators." },
-      { day: 4, title: "Departure", description: "Early morning drive for best Kilimanjaro photos, then return to Nairobi." }
-    ]
-  },
-  {
-    id: "pkg-5",
-    title: "Zanzibar Beach & Safari Combo",
-    slug: "zanzibar-beach-safari",
-    destination: "Zanzibar",
-    durationDays: 10,
-    priceFrom: 3800,
+    id: 'pkg-2',
+    slug: 'kenya-big-five',
+    title: 'Kenya Big Five Safari',
+    destination: 'Masai Mara, Kenya',
+    duration: 5,
+    price: 1500,
     rating: 4.9,
-    reviewCount: 156,
-    isActive: true,
-    description: "The perfect blend of adventure and relaxation. Spend the first half of your trip exploring the wild plains of Tanzania before flying to the exotic spice island of Zanzibar for pristine beaches, turquoise waters, and rich history.",
-    highlights: [
-      "Best of both worlds: Bush and Beach",
-      "Tarangire and Ngorongoro Crater safari",
-      "Stone Town historical tour",
-      "Pristine white sand beaches"
-    ],
-    heroImage: "/assets/images/zanzibar-beach.jpg",
-    images: ["/assets/images/lion-pride.jpg", "/assets/images/hero-safari.jpg", "/assets/images/sunset-acacia.jpg"],
+    reviews: 52,
+    image: 'assets/images/lion-pride.jpg',
+    description: 'Immerse yourself in Africa’s premier wildlife sanctuary with guaranteed sightings of lion prides, leopards, rhinos, elephants, and buffalos.',
+    highlights: ['Big Five guaranteed sightings', 'Mara River game drives', 'Traditional bush breakfast', 'Night game drive option'],
     itinerary: [
-      { day: 1, title: "Arrive Arusha", description: "Arrival and rest in Arusha." },
-      { day: 2, title: "Tarangire National Park", description: "Famous for baobabs and elephants." },
-      { day: 3, title: "Ngorongoro Crater", description: "Descend into the crater, a natural enclosure for diverse wildlife." },
-      { day: 4, title: "Fly to Zanzibar", description: "Morning drive, then fly from Arusha to Zanzibar." },
-      { day: 5, title: "Stone Town", description: "Guided tour of historic Stone Town and a spice farm." },
-      { day: 6, title: "Beach Resort", description: "Transfer to a luxury beach resort on the east coast." },
-      { day: 7, title: "Relaxation", description: "Free day to relax on the beach or snorkel." },
-      { day: 8, title: "Dhow Cruise", description: "Sunset cruise on a traditional dhow." },
-      { day: 9, title: "Beach Day", description: "Final full day of tropical relaxation." },
-      { day: 10, title: "Departure", description: "Transfer to Zanzibar airport for departure." }
-    ]
+      { day: 1, title: 'Nairobi to Masai Mara', content: 'Depart Nairobi via the Great Rift Valley viewpoint to the world-famous Masai Mara. Afternoon predator tracking game drive.' },
+      { day: 2, title: 'Full Day in Masai Mara Reserve', content: 'Full day game tracking across the rolling grasslands with a picnic lunch under an acacia tree.' },
+      { day: 3, title: 'Mara River & Wildlife Action', content: 'Visit the Mara River where hippos and crocodiles thrive. Search for leopards in the riverine forest.' },
+      { day: 4, title: 'Maasai Cultural Village & Bush Dinner', content: 'Morning game drive followed by a cultural exchange at a local Maasai Manyatta and a starlit bush dinner.' },
+      { day: 5, title: 'Sunrise Drive & Return to Nairobi', content: 'Early morning game drive catching predators at their most active, breakfast, and return drive/flight to Nairobi.' }
+    ],
+    images: ['assets/images/lion-pride.jpg', 'assets/images/maasai-culture.jpg', 'assets/images/safari-vehicle.jpg']
   },
   {
-    id: "pkg-6",
-    title: "Gorilla Trekking Rwanda",
-    slug: "gorilla-trekking-rwanda",
-    destination: "Rwanda",
-    durationDays: 5,
-    priceFrom: 5200,
-    rating: 5.0,
-    reviewCount: 67,
-    isActive: true,
-    description: "A profound and life-changing experience. Trek through the dense, misty rainforests of Volcanoes National Park to come face-to-face with the endangered mountain gorillas in their natural habitat.",
-    highlights: [
-      "Permits included for Gorilla Trekking",
-      "Trek through lush rainforest",
-      "Golden Monkey tracking",
-      "Kigali City Tour and Memorial visit"
-    ],
-    heroImage: "/assets/images/gorilla-trekking.jpg",
-    images: ["/assets/images/hero-safari.jpg", "/assets/images/safari-vehicle.jpg", "/assets/images/sunset-acacia.jpg"],
+    id: 'pkg-3',
+    slug: 'great-migration',
+    title: 'Great Migration Safari',
+    destination: 'Kenya & Tanzania',
+    duration: 10,
+    price: 3200,
+    rating: 4.7,
+    reviews: 28,
+    image: 'assets/images/wildebeest-migration.jpg',
+    description: 'Witness the greatest wildlife spectacle on Earth as over two million wildebeest and zebras brave predator-filled rivers across the Serengeti-Mara ecosystem.',
+    highlights: ['Great Migration river crossings', 'Cross-border expedition', 'Dedicated photography guides', 'Serengeti & Masai Mara combined'],
     itinerary: [
-      { day: 1, title: "Arrival in Kigali", description: "Arrive in Kigali. City tour including the moving Genocide Memorial." },
-      { day: 2, title: "To Volcanoes National Park", description: "Scenic drive through the 'Land of a Thousand Hills' to Musanze." },
-      { day: 3, title: "The Gorilla Trek", description: "The big day! Early morning briefing, then trek into the forest to meet the gorillas. Spend a magical hour with them." },
-      { day: 4, title: "Golden Monkeys", description: "Morning trek to see the rare and playful Golden Monkeys." },
-      { day: 5, title: "Departure", description: "Drive back to Kigali for your onward flight." }
-    ]
+      { day: 1, title: 'Arrival in Nairobi', content: 'Welcome to Kenya. Relax and prepare with your expedition lead.' },
+      { day: 2, title: 'Nairobi to Amboseli National Park', content: 'Drive to Amboseli for afternoon views of elephant herds before Mt. Kilimanjaro.' },
+      { day: 3, title: 'Lake Nakuru National Park', content: 'Visit Lake Nakuru to observe white and black rhinos and vibrant birdlife.' },
+      { day: 4, title: 'Masai Mara Northern Sector', content: 'Arrive at the Mara and track the incoming herds of wildebeest.' },
+      { day: 5, title: 'Mara River Migration Watch', content: 'Full day waiting along crossing points for dramatic herd crossings.' },
+      { day: 6, title: 'Cross to Northern Serengeti (Tanzania)', content: 'Border crossing into Tanzania’s pristine northern Serengeti reserve.' },
+      { day: 7, title: 'Serengeti Migration Tracking', content: 'Follow the massive columns of grazers followed by lions and hyenas.' },
+      { day: 8, title: 'Central Serengeti Seronera', content: 'Explore the predator capital of the Serengeti.' },
+      { day: 9, title: 'Ngorongoro Crater Floor', content: 'Descend for a spectacular full-day safari in the UNESCO World Heritage crater.' },
+      { day: 10, title: 'Departure from Arusha / Kilimanjaro', content: 'Scenic drive to Arusha with cultural craft stop before departure.' }
+    ],
+    images: ['assets/images/wildebeest-migration.jpg', 'assets/images/hero-safari.jpg', 'assets/images/lion-pride.jpg']
+  },
+  {
+    id: 'pkg-4',
+    slug: 'amboseli-elephant',
+    title: 'Amboseli Elephant Safari',
+    destination: 'Amboseli, Kenya',
+    duration: 4,
+    price: 1200,
+    rating: 4.6,
+    reviews: 41,
+    image: 'assets/images/elephant-kilimanjaro.jpg',
+    description: 'Iconic views of Mount Kilimanjaro towering above free-ranging herds of Africa’s largest tuskers across Amboseli’s emerald swamps and acacia woodlands.',
+    highlights: ['Mt. Kilimanjaro panoramic backdrop', 'Huge free-roaming elephant herds', 'Observation Hill 360-degree views', 'Maasai guided nature walk'],
+    itinerary: [
+      { day: 1, title: 'Nairobi to Amboseli National Park', content: 'Morning drive south through scenic Maasai plains into Amboseli. Afternoon game drive along the swamps.' },
+      { day: 2, title: 'Kilimanjaro Dawn & Full Day Safari', content: 'Early sunrise photography with clear views of Kilimanjaro’s snowy peak and elephants grazing below.' },
+      { day: 3, title: 'Observation Hill & Enkong Narok Swamp', content: 'Visit Observation Hill for a panoramic view of the park, followed by a guided birding and wildlife walk.' },
+      { day: 4, title: 'Morning Drive & Return to Nairobi', content: 'Final sunrise game drive, breakfast at lodge, and transfer back to Nairobi.' }
+    ],
+    images: ['assets/images/elephant-kilimanjaro.jpg', 'assets/images/sunset-acacia.jpg', 'assets/images/safari-vehicle.jpg']
+  },
+  {
+    id: 'pkg-5',
+    slug: 'zanzibar-combo',
+    title: 'Zanzibar Beach & Safari Combo',
+    destination: 'Zanzibar, Tanzania',
+    duration: 8,
+    price: 2500,
+    rating: 4.8,
+    reviews: 19,
+    image: 'assets/images/zanzibar-beach.jpg',
+    description: 'The ultimate African holiday combining the thrill of Serengeti Big Five wildlife encounters with tropical relaxation on Zanzibar’s spice-scented white sand beaches.',
+    highlights: ['Serengeti game drives', 'Stone Town historic UNESCO tour', 'Pristine Zanzibar coral reefs & dhow cruise', 'Spice plantation guided tour'],
+    itinerary: [
+      { day: 1, title: 'Arrival in Arusha', content: 'Welcome to Tanzania. Meet your safari guide and relax in Arusha.' },
+      { day: 2, title: 'Serengeti National Park Game Safari', content: 'Fly into the Serengeti for an action-packed afternoon game drive.' },
+      { day: 3, title: 'Full Day Serengeti Big Five Experience', content: 'Explore the Serengeti savanna from sunrise to sunset.' },
+      { day: 4, title: 'Fly from Serengeti to Zanzibar Island', content: 'Morning bush flight straight to Zanzibar. Transfer to your luxury oceanfront resort.' },
+      { day: 5, title: 'Stone Town & Spice Tour', content: 'Guided walking tour through historic Stone Town alleys and aromatic spice plantations.' },
+      { day: 6, title: 'Dhow Cruise & Mnemba Atoll Snorkeling', content: 'Sail on a traditional wooden dhow to crystal clear reefs for world-class marine life snorkeling.' },
+      { day: 7, title: 'Beach Relaxation & Sunset Dinner', content: 'Full leisure day on the white sands of Nungwi/Kendwa with fresh seafood dinner.' },
+      { day: 8, title: 'Departure from Zanzibar', content: 'Morning beach walk, check-out, and transfer to Zanzibar International Airport.' }
+    ],
+    images: ['assets/images/zanzibar-beach.jpg', 'assets/images/hero-safari.jpg', 'assets/images/sunset-acacia.jpg']
+  },
+  {
+    id: 'pkg-6',
+    slug: 'gorilla-trekking',
+    title: 'Gorilla Trekking Rwanda',
+    destination: 'Volcanoes NP, Rwanda',
+    duration: 6,
+    price: 4500,
+    rating: 5.0,
+    reviews: 32,
+    image: 'assets/images/gorilla-trekking.jpg',
+    description: 'An unforgettable encounter with endangered mountain gorillas in the misty volcanic rainforests of Volcanoes National Park, Rwanda.',
+    highlights: ['Official Mountain Gorilla trekking permit', 'Golden monkey tracking adventure', 'Kigali Genocide Memorial & cultural visit', 'Lake Kivu luxury relaxation'],
+    itinerary: [
+      { day: 1, title: 'Arrival in Kigali', content: 'Arrive at Kigali International Airport. City tour including the Kigali Genocide Memorial and transfer to hotel.' },
+      { day: 2, title: 'Kigali to Volcanoes National Park', content: 'Scenic drive through Rwanda’s "Land of a Thousand Hills" to Musanze at the foothills of the Virunga volcanoes.' },
+      { day: 3, title: 'The Ultimate Gorilla Trekking Experience', content: 'Early morning ranger briefing followed by a trek through bamboo forests to spend an awe-inspiring hour with a mountain gorilla family.' },
+      { day: 4, title: 'Golden Monkey Trekking & Cultural Village', content: 'Trek to see endangered golden monkeys, followed by a visit to the Gorilla Guardians cultural village.' },
+      { day: 5, title: 'Lake Kivu Scenic Relaxation', content: 'Transfer to beautiful Lake Kivu for a relaxing boat cruise and waterfront lunch.' },
+      { day: 6, title: 'Return to Kigali & Departure', content: 'Scenic drive back to Kigali, craft shopping at Caplaki village, and airport transfer.' }
+    ],
+    images: ['assets/images/gorilla-trekking.jpg', 'assets/images/maasai-culture.jpg', 'assets/images/safari-vehicle.jpg']
   }
 ];
 
-let allPackages = [];
-
-// Initialize based on current page
-document.addEventListener('DOMContentLoaded', () => {
-    const isCatalog = document.getElementById('packages-grid');
-    const isDetail = document.getElementById('package-hero');
-
-    if (isCatalog) {
-        initPackageCatalog();
-    }
-    
-    if (isDetail) {
-        initPackageDetail();
-    }
-});
-
-/**
- * CATALOG PAGE LOGIC
- */
-async function initPackageCatalog() {
-    initFilters();
-    await fetchPackages();
-}
-
-async function fetchPackages(filters = {}) {
-    showLoading(true);
-    
-    try {
-        // Attempt to fetch from Firestore
-        let packagesRef = collection(db, 'packages');
-        let q = query(packagesRef, where('isActive', '==', true));
-        
-        // Note: Complex filtering in Firestore requires composite indexes.
-        // For this demo, we'll fetch all active and filter client-side if needed,
-        // or just use fallback data if Firestore fails.
-        const snapshot = await getDocs(q);
-        
-        if (snapshot.empty) {
-            console.log("No packages found in Firestore, using fallbacks.");
-            allPackages = [...FALLBACK_PACKAGES];
-        } else {
-            allPackages = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-        }
-    } catch (error) {
-        console.error("Error fetching packages, using fallback:", error);
-        allPackages = [...FALLBACK_PACKAGES];
-    }
-    
-    applyFiltersAndRender(filters);
-}
-
-function showLoading(show) {
-    const loading = document.getElementById('packages-loading');
-    const grid = document.getElementById('packages-grid');
-    const noResults = document.getElementById('no-results');
-    
-    if (show) {
-        loading.classList.remove('hidden');
-        grid.classList.add('hidden');
-        if(noResults) noResults.classList.add('hidden');
+const renderStars = (rating) => {
+  const fullStars = Math.floor(rating);
+  let starsHtml = '';
+  for (let i = 0; i < 5; i++) {
+    if (i < fullStars) {
+      starsHtml += '<span class="star-filled">★</span>';
     } else {
-        loading.classList.add('hidden');
+      starsHtml += '<span class="star-empty">★</span>';
     }
-}
+  }
+  return starsHtml;
+};
 
-function initFilters() {
-    const filters = ['destination', 'duration', 'price'].map(id => document.getElementById(`filter-${id}`));
-    const sort = document.getElementById('sort-by');
-    const search = document.getElementById('search-input');
-    
-    const triggerFilter = () => {
-        applyFiltersAndRender({
-            destination: filters[0].value,
-            duration: filters[1].value,
-            price: filters[2].value,
-            sort: sort.value,
-            search: search.value.toLowerCase()
-        });
-    };
+const createCard = (pkg) => {
+  return `
+    <div class="card">
+      <div class="card-img-wrapper">
+        <img src="${pkg.image}" alt="${pkg.title}" class="card-img" loading="lazy">
+        <span class="card-badge">${pkg.duration} Days</span>
+      </div>
+      <div class="card-body">
+        <div class="card-meta">
+          <span class="card-location">📍 ${pkg.destination}</span>
+        </div>
+        <h3 class="card-title"><a href="package-detail.html?slug=${pkg.slug}">${pkg.title}</a></h3>
+        <div class="card-rating">
+          ${renderStars(pkg.rating)}
+          <span class="rating-count">(${pkg.reviews} reviews)</span>
+        </div>
+        <div class="card-footer">
+          <div class="card-price">From ${formatCurrency(pkg.price)} <span class="card-price-unit">/ person</span></div>
+          <a href="package-detail.html?slug=${pkg.slug}" class="btn btn-primary">View Details</a>
+        </div>
+      </div>
+    </div>
+  `;
+};
 
-    filters.forEach(f => f && f.addEventListener('change', triggerFilter));
-    if (sort) sort.addEventListener('change', triggerFilter);
-    if (search) search.addEventListener('input', triggerFilter);
-    
-    const clearBtn = document.getElementById('clear-all-filters');
-    if (clearBtn) {
-        clearBtn.addEventListener('click', () => {
-            filters.forEach(f => f.value = '');
-            if (sort) sort.value = 'rating-desc';
-            if (search) search.value = '';
-            triggerFilter();
-        });
-    }
-}
+const initCatalog = () => {
+  const grid = document.getElementById('packages-grid');
+  if (!grid) return;
 
-function applyFiltersAndRender(filters) {
-    let filtered = [...allPackages];
-    
-    // Apply filters safely
-    if (filters) {
-        if (filters.destination) {
-            filtered = filtered.filter(p => p.destination === filters.destination);
-        }
-        
-        if (filters.search) {
-            filtered = filtered.filter(p => 
-                p.title.toLowerCase().includes(filters.search) || 
-                p.destination.toLowerCase().includes(filters.search) ||
-                p.description.toLowerCase().includes(filters.search)
-            );
-        }
-        
-        if (filters.duration) {
-            if (filters.duration === '1-4') filtered = filtered.filter(p => p.durationDays <= 4);
-            if (filters.duration === '5-7') filtered = filtered.filter(p => p.durationDays >= 5 && p.durationDays <= 7);
-            if (filters.duration === '8-10') filtered = filtered.filter(p => p.durationDays >= 8 && p.durationDays <= 10);
-            if (filters.duration === '11+') filtered = filtered.filter(p => p.durationDays >= 11);
-        }
-        
-        if (filters.price) {
-            if (filters.price === '0-1500') filtered = filtered.filter(p => p.priceFrom <= 1500);
-            if (filters.price === '1500-2500') filtered = filtered.filter(p => p.priceFrom > 1500 && p.priceFrom <= 2500);
-            if (filters.price === '2500-4000') filtered = filtered.filter(p => p.priceFrom > 2500 && p.priceFrom <= 4000);
-            if (filters.price === '4000+') filtered = filtered.filter(p => p.priceFrom > 4000);
-        }
-        
-        if (filters.sort) {
-            switch(filters.sort) {
-                case 'rating-desc': filtered.sort((a,b) => b.rating - a.rating); break;
-                case 'price-asc': filtered.sort((a,b) => a.priceFrom - b.priceFrom); break;
-                case 'price-desc': filtered.sort((a,b) => b.priceFrom - a.priceFrom); break;
-                case 'duration-asc': filtered.sort((a,b) => a.durationDays - b.durationDays); break;
-                // newest not easily mapped without dates, fallback to rating
-                case 'newest': filtered.sort((a,b) => b.rating - a.rating); break;
-            }
-        } else {
-            // Default sort
-            filtered.sort((a,b) => b.rating - a.rating);
-        }
-    }
-    
-    renderPackagesGrid(filtered);
-}
+  const loading = document.getElementById('packages-loading');
+  const noResults = document.getElementById('no-results');
+  const countEl = document.getElementById('packages-count');
+  
+  const destFilter = document.getElementById('filter-destination');
+  const durFilter = document.getElementById('filter-duration');
+  const priceFilter = document.getElementById('filter-price');
+  const sortSelect = document.getElementById('sort-by');
+  const searchInput = document.getElementById('search-input');
 
-function renderPackagesGrid(packages) {
-    const grid = document.getElementById('packages-grid');
-    const noResults = document.getElementById('no-results');
-    const countSpan = document.getElementById('packages-count');
-    
-    showLoading(false);
-    
-    if (countSpan) countSpan.textContent = packages.length;
+  const renderPackages = (packages) => {
+    loading.classList.add('hidden');
+    grid.innerHTML = '';
     
     if (packages.length === 0) {
-        grid.classList.add('hidden');
-        if (noResults) noResults.classList.remove('hidden');
-        return;
+      noResults.classList.remove('hidden');
+      grid.classList.add('hidden');
+    } else {
+      noResults.classList.add('hidden');
+      grid.classList.remove('hidden');
+      packages.forEach(pkg => {
+        grid.innerHTML += createCard(pkg);
+      });
     }
     
-    if (noResults) noResults.classList.add('hidden');
-    grid.classList.remove('hidden');
-    
-    grid.innerHTML = packages.map(pkg => renderPackageCard(pkg)).join('');
-}
+    if (countEl) countEl.textContent = `${packages.length} packages found`;
+  };
 
-function renderPackageCard(pkg) {
-    const formattedPrice = formatCurrency(pkg.priceFrom);
-    const highlightsHtml = (pkg.highlights || []).slice(0, 2).map(h => `<li>✓ ${h}</li>`).join('');
-    
-    return `
-        <div class="package-card">
-            <div class="card-img-wrapper">
-                <img src="${pkg.heroImage}" alt="${pkg.title}" class="card-img" loading="lazy">
-                <div class="card-badges">
-                    <span class="badge duration-badge">${pkg.durationDays} Days</span>
-                    <span class="badge dest-badge">${pkg.destination}</span>
-                </div>
-            </div>
-            <div class="card-content">
-                <h3 class="card-title">${pkg.title}</h3>
-                <div class="card-meta">
-                    <div class="rating">
-                        <span class="stars">★ ${pkg.rating}</span>
-                        <span class="reviews">(${pkg.reviewCount} reviews)</span>
-                    </div>
-                </div>
-                <p class="card-desc">${pkg.description.substring(0, 100)}...</p>
-                <ul class="card-highlights">
-                    ${highlightsHtml}
-                </ul>
-                <div class="card-footer">
-                    <div class="price-wrapper">
-                        <span class="price-label">From</span>
-                        <span class="price-val">${formattedPrice}</span>
-                    </div>
-                    <a href="/package-detail.html?slug=${pkg.slug}" class="btn btn-primary">View Details</a>
-                </div>
-            </div>
-        </div>
-    `;
-}
+  const applyFilters = () => {
+    let filtered = [...fallbackPackages];
 
+    if (destFilter && destFilter.value) {
+      filtered = filtered.filter(p => p.destination.toLowerCase().includes(destFilter.value.toLowerCase()));
+    }
+    if (durFilter && durFilter.value) {
+      const parts = durFilter.value.split('-');
+      if (parts.length === 2) {
+        filtered = filtered.filter(p => p.duration >= parseInt(parts[0]) && p.duration <= parseInt(parts[1]));
+      } else if (durFilter.value === '8+') {
+        filtered = filtered.filter(p => p.duration >= 8);
+      }
+    }
+    if (searchInput && searchInput.value) {
+      const q = searchInput.value.toLowerCase();
+      filtered = filtered.filter(p => p.title.toLowerCase().includes(q) || p.destination.toLowerCase().includes(q));
+    }
+    if (priceFilter && priceFilter.value) {
+       const parts = priceFilter.value.split('-');
+       if(parts.length === 2) {
+           filtered = filtered.filter(p => p.price >= parseInt(parts[0]) && p.price <= parseInt(parts[1]));
+       } else if (priceFilter.value === '3000+') {
+           filtered = filtered.filter(p => p.price >= 3000);
+       }
+    }
 
-/**
- * DETAIL PAGE LOGIC
- */
-async function initPackageDetail() {
-    const urlParams = new URLSearchParams(window.location.search);
-    const slug = urlParams.get('slug');
-    
-    if (!slug) {
-        showDetailError();
-        return;
+    if (sortSelect && sortSelect.value) {
+      switch (sortSelect.value) {
+        case 'price-asc': filtered.sort((a, b) => a.price - b.price); break;
+        case 'price-desc': filtered.sort((a, b) => b.price - a.price); break;
+        case 'duration-asc': filtered.sort((a, b) => a.duration - b.duration); break;
+        case 'duration-desc': filtered.sort((a, b) => b.duration - a.duration); break;
+        case 'rating': filtered.sort((a, b) => b.rating - a.rating); break;
+      }
     }
-    
-    const pkg = await fetchPackageDetail(slug);
-    
-    if (!pkg) {
-        showDetailError();
-        return;
-    }
-    
-    renderPackageDetail(pkg);
-    
-    // Also fetch all for related
-    if (allPackages.length === 0) {
-        try {
-            const snapshot = await getDocs(query(collection(db, 'packages'), limit(10)));
-            if (!snapshot.empty) {
-                allPackages = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-            } else {
-                allPackages = [...FALLBACK_PACKAGES];
-            }
-        } catch(e) {
-            allPackages = [...FALLBACK_PACKAGES];
-        }
-    }
-    
-    renderRelatedPackages(pkg, allPackages);
-    
-    // Dispatch event so booking.js knows data is ready
-    const event = new CustomEvent('packageLoaded', { detail: pkg });
-    window.dispatchEvent(event);
-}
 
-async function fetchPackageDetail(slug) {
-    try {
-        const packagesRef = collection(db, 'packages');
-        const q = query(packagesRef, where('slug', '==', slug), limit(1));
-        const snapshot = await getDocs(q);
-        
-        if (!snapshot.empty) {
-            return { id: snapshot.docs[0].id, ...snapshot.docs[0].data() };
-        }
-    } catch (error) {
-        console.error("Firestore error, falling back to local data:", error);
-    }
-    
-    return FALLBACK_PACKAGES.find(p => p.slug === slug);
-}
+    renderPackages(filtered);
+  };
 
-function renderPackageDetail(pkg) {
-    // Hide loading, show content
-    document.getElementById('detail-loading').classList.add('hidden');
-    document.getElementById('page-content').classList.remove('hidden');
-    
-    // Hero Section
-    const heroSec = document.getElementById('package-hero');
-    if (heroSec) heroSec.style.backgroundImage = `linear-gradient(rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0.6)), url('${pkg.heroImage}')`;
-    
-    setText('hero-package-name', pkg.title);
-    setText('hero-title', pkg.title);
-    setText('hero-reviews', `(${pkg.reviewCount} reviews)`);
-    setText('hero-price', `From ${formatCurrency(pkg.priceFrom)}`);
-    
-    // Main Content
-    setText('package-description', pkg.description);
-    
-    const highlightsContainer = document.getElementById('package-highlights');
-    if (highlightsContainer && pkg.highlights) {
-        highlightsContainer.innerHTML = pkg.highlights.map(h => `<li>${h}</li>`).join('');
-    }
-    
-    const galleryContainer = document.getElementById('package-gallery');
-    if (galleryContainer && pkg.images) {
-        galleryContainer.innerHTML = pkg.images.map(img => `
-            <div class="gallery-item">
-                <img src="${img}" alt="${pkg.title} scene" loading="lazy">
-            </div>
-        `).join('');
-    }
-    
-    renderItinerary(pkg.itinerary);
-    
-    // Reviews
-    setText('avg-rating', pkg.rating.toFixed(1));
-    setText('total-reviews', `${pkg.reviewCount} Reviews`);
-    
-    // Sidebar
-    setText('card-price', formatCurrency(pkg.priceFrom));
-    setText('card-duration', `${pkg.durationDays} Days`);
-    setText('card-destinations', pkg.destination);
-    
-    document.title = `${pkg.title} | Wild Safari Tours`;
-}
-
-function renderItinerary(itinerary) {
-    const container = document.getElementById('package-itinerary');
-    if (!container || !itinerary) return;
-    
-    container.innerHTML = itinerary.map((day, idx) => `
-        <div class="accordion-item ${idx === 0 ? 'active' : ''}">
-            <div class="accordion-header">
-                <h4>Day ${day.day}: ${day.title}</h4>
-                <span class="icon">${idx === 0 ? '−' : '+'}</span>
-            </div>
-            <div class="accordion-body" style="display: ${idx === 0 ? 'block' : 'none'}">
-                <p>${day.description}</p>
-            </div>
-        </div>
-    `).join('');
-    
-    // Add toggle logic
-    const headers = container.querySelectorAll('.accordion-header');
-    headers.forEach(header => {
-        header.addEventListener('click', () => {
-            const item = header.parentElement;
-            const body = header.nextElementSibling;
-            const icon = header.querySelector('.icon');
-            const isActive = item.classList.contains('active');
-            
-            // Close all
-            container.querySelectorAll('.accordion-item').forEach(i => {
-                i.classList.remove('active');
-                i.querySelector('.accordion-body').style.display = 'none';
-                i.querySelector('.icon').textContent = '+';
-            });
-            
-            // Toggle current
-            if (!isActive) {
-                item.classList.add('active');
-                body.style.display = 'block';
-                icon.textContent = '−';
-            }
-        });
+  [destFilter, durFilter, priceFilter, sortSelect].forEach(el => {
+    if (el) el.addEventListener('change', applyFilters);
+  });
+  
+  if (searchInput) {
+    searchInput.addEventListener('input', () => {
+      // Debounce logic can be added here
+      applyFilters();
     });
-}
+  }
 
-function renderRelatedPackages(currentPkg, allPkgs) {
-    const container = document.getElementById('related-grid');
-    if (!container) return;
-    
-    const related = allPkgs
-        .filter(p => p.id !== currentPkg.id)
-        .sort(() => 0.5 - Math.random()) // Simple random for demo
-        .slice(0, 3);
-        
-    container.innerHTML = related.map(pkg => renderPackageCard(pkg)).join('');
-}
+  // Initial render
+  setTimeout(() => renderPackages(fallbackPackages), 500); // Simulate loading
+};
 
-function showDetailError() {
-    document.getElementById('detail-loading').classList.add('hidden');
-    document.getElementById('detail-error').classList.remove('hidden');
-}
+const initDetail = () => {
+  const urlParams = new URLSearchParams(window.location.search);
+  const slug = urlParams.get('slug');
+  if (!slug) return;
 
-function setText(id, text) {
-    const el = document.getElementById(id);
-    if (el) el.textContent = text;
-}
+  const pkg = fallbackPackages.find(p => p.slug === slug);
+  const loading = document.getElementById('detail-loading');
+  const content = document.getElementById('page-content');
+  const error = document.getElementById('detail-error');
+
+  if (loading) loading.classList.add('hidden');
+
+  if (!pkg) {
+    if (error) error.classList.remove('hidden');
+    return;
+  }
+
+  if (content) content.classList.remove('hidden');
+
+  // Populate Hero
+  const title = document.getElementById('hero-title');
+  if (title) title.textContent = pkg.title;
+  
+  const stars = document.getElementById('hero-stars');
+  if (stars) stars.innerHTML = renderStars(pkg.rating);
+  
+  const reviews = document.getElementById('hero-reviews');
+  if (reviews) reviews.textContent = `(${pkg.reviews} reviews)`;
+  
+  const price = document.getElementById('hero-price');
+  if (price) price.textContent = formatCurrency(pkg.price);
+
+  const hero = document.getElementById('package-hero');
+  if (hero) hero.style.backgroundImage = `url(${pkg.image})`;
+
+  // Populate content
+  const desc = document.getElementById('package-description');
+  if (desc) desc.textContent = pkg.description;
+
+  const highlights = document.getElementById('package-highlights');
+  if (highlights) {
+    highlights.innerHTML = '<ul>' + pkg.highlights.map(h => `<li>${h}</li>`).join('') + '</ul>';
+  }
+
+  const itinerary = document.getElementById('package-itinerary');
+  if (itinerary) {
+    itinerary.innerHTML = pkg.itinerary.map((item, index) => `
+      <div class="itinerary-item">
+        <div class="itinerary-header" style="cursor:pointer; font-weight:bold; padding: 10px; background: #eee; margin-top: 10px;">
+          Day ${item.day}: ${item.title}
+        </div>
+        <div class="itinerary-content" style="padding: 10px; border: 1px solid #eee; display: ${index === 0 ? 'block' : 'none'};">
+          ${item.content}
+        </div>
+      </div>
+    `).join('');
+
+    itinerary.querySelectorAll('.itinerary-header').forEach(header => {
+      header.addEventListener('click', (e) => {
+        const content = e.target.nextElementSibling;
+        const isHidden = content.style.display === 'none';
+        itinerary.querySelectorAll('.itinerary-content').forEach(c => c.style.display = 'none');
+        if (isHidden) content.style.display = 'block';
+      });
+    });
+  }
+
+  const sidebarPrice = document.getElementById('card-price');
+  if (sidebarPrice) sidebarPrice.textContent = formatCurrency(pkg.price);
+  
+  const sidebarDuration = document.getElementById('card-duration');
+  if (sidebarDuration) sidebarDuration.textContent = `${pkg.duration} Days`;
+
+  // Reviews
+  const avgRating = document.getElementById('avg-rating');
+  if (avgRating) avgRating.textContent = pkg.rating.toFixed(1);
+  const totalReviews = document.getElementById('total-reviews');
+  if (totalReviews) totalReviews.textContent = `${pkg.reviews} reviews`;
+
+  // Dispatch event for booking.js
+  window.dispatchEvent(new CustomEvent('packageLoaded', { detail: pkg }));
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+  if (document.getElementById('packages-grid')) {
+    initCatalog();
+  }
+  if (document.getElementById('page-content')) {
+    initDetail();
+  }
+});
+
+export { fallbackPackages, renderStars };

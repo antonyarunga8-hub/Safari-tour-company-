@@ -1,329 +1,219 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Package Detail | Wild Safari Tours</title>
-    <meta name="description" content="Detailed information and booking for your dream safari package.">
-    
-    <!-- Google Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
-    
-    <link rel="stylesheet" href="/assets/css/style.css">
-    
-    <!-- Import Map for ES Modules -->
-    <script type="importmap">
-    {
-      "imports": {
-        "firebase/app": "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js",
-        "firebase/auth": "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js",
-        "firebase/firestore": "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js",
-        "firebase/storage": "https://www.gstatic.com/firebasejs/10.8.0/firebase-storage.js"
-      }
-    }
-    </script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="View details of our amazing safari package.">
+  <title>Package Details | Wild Safari Tours</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🦁</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/style.css">
+  <script type="importmap">
+  { "imports": {
+      "firebase/app": "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js",
+      "firebase/auth": "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js",
+      "firebase/firestore": "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js",
+      "firebase/storage": "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js"
+  }}
+  </script>
 </head>
 <body>
-    <!-- NAVIGATION -->
-    <header class="site-header">
-        <nav class="navbar container">
-            <a href="/" class="logo">
-                <span class="logo-text">Wild Safari Tours</span>
-            </a>
-            
-            <button class="mobile-menu-toggle" aria-label="Toggle menu">
-                <span class="hamburger"></span>
-            </button>
-            
-            <div class="nav-links">
-                <a href="/">Home</a>
-                <a href="/packages.html" class="active">Packages</a>
-                <a href="/destinations.html">Destinations</a>
-                <a href="/about.html">About Us</a>
-                <a href="/contact.html">Contact</a>
-            </div>
-            
-            <div class="nav-auth">
-                <button id="nav-login-btn" class="btn btn-outline">Login</button>
-                <div id="nav-user-menu" class="user-menu hidden">
-                    <span id="nav-username" class="username"></span>
-                    <div class="dropdown">
-                        <a href="/profile.html">My Profile</a>
-                        <a href="/bookings.html">My Bookings</a>
-                        <button id="nav-logout-btn">Logout</button>
-                    </div>
-                </div>
-            </div>
-        </nav>
-    </header>
 
-    <div id="page-content" class="hidden">
-        <!-- PACKAGE HERO -->
-        <section id="package-hero" class="package-hero">
-            <div class="container hero-content">
-                <div class="breadcrumb">
-                    <a href="/">Home</a> &gt; <a href="/packages.html">Packages</a> &gt; <span id="hero-package-name">Package Name</span>
-                </div>
-                <h1 id="hero-title">Package Title</h1>
-                <div class="hero-meta">
-                    <div class="rating-display">
-                        <span class="stars" id="hero-stars">★★★★★</span>
-                        <span id="hero-reviews">(0 reviews)</span>
-                    </div>
-                    <div class="price-badge" id="hero-price">From $0</div>
-                </div>
-            </div>
-        </section>
-
-        <!-- CONTENT AREA -->
-        <section class="package-detail-content container section">
-            <div class="layout-two-col">
-                
-                <!-- Left column (main content) -->
-                <div class="main-content">
-                    <div class="content-section">
-                        <h2>Overview</h2>
-                        <p id="package-description" class="lead-text"></p>
-                        
-                        <h3>Highlights</h3>
-                        <ul id="package-highlights" class="highlights-list">
-                            <!-- Injected via JS -->
-                        </ul>
-                    </div>
-
-                    <div class="content-section">
-                        <h2>Gallery</h2>
-                        <div id="package-gallery" class="image-gallery">
-                            <!-- Injected via JS -->
-                        </div>
-                    </div>
-
-                    <div class="content-section">
-                        <h2>Itinerary</h2>
-                        <div id="package-itinerary" class="accordion-itinerary">
-                            <!-- Injected via JS -->
-                        </div>
-                    </div>
-
-                    <div class="content-section">
-                        <h2>Reviews</h2>
-                        <div class="reviews-header">
-                            <div class="rating-summary">
-                                <span class="big-rating" id="avg-rating">5.0</span>
-                                <span class="stars">★★★★★</span>
-                                <span id="total-reviews">0 Reviews</span>
-                            </div>
-                            <button id="write-review-btn" class="btn btn-outline">Write a Review</button>
-                        </div>
-                        <div id="reviews-list" class="reviews-list">
-                            <p class="text-muted">No reviews yet for this package.</p>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Right column (sidebar, sticky) -->
-                <aside class="sidebar">
-                    <div id="booking-card" class="booking-card sticky">
-                        <div class="price-header">
-                            <span class="price-val" id="card-price">$0</span>
-                            <span class="price-unit">/ person</span>
-                        </div>
-                        <div class="quick-info">
-                            <div class="info-item">
-                                <span class="icon">⏱️</span>
-                                <div>
-                                    <strong>Duration</strong>
-                                    <span id="card-duration">0 Days</span>
-                                </div>
-                            </div>
-                            <div class="info-item">
-                                <span class="icon">👥</span>
-                                <div>
-                                    <strong>Group Size</strong>
-                                    <span id="card-group">Up to 12</span>
-                                </div>
-                            </div>
-                            <div class="info-item">
-                                <span class="icon">📍</span>
-                                <div>
-                                    <strong>Destinations</strong>
-                                    <span id="card-destinations">Various</span>
-                                </div>
-                            </div>
-                        </div>
-                        <button id="start-booking-btn" class="btn btn-primary full-width large-btn">Book This Safari</button>
-                    </div>
-                </aside>
-            </div>
-        </section>
-
-        <!-- RELATED PACKAGES -->
-        <section class="related-packages section bg-surface-alt">
-            <div class="container">
-                <h2 class="text-center mb-4">You May Also Like</h2>
-                <div id="related-grid" class="packages-grid">
-                    <!-- Injected via JS -->
-                </div>
-            </div>
-        </section>
+<nav class="navbar" id="navbar">
+  <div class="container nav-container">
+    <a href="index.html" class="nav-logo"><span>🦁</span> Wild Safari Tours</a>
+    <div class="nav-menu" id="nav-menu">
+      <a href="index.html" class="nav-link">Home</a>
+      <a href="packages.html" class="nav-link active">Packages</a>
+      <a href="gallery.html" class="nav-link">Gallery</a>
+      <a href="reviews.html" class="nav-link">Reviews</a>
+      <a href="about.html" class="nav-link">About</a>
+      <a href="contact.html" class="nav-link">Contact</a>
     </div>
-
-    <!-- Loading State -->
-    <div id="detail-loading" class="container section text-center">
-        <div class="spinner"></div>
-        <p>Loading package details...</p>
+    <div class="nav-actions">
+      <button class="theme-toggle" id="theme-toggle" aria-label="Toggle dark mode">
+        <svg class="moon-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+        <svg class="sun-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none;"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+      </button>
+      <div class="auth-logged-out">
+        <button class="btn btn-outline" data-action="login-modal">Log In</button>
+        <button class="btn btn-primary" data-action="signup-modal">Sign Up</button>
+      </div>
+      <div class="auth-logged-in hidden">
+        <span class="user-name-display"></span>
+        <button class="btn btn-ghost" data-action="logout">Log Out</button>
+      </div>
     </div>
+    <div class="hamburger" id="hamburger"><span></span><span></span><span></span></div>
+  </div>
+</nav>
+<div class="nav-drawer" id="nav-drawer">
+  <a href="index.html" class="nav-link">Home</a>
+  <a href="packages.html" class="nav-link active">Packages</a>
+  <a href="gallery.html" class="nav-link">Gallery</a>
+  <a href="reviews.html" class="nav-link">Reviews</a>
+  <a href="about.html" class="nav-link">About</a>
+  <a href="contact.html" class="nav-link">Contact</a>
+  <div class="nav-actions"><button class="btn btn-outline" data-action="login-modal">Log In</button><button class="btn btn-primary" data-action="signup-modal">Sign Up</button></div>
+</div>
+<div class="nav-overlay" id="nav-overlay"></div>
 
-    <!-- Error State -->
-    <div id="detail-error" class="container section text-center hidden">
-        <h2>Package not found</h2>
-        <p>The package you are looking for does not exist or has been removed.</p>
-        <a href="/packages.html" class="btn btn-primary">Browse All Packages</a>
-    </div>
+<div id="detail-loading" class="section-padding text-center">
+  <h2>Loading package details...</h2>
+</div>
 
-    <!-- BOOKING MODAL -->
-    <div id="booking-modal" class="modal hidden">
-        <div class="modal-content large-modal">
-            <span class="close-modal">&times;</span>
-            <div class="booking-flow">
-                <h2>Book: <span id="booking-package-title"></span></h2>
-                
-                <!-- Step Indicator -->
-                <div class="step-indicator">
-                    <div class="step active" data-step="1">1. Dates</div>
-                    <div class="step" data-step="2">2. Guests</div>
-                    <div class="step" data-step="3">3. Contact</div>
-                    <div class="step" data-step="4">4. Review</div>
-                </div>
+<div id="detail-error" class="hidden section-padding text-center">
+  <h2>Package not found</h2>
+  <a href="packages.html" class="btn btn-primary mt-4">Back to Packages</a>
+</div>
 
-                <!-- Form Steps -->
-                <form id="multi-step-booking-form">
-                    <!-- Step 1 -->
-                    <div class="form-step active" id="step-1">
-                        <h3>Select Your Travel Dates</h3>
-                        <div class="form-group">
-                            <label for="start-date">Start Date</label>
-                            <input type="date" id="start-date" required>
-                        </div>
-                        <div class="form-group">
-                            <label for="end-date">End Date (Auto-calculated)</label>
-                            <input type="date" id="end-date" disabled>
-                        </div>
-                    </div>
-
-                    <!-- Step 2 -->
-                    <div class="form-step" id="step-2">
-                        <h3>Who is traveling?</h3>
-                        <div class="form-group">
-                            <label for="guest-count">Total Guests (1-12)</label>
-                            <input type="number" id="guest-count" min="1" max="12" value="2" required>
-                        </div>
-                        <div class="form-group">
-                            <label for="guest-breakdown">Guest Breakdown (Adults/Children)</label>
-                            <input type="text" id="guest-breakdown" placeholder="e.g. 2 Adults, 1 Child" required>
-                        </div>
-                    </div>
-
-                    <!-- Step 3 -->
-                    <div class="form-step" id="step-3">
-                        <h3>Contact Information</h3>
-                        <div class="form-group">
-                            <label for="contact-name">Full Name</label>
-                            <input type="text" id="contact-name" required>
-                        </div>
-                        <div class="form-group">
-                            <label for="contact-email">Email Address</label>
-                            <input type="email" id="contact-email" required>
-                        </div>
-                        <div class="form-group">
-                            <label for="contact-phone">Phone Number</label>
-                            <input type="tel" id="contact-phone" required>
-                        </div>
-                        <div class="form-group">
-                            <label for="special-requests">Special Requests / Dietary Requirements</label>
-                            <textarea id="special-requests" rows="4"></textarea>
-                        </div>
-                    </div>
-
-                    <!-- Step 4 -->
-                    <div class="form-step" id="step-4">
-                        <h3>Review & Confirm</h3>
-                        <div class="booking-summary" id="booking-summary-box">
-                            <!-- Injected via JS -->
-                        </div>
-                        <div class="price-total-display">
-                            <span>Total Amount:</span>
-                            <strong id="booking-total-price">$0</strong>
-                        </div>
-                        <div class="form-group checkbox-group mt-3">
-                            <input type="checkbox" id="terms-agree" required>
-                            <label for="terms-agree">I agree to the Terms & Conditions and Cancellation Policy</label>
-                        </div>
-                    </div>
-
-                    <!-- Navigation -->
-                    <div class="form-navigation mt-4">
-                        <button type="button" id="btn-prev" class="btn btn-outline hidden">Back</button>
-                        <button type="button" id="btn-next" class="btn btn-primary">Next Step</button>
-                        <button type="submit" id="btn-submit" class="btn btn-accent hidden">Confirm Booking</button>
-                    </div>
-                </form>
-            </div>
+<div id="page-content" class="hidden">
+  <header id="package-hero" class="page-header" style="background-color: #333; background-size: cover; background-position: center; padding: 120px 0; color: white; text-align: left;">
+    <div class="container">
+      <h1 id="hero-title" class="animate-on-scroll" data-animation="fade-up">Safari Package</h1>
+      <div class="flex items-center mt-4" style="gap: 15px;">
+        <div class="card-rating">
+          <span id="hero-stars"></span>
+          <span id="hero-reviews" class="rating-count"></span>
         </div>
+        <div>Starts at <span id="hero-price" style="font-size: 1.5rem; font-weight: bold;"></span></div>
+      </div>
     </div>
+  </header>
 
-    <!-- FOOTER -->
-    <footer class="site-footer">
-        <div class="container footer-content">
-            <div class="footer-col">
-                <a href="/" class="logo">
-                    <span class="logo-text">Wild Safari Tours</span>
-                </a>
-                <p>Your premier partner for authentic, unforgettable African safari experiences.</p>
-            </div>
-            <div class="footer-col">
-                <h3>Quick Links</h3>
-                <ul>
-                    <li><a href="/about.html">About Us</a></li>
-                    <li><a href="/packages.html">Safari Packages</a></li>
-                    <li><a href="/destinations.html">Destinations</a></li>
-                    <li><a href="/faq.html">FAQ</a></li>
-                </ul>
-            </div>
-            <div class="footer-col">
-                <h3>Contact Us</h3>
-                <p>Email: info@wildsafaritours.com</p>
-                <p>Phone: +254 700 000 000</p>
-            </div>
-        </div>
-        <div class="footer-bottom text-center">
-            <p>&copy; 2026 Wild Safari Tours. All rights reserved.</p>
-        </div>
-    </footer>
+  <section class="section-padding" style="background: var(--surface-alt);">
+    <div class="container">
+      <div class="grid-2" style="grid-template-columns: 2fr 1fr; gap: 40px; align-items: start;">
+        <div class="main-content">
+          <div class="card p-4 mb-4" style="padding: 30px;">
+            <h3>Overview</h3>
+            <div id="package-description"></div>
+          </div>
+          
+          <div class="card p-4 mb-4" style="padding: 30px;">
+            <h3>Highlights</h3>
+            <ul id="package-highlights" style="padding-left: 20px; line-height: 1.8;"></ul>
+          </div>
+          
+          <div class="card p-4 mb-4" style="padding: 30px;">
+            <h3>Itinerary</h3>
+            <div id="package-itinerary"></div>
+          </div>
 
-    <!-- AUTH MODAL -->
-    <div id="auth-modal" class="modal hidden">
-        <div class="modal-content">
-            <span class="close-modal">&times;</span>
-            <div class="auth-form-container">
-                <h2>Login</h2>
-                <form id="login-form">
-                    <input type="email" placeholder="Email" required>
-                    <input type="password" placeholder="Password" required>
-                    <button type="submit" class="btn btn-primary full-width">Login</button>
-                </form>
+          <div class="card p-4 mb-4" style="padding: 30px;">
+            <h3>Gallery</h3>
+            <div id="package-gallery" class="grid-2" style="gap: 10px;"></div>
+          </div>
+          
+          <div class="card p-4" style="padding: 30px;">
+            <h3>Reviews</h3>
+            <div class="flex items-center mb-4">
+              <span id="avg-rating" style="font-size: 2rem; font-weight: bold; margin-right: 10px;"></span>
+              <span id="total-reviews" class="text-muted"></span>
             </div>
+            <!-- Reviews will be loaded via JS -->
+          </div>
         </div>
+        
+        <div class="sidebar" style="position: sticky; top: 100px;">
+          <div class="card" id="booking-card" style="padding: 30px;">
+            <h3 class="mb-4">Book This Tour</h3>
+            <div class="flex justify-between items-center mb-4 pb-4" style="border-bottom: 1px solid var(--border);">
+              <span>Price per person</span>
+              <span id="card-price" class="card-price text-primary"></span>
+            </div>
+            <div class="flex justify-between items-center mb-4 pb-4" style="border-bottom: 1px solid var(--border);">
+              <span>Duration</span>
+              <span id="card-duration" class="font-bold"></span>
+            </div>
+            <button id="start-booking-btn" class="btn btn-primary w-100" style="width: 100%;">Book This Safari</button>
+            <p class="text-center text-muted mt-4" style="font-size: 0.9rem;">Free cancellation up to 30 days before</p>
+          </div>
+        </div>
+      </div>
     </div>
+  </section>
 
-    <!-- TOAST CONTAINER -->
-    <div id="toast-container" class="toast-container"></div>
+  <section class="section-padding">
+    <div class="container">
+      <h2 class="text-center mb-4">Related Safaris</h2>
+      <div id="related-grid" class="grid-3"></div>
+    </div>
+  </section>
+</div>
 
-    <!-- Scripts -->
-    <script type="module" src="/assets/js/main.js"></script>
-    <script type="module" src="/assets/js/packages.js"></script>
-    <script type="module" src="/assets/js/booking.js"></script>
+<div id="booking-modal" class="modal">
+  <div class="modal-backdrop"></div>
+  <div class="modal-content" style="max-width: 600px;">
+    <div class="modal-header">
+      <h3 class="modal-title">Book Your Safari</h3>
+      <button class="btn-close" data-action="close-booking">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="booking-steps mb-4 flex justify-between" style="border-bottom: 2px solid var(--border); padding-bottom: 20px;">
+        <div class="step-item active text-center flex-1">
+          <div class="step-circle" style="width: 30px; height: 30px; border-radius: 50%; background: var(--primary); color: white; margin: 0 auto 5px; display: flex; align-items: center; justify-content: center;">1</div>
+          <div class="step-label" style="font-size: 0.9rem;">Dates</div>
+        </div>
+        <div class="step-item text-center flex-1">
+          <div class="step-circle" style="width: 30px; height: 30px; border-radius: 50%; background: var(--border); margin: 0 auto 5px; display: flex; align-items: center; justify-content: center;">2</div>
+          <div class="step-label" style="font-size: 0.9rem;">Guests</div>
+        </div>
+        <div class="step-item text-center flex-1">
+          <div class="step-circle" style="width: 30px; height: 30px; border-radius: 50%; background: var(--border); margin: 0 auto 5px; display: flex; align-items: center; justify-content: center;">3</div>
+          <div class="step-label" style="font-size: 0.9rem;">Payment</div>
+        </div>
+      </div>
+      <!-- Booking form steps go here (managed by JS) -->
+      <form id="booking-form">
+        <div class="step-content">
+          <div class="form-group">
+            <label class="form-label">Select Date</label>
+            <input type="date" class="form-control" required>
+          </div>
+          <button type="button" class="btn btn-primary w-100" onclick="alert('Booking flow logic implementation goes here.')">Next Step</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<footer class="footer">
+  <div class="container">
+    <div class="footer-top grid-4">
+      <div>
+        <a href="index.html" class="footer-logo">🦁 Wild Safari Tours</a>
+        <p class="footer-desc">Crafting unforgettable African safari adventures since 2010.</p>
+        <div class="social-links">
+          <a href="#" class="social-link">FB</a><a href="#" class="social-link">IG</a><a href="#" class="social-link">TW</a>
+        </div>
+      </div>
+      <div>
+        <h4 class="footer-title">Quick Links</h4>
+        <ul class="footer-links"><li><a href="index.html">Home</a></li><li><a href="packages.html">Packages</a></li><li><a href="gallery.html">Gallery</a></li><li><a href="reviews.html">Reviews</a></li><li><a href="about.html">About</a></li><li><a href="contact.html">Contact</a></li></ul>
+      </div>
+      <div>
+        <h4 class="footer-title">Destinations</h4>
+        <ul class="footer-links"><li><a href="packages.html">Serengeti</a></li><li><a href="packages.html">Masai Mara</a></li><li><a href="packages.html">Amboseli</a></li><li><a href="packages.html">Zanzibar</a></li><li><a href="packages.html">Rwanda</a></li></ul>
+      </div>
+      <div>
+        <h4 class="footer-title">Contact</h4>
+        <ul class="footer-links"><li>📧 info@wildsafaritours.com</li><li>📞 +254 700 000 000</li><li>📍 Nairobi, Kenya</li></ul>
+        <h4 class="footer-title" style="margin-top:1.5rem">Newsletter</h4>
+        <form class="newsletter-form" onsubmit="event.preventDefault();"><input type="email" class="newsletter-input" placeholder="Your email"><button class="newsletter-btn">Subscribe</button></form>
+      </div>
+    </div>
+    <div class="footer-bottom"><p>&copy; 2026 Wild Safari Tours. All rights reserved.</p><div class="footer-bottom-links"><a href="#">Privacy</a><a href="#">Terms</a></div></div>
+  </div>
+</footer>
+<button id="back-to-top" class="back-to-top" aria-label="Back to top"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"></polyline></svg></button>
+<div id="auth-modal"></div>
+<div id="toast-container" class="toast-container"></div>
+
+<script type="module" src="assets/js/main.js"></script>
+<script type="module" src="assets/js/packages.js"></script>
+<script type="module" src="assets/js/booking.js"></script>
 </body>
 </html>
