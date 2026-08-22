@@ -382,15 +382,19 @@ const initDetail = () => {
 
   // Dispatch event for booking.js
   window.dispatchEvent(new CustomEvent('packageLoaded', { detail: pkg }));
-};
-
-document.addEventListener('DOMContentLoaded', () => {
+const init = () => {
   if (document.getElementById('packages-grid')) {
     initCatalog();
   }
-  if (document.getElementById('page-content') || document.getElementById('package-hero')) {
+  if (document.getElementById('page-content') || document.getElementById('package-hero') || document.getElementById('detail-loading')) {
     initDetail();
   }
-});
+};
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', init);
+} else {
+  init();
+}
 
 export { fallbackPackages, renderStars };

@@ -277,7 +277,7 @@ const initBackToTop = () => {
 };
 
 // Initialization
-document.addEventListener('DOMContentLoaded', () => {
+const initMain = () => {
   initNav();
   initDarkMode();
   initScrollAnimations();
@@ -285,4 +285,10 @@ document.addEventListener('DOMContentLoaded', () => {
   initLazyLoading();
   initBackToTop();
   initAuthUI();
-});
+};
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initMain);
+} else {
+  initMain();
+}

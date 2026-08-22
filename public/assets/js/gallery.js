@@ -1,4 +1,4 @@
-document.addEventListener('DOMContentLoaded', () => {
+const initGallery = () => {
   const grid = document.getElementById('gallery-grid');
   if (!grid) return;
 
@@ -90,4 +90,10 @@ document.addEventListener('DOMContentLoaded', () => {
       if (e.key === 'ArrowRight' && lightboxNext) lightboxNext.click();
     });
   }
-});
+};
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initGallery);
+} else {
+  initGallery();
+}

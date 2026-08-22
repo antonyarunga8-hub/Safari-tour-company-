@@ -4,19 +4,19 @@ import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { showToast, formatDate } from './main.js';
 
 const fallbackReviews = [
-  { id: 1, name: 'Rose Kadembeki', date: '2026-02-12T10:00:00Z', rating: 5, comment: 'An absolutely incredible experience. The guides were so knowledgeable and the wildlife viewing in the Serengeti was out of this world. Highly recommend!', package: 'serengeti-explorer' },
-  { id: 2, name: 'Maureen Ambasa', date: '2026-01-24T14:30:00Z', rating: 5, comment: 'Great trip overall. The accommodations were luxurious and the food was amazing. We saw the Big 5 on our second day in Masai Mara!', package: 'kenya-big-five' },
-  { id: 3, name: 'Jeremy Okutoyi', date: '2026-01-15T09:15:00Z', rating: 5, comment: 'Seeing the mountain gorillas in Rwanda was a life-changing experience. Wild Safari Tours organized every detail to perfection.', package: 'gorilla-trekking' },
-  { id: 4, name: 'Munawar Khalid', date: '2025-12-28T16:45:00Z', rating: 5, comment: 'The Great Migration spectacle across the Mara River was unforgettable. Our photographer guide positioned us in the perfect spots.', package: 'great-migration' },
-  { id: 5, name: 'Marvin Kichamu', date: '2025-11-19T11:20:00Z', rating: 5, comment: 'The elephant herds in Amboseli were magnificent with Kilimanjaro in the backdrop. Professional team and top-notch 4x4 land cruisers.', package: 'amboseli-elephant' },
-  { id: 6, name: 'Rose Kadembeki', date: '2025-10-05T13:10:00Z', rating: 5, comment: 'The Zanzibar Beach and Serengeti combo was the perfect honeymoon getaway. Seamless transfers and pristine beaches.', package: 'zanzibar-combo' },
-  { id: 7, name: 'Jeremy Okutoyi', date: '2025-09-18T08:55:00Z', rating: 5, comment: 'Well organized and deeply respectful of local wildlife and Maasai communities. Will definitely travel with them again.', package: 'kenya-big-five' },
-  { id: 8, name: 'Maureen Ambasa', date: '2025-08-22T15:40:00Z', rating: 5, comment: 'Our guide made this journey extraordinary. They spotted cheetahs and leopards we would never have seen on our own.', package: 'serengeti-explorer' },
-  { id: 9, name: 'Munawar Khalid', date: '2025-07-30T10:25:00Z', rating: 5, comment: 'A transformative safari trip. Golden monkeys and mountain gorillas in Rwanda exceeded all expectations.', package: 'gorilla-trekking' },
-  { id: 10, name: 'Marvin Kichamu', date: '2025-06-11T12:00:00Z', rating: 5, comment: 'Flawless execution from booking to departure. Warmest hospitality and world-class game drives.', package: 'great-migration' }
+  { id: 1, name: 'Munawar Khalid', date: '2026-02-18T16:45:00Z', rating: 5, comment: 'The Great Migration spectacle across the Mara River was unforgettable. Our photographer guide positioned us in the perfect spots. Exceptional service and luxury lodges throughout.', package: 'great-migration' },
+  { id: 2, name: 'Marvin Kichamu', date: '2026-02-10T11:20:00Z', rating: 5, comment: 'The elephant herds in Amboseli were magnificent with Kilimanjaro in the backdrop. Professional team, top-notch 4x4 land cruisers, and world-class hospitality from start to finish.', package: 'amboseli-elephant' },
+  { id: 3, name: 'Rose Kadembeki', date: '2026-02-05T10:00:00Z', rating: 5, comment: 'An absolutely incredible experience. The guides were so knowledgeable and the wildlife viewing in the Serengeti was out of this world. Highly recommend!', package: 'serengeti-explorer' },
+  { id: 4, name: 'Maureen Ambasa', date: '2026-01-24T14:30:00Z', rating: 5, comment: 'Great trip overall. The accommodations were luxurious and the food was amazing. We saw the Big 5 on our second day in Masai Mara!', package: 'kenya-big-five' },
+  { id: 5, name: 'Jeremy Okutoyi', date: '2026-01-15T09:15:00Z', rating: 5, comment: 'Seeing the mountain gorillas in Rwanda was a life-changing experience. Wild Safari Tours organized every detail to perfection.', package: 'gorilla-trekking' },
+  { id: 6, name: 'Rose Kadembeki', date: '2025-12-05T13:10:00Z', rating: 5, comment: 'The Zanzibar Beach and Serengeti combo was the perfect honeymoon getaway. Seamless transfers and pristine beaches.', package: 'zanzibar-combo' },
+  { id: 7, name: 'Jeremy Okutoyi', date: '2025-11-18T08:55:00Z', rating: 5, comment: 'Well organized and deeply respectful of local wildlife and Maasai communities. Will definitely travel with them again.', package: 'kenya-big-five' },
+  { id: 8, name: 'Munawar Khalid', date: '2025-10-22T15:40:00Z', rating: 5, comment: 'Our guide made this journey extraordinary. They spotted cheetahs and leopards we would never have seen on our own.', package: 'serengeti-explorer' },
+  { id: 9, name: 'Marvin Kichamu', date: '2025-09-30T10:25:00Z', rating: 5, comment: 'A transformative safari trip. Golden monkeys and mountain gorillas in Rwanda exceeded all expectations.', package: 'gorilla-trekking' },
+  { id: 10, name: 'Maureen Ambasa', date: '2025-08-11T12:00:00Z', rating: 5, comment: 'Flawless execution from booking to departure. Warmest hospitality and world-class game drives.', package: 'great-migration' }
 ];
 
-document.addEventListener('DOMContentLoaded', () => {
+const initReviews = () => {
   const reviewsList = document.getElementById('reviews-list');
   if (!reviewsList) return;
 
@@ -148,4 +148,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Initial render
   applyFilters();
-});
+};
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initReviews);
+} else {
+  initReviews();
+}
