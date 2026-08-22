@@ -20,14 +20,15 @@ import { getAuth, onAuthStateChanged, connectAuthEmulator } from "firebase/auth"
 import { getFirestore, connectFirestoreEmulator } from "firebase/firestore";
 import { getStorage, connectStorageEmulator } from "firebase/storage";
 
-// Replace these values with your actual Firebase project configuration
+// Firebase project configuration — safari-tour-701eb
 const firebaseConfig = {
-  apiKey: "YOUR_API_KEY",
-  authDomain: "your-project.firebaseapp.com",
-  projectId: "your-project",
-  storageBucket: "your-project.appspot.com",
-  messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
-  appId: "YOUR_APP_ID"
+  apiKey: "AIzaSyATltO71GcuDOtntDSEygyFFLGBUI_Z2D8",
+  authDomain: "safari-tour-701eb.firebaseapp.com",
+  projectId: "safari-tour-701eb",
+  storageBucket: "safari-tour-701eb.firebasestorage.app",
+  messagingSenderId: "864650556642",
+  appId: "1:864650556642:web:9ee5f62923a34b7b371abb",
+  measurementId: "G-006JL37Z5Y"
 };
 
 // Initialize Firebase App

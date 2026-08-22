@@ -17,9 +17,9 @@ jobs:
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          projectId: wild-safari-prod
+          projectId: safari-tour-701eb
           channelId: live
       - name: Deploy Functions and Rules
-        run: firebase deploy --only functions,firestore:rules,storage:rules --project wild-safari-prod
+        run: firebase deploy --only functions,firestore:rules,storage:rules --project safari-tour-701eb
         env:
           FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}

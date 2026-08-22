@@ -1,8 +1,8 @@
 {
   "projects": {
-    "default": "wild-safari-dev",
-    "dev": "wild-safari-dev",
-    "staging": "wild-safari-staging",
-    "production": "wild-safari-prod"
+    "default": "safari-tour-701eb",
+    "dev": "safari-tour-701eb",
+    "staging": "safari-tour-701eb",
+    "production": "safari-tour-701eb"
   }
 }
