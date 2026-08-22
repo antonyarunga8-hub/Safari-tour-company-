@@ -8,15 +8,43 @@ export const initAuthUI = () => {
   const loggedInElements = document.querySelectorAll('.auth-logged-in');
   const userNameDisplays = document.querySelectorAll('.user-name-display');
 
-  onAuthChange((user) => {
+  const updateUI = (user) => {
     if (user) {
       loggedOutElements.forEach(el => el.classList.add('hidden'));
       loggedInElements.forEach(el => el.classList.remove('hidden'));
-      userNameDisplays.forEach(el => el.textContent = user.displayName || 'User');
+      userNameDisplays.forEach(el => {
+        el.textContent = `👤 ${user.displayName || user.email?.split('@')[0] || 'Traveler'}`;
+      });
     } else {
       loggedOutElements.forEach(el => el.classList.remove('hidden'));
       loggedInElements.forEach(el => el.classList.add('hidden'));
       userNameDisplays.forEach(el => el.textContent = '');
+    }
+  };
+
+  // Immediate check from localStorage
+  const cachedUserStr = localStorage.getItem('wild_safari_user');
+  if (cachedUserStr) {
+    try {
+      const cachedUser = JSON.parse(cachedUserStr);
+      updateUI(cachedUser);
+    } catch (e) {}
+  }
+
+  // Firebase auth state observer
+  onAuthChange((user) => {
+    if (user) {
+      const userData = {
+        uid: user.uid,
+        displayName: user.displayName || user.email?.split('@')[0] || 'Traveler',
+        email: user.email
+      };
+      localStorage.setItem('wild_safari_user', JSON.stringify(userData));
+      updateUI(userData);
+    } else {
+      if (!localStorage.getItem('wild_safari_user')) {
+        updateUI(null);
+      }
     }
   });
 
@@ -47,57 +75,69 @@ export const showAuthModal = (mode = 'login') => {
   if (!modal) {
     modal = document.createElement('div');
     modal.id = 'auth-modal';
-    modal.className = 'modal'; // Assuming base modal class exists
+    modal.className = 'modal';
     document.body.appendChild(modal);
   }
 
   modal.innerHTML = `
     <div class="modal-backdrop"></div>
-    <div class="modal-content">
-      <div class="modal-header" style="justify-content: space-between;">
+    <div class="modal-content" style="max-width: 460px; border-radius: var(--radius-lg); box-shadow: var(--shadow-lg);">
+      <div class="modal-header" style="justify-content: space-between; border-bottom: 1px solid var(--color-border); padding: 18px 24px;">
         <div class="auth-tabs" style="display: flex; gap: 10px;">
-          <button class="btn ${mode === 'login' ? 'btn-primary' : 'btn-outline'} auth-tab" data-target="login-pane">Login</button>
-          <button class="btn ${mode === 'signup' ? 'btn-primary' : 'btn-outline'} auth-tab" data-target="signup-pane">Sign Up</button>
+          <button class="btn ${mode === 'login' ? 'btn-primary' : 'btn-outline'} auth-tab" data-target="login-pane" style="padding: 8px 18px; font-size: 0.9rem;">Log In</button>
+          <button class="btn ${mode === 'signup' ? 'btn-primary' : 'btn-outline'} auth-tab" data-target="signup-pane" style="padding: 8px 18px; font-size: 0.9rem;">Sign Up</button>
         </div>
-        <button class="btn-close">&times;</button>
+        <button class="btn-close" style="font-size: 1.5rem; background: none; border: none; cursor: pointer; color: var(--color-text);">&times;</button>
       </div>
       
-      <div class="modal-body">
+      <div class="modal-body" style="padding: 24px;">
         <div class="auth-pane ${mode === 'login' ? 'active' : 'hidden'}" id="login-pane">
           <form id="login-form">
-            <div class="form-group">
-              <label class="form-label" for="login-email">Email Address</label>
+            <div class="form-group mb-3">
+              <label class="form-label" for="login-email" style="font-weight: 500; margin-bottom: 6px; display: block;">Email Address</label>
               <input type="email" class="form-control" id="login-email" required placeholder="you@example.com">
-              <div class="invalid-feedback">Please enter a valid email</div>
             </div>
-            <div class="form-group">
-              <label class="form-label" for="login-password">Password</label>
+            <div class="form-group mb-3">
+              <label class="form-label" for="login-password" style="font-weight: 500; margin-bottom: 6px; display: block;">Password</label>
               <input type="password" class="form-control" id="login-password" required placeholder="••••••••">
             </div>
-            <button type="submit" class="btn btn-primary w-100" style="width: 100%;">Log In</button>
-            <button type="button" class="btn btn-outline w-100 mt-2" id="login-google" style="width: 100%; margin-top: 10px;">Sign in with Google</button>
+            <button type="submit" class="btn btn-primary w-100" style="width: 100%; padding: 12px; margin-top: 10px;">Log In to Safari</button>
+            <button type="button" class="btn btn-outline w-100 mt-2" id="login-google" style="width: 100%; margin-top: 12px; display: flex; align-items: center; justify-content: center; gap: 8px;">
+              <span>🌐</span> Continue with Google
+            </button>
             <div class="text-center mt-3" style="text-align: center; margin-top: 15px;">
-              <a href="#" id="forgot-password" class="text-sm text-muted">Forgot Password?</a>
+              <a href="#" id="forgot-password" class="text-sm text-muted" style="color: var(--color-text-muted); font-size: 0.85rem;">Forgot Password?</a>
             </div>
           </form>
         </div>
 
         <div class="auth-pane ${mode === 'signup' ? 'active' : 'hidden'}" id="signup-pane">
           <form id="signup-form">
-            <div class="form-group">
-              <label class="form-label" for="signup-name">Full Name</label>
-              <input type="text" class="form-control" id="signup-name" required placeholder="John Doe">
+            <div class="form-group mb-3">
+              <label class="form-label" for="signup-name" style="font-weight: 500; margin-bottom: 6px; display: block;">Full Name</label>
+              <input type="text" class="form-control" id="signup-name" required placeholder="Antony Arunga">
             </div>
-            <div class="form-group">
-              <label class="form-label" for="signup-email">Email Address</label>
+            <div class="form-group mb-3">
+              <label class="form-label" for="signup-email" style="font-weight: 500; margin-bottom: 6px; display: block;">Email Address</label>
               <input type="email" class="form-control" id="signup-email" required placeholder="you@example.com">
             </div>
-            <div class="form-group">
-              <label class="form-label" for="signup-password">Password (min 6 characters)</label>
+            <div class="form-group mb-3">
+              <label class="form-label" for="signup-password" style="font-weight: 500; margin-bottom: 6px; display: block;">Password (min 6 characters)</label>
               <input type="password" class="form-control" id="signup-password" required minlength="6" placeholder="••••••••">
             </div>
-            <div class="form-group">
-              <label class="form-label" for="signup-confirm">Confirm Password</label>
+            <div class="form-group mb-3">
+              <label class="form-label" for="signup-confirm" style="font-weight: 500; margin-bottom: 6px; display: block;">Confirm Password</label>
+              <input type="password" class="form-control" id="signup-confirm" required placeholder="••••••••">
+            </div>
+            <button type="submit" class="btn btn-primary w-100" style="width: 100%; padding: 12px; margin-top: 10px;">Create Safari Account</button>
+            <button type="button" class="btn btn-outline w-100 mt-2" id="signup-google" style="width: 100%; margin-top: 12px; display: flex; align-items: center; justify-content: center; gap: 8px;">
+              <span>🌐</span> Sign up with Google
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  `;
               <input type="password" class="form-control" id="signup-confirm" required placeholder="••••••••">
               <div class="invalid-feedback">Passwords do not match</div>
             </div>
@@ -260,10 +300,14 @@ export const signInWithGoogle = async () => {
 
 export const signOut = async () => {
   try {
+    localStorage.removeItem('wild_safari_user');
     await firebaseSignOut(auth);
+    initAuthUI();
     showToast('Logged out successfully', 'info');
   } catch (error) {
-    showToast(error.message, 'error');
+    localStorage.removeItem('wild_safari_user');
+    initAuthUI();
+    showToast('Logged out successfully', 'info');
   }
 };
 

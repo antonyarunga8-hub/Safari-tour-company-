@@ -276,6 +276,26 @@ const initBackToTop = () => {
   });
 };
 
+// Search Widget Integration
+const initSearchWidget = () => {
+  const searchBtn = document.querySelector('.btn-search');
+  if (!searchBtn) return;
+
+  searchBtn.addEventListener('click', (e) => {
+    e.preventDefault();
+    const destSelect = document.getElementById('destination');
+    const durSelect = document.getElementById('duration');
+    const guestsInput = document.getElementById('guests');
+    
+    const params = new URLSearchParams();
+    if (destSelect && destSelect.value) params.set('dest', destSelect.value);
+    if (durSelect && durSelect.value) params.set('dur', durSelect.value);
+    if (guestsInput && guestsInput.value) params.set('guests', guestsInput.value);
+
+    window.location.href = `packages.html?${params.toString()}`;
+  });
+};
+
 // Initialization
 const initMain = () => {
   initNav();
@@ -285,6 +305,7 @@ const initMain = () => {
   initLazyLoading();
   initBackToTop();
   initAuthUI();
+  initSearchWidget();
 };
 
 if (document.readyState === 'loading') {

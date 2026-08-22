@@ -220,20 +220,20 @@ const initCatalog = () => {
       const parts = durFilter.value.split('-');
       if (parts.length === 2) {
         filtered = filtered.filter(p => p.duration >= parseInt(parts[0]) && p.duration <= parseInt(parts[1]));
-      } else if (durFilter.value === '8+') {
+      } else if (durFilter.value === '8+' || durFilter.value === '10+') {
         filtered = filtered.filter(p => p.duration >= 8);
       }
     }
     if (searchInput && searchInput.value) {
       const q = searchInput.value.toLowerCase();
-      filtered = filtered.filter(p => p.title.toLowerCase().includes(q) || p.destination.toLowerCase().includes(q));
+      filtered = filtered.filter(p => p.title.toLowerCase().includes(q) || p.destination.toLowerCase().includes(q) || p.highlights.some(h => h.toLowerCase().includes(q)));
     }
     if (priceFilter && priceFilter.value) {
        const parts = priceFilter.value.split('-');
        if(parts.length === 2) {
            filtered = filtered.filter(p => p.price >= parseInt(parts[0]) && p.price <= parseInt(parts[1]));
-       } else if (priceFilter.value === '3000+') {
-           filtered = filtered.filter(p => p.price >= 3000);
+       } else if (priceFilter.value === '3000+' || priceFilter.value === '2500+') {
+           filtered = filtered.filter(p => p.price >= 2500);
        }
     }
 
@@ -250,19 +250,56 @@ const initCatalog = () => {
     renderPackages(filtered);
   };
 
+  // Parse URL Parameters for initial search
+  const urlParams = new URLSearchParams(window.location.search);
+  const destParam = urlParams.get('dest') || urlParams.get('destination');
+  const durParam = urlParams.get('dur') || urlParams.get('duration');
+  const qParam = urlParams.get('q') || urlParams.get('search');
+  const priceParam = urlParams.get('price');
+  const sortParam = urlParams.get('sort');
+
+  if (destParam && destFilter) {
+    if (destParam.includes('tanzania') || destParam.includes('serengeti') || destParam.includes('zanzibar')) {
+      destFilter.value = 'tanzania';
+    } else if (destParam.includes('kenya') || destParam.includes('mara') || destParam.includes('amboseli')) {
+      destFilter.value = 'kenya';
+    } else if (destParam.includes('rwanda') || destParam.includes('volcano')) {
+      destFilter.value = 'rwanda';
+    }
+  }
+
+  if (durParam && durFilter) {
+    if (durParam.includes('4-5') || durParam.includes('6-7') || durParam.includes('4-7')) {
+      durFilter.value = '4-7';
+    } else if (durParam.includes('1-3')) {
+      durFilter.value = '1-3';
+    } else if (durParam.includes('8') || durParam.includes('10')) {
+      durFilter.value = '8+';
+    }
+  }
+
+  if (qParam && searchInput) {
+    searchInput.value = qParam;
+  }
+
+  if (priceParam && priceFilter) {
+    priceFilter.value = priceParam;
+  }
+
+  if (sortParam && sortSelect) {
+    sortSelect.value = sortParam;
+  }
+
   [destFilter, durFilter, priceFilter, sortSelect].forEach(el => {
     if (el) el.addEventListener('change', applyFilters);
   });
   
   if (searchInput) {
-    searchInput.addEventListener('input', () => {
-      // Debounce logic can be added here
-      applyFilters();
-    });
+    searchInput.addEventListener('input', applyFilters);
   }
 
   // Initial render
-  setTimeout(() => renderPackages(fallbackPackages), 500); // Simulate loading
+  setTimeout(applyFilters, 200);
 };
 
 const initDetail = () => {
@@ -381,7 +418,10 @@ const initDetail = () => {
   }
 
   // Dispatch event for booking.js
+  window.currentLoadedPackage = pkg;
   window.dispatchEvent(new CustomEvent('packageLoaded', { detail: pkg }));
+};
+
 const init = () => {
   if (document.getElementById('packages-grid')) {
     initCatalog();

@@ -7,12 +7,21 @@ let currentStep = 1;
 const totalSteps = 4;
 let isQuoteMode = false;
 
-document.addEventListener('DOMContentLoaded', () => {
-  window.addEventListener('packageLoaded', (e) => {
-    currentPackage = e.detail;
-    initBookingForm();
-  });
+const setupPackage = (pkg) => {
+  if (!pkg) return;
+  currentPackage = pkg;
+  initBookingForm();
+};
+
+window.addEventListener('packageLoaded', (e) => {
+  setupPackage(e.detail);
 });
+
+if (window.currentLoadedPackage) {
+  setupPackage(window.currentLoadedPackage);
+} else if (document.getElementById('booking-modal')) {
+  initBookingForm();
+}
 
 const initBookingForm = () => {
   const startBtn = document.getElementById('start-booking-btn');
