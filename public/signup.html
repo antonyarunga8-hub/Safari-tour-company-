@@ -206,7 +206,7 @@
     import { signUpWithEmail, signInWithGoogle } from './assets/js/auth.js';
     import { showToast } from './assets/js/main.js';
 
-    document.addEventListener('DOMContentLoaded', () => {
+    const init = () => {
       const signupForm = document.getElementById('standalone-signup-form');
       const nameInput = document.getElementById('page-signup-name');
       const emailInput = document.getElementById('page-signup-email');
@@ -248,7 +248,13 @@
           await signInWithGoogle();
         });
       }
-    });
+    };
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
   </script>
 </body>
 </html>

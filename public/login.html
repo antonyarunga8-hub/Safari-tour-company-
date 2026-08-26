@@ -194,7 +194,7 @@
     import { signInWithEmail, signInWithGoogle, resetPassword } from './assets/js/auth.js';
     import { showToast } from './assets/js/main.js';
 
-    document.addEventListener('DOMContentLoaded', () => {
+    const init = () => {
       const loginForm = document.getElementById('standalone-login-form');
       const emailInput = document.getElementById('page-login-email');
       const passInput = document.getElementById('page-login-password');
@@ -248,7 +248,13 @@
           await resetPassword(email);
         });
       }
-    });
+    };
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
   </script>
 </body>
 </html>
