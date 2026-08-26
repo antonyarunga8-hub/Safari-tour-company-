@@ -1,6 +1,5 @@
 {
   "hosting": {
-    "site": "safari-tour-701eb",
     "public": "public",
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
     "rewrites": [
