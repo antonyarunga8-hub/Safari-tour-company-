@@ -3,6 +3,8 @@
     "public": "public",
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
     "rewrites": [
+      { "source": "/admin", "destination": "/admin/index.html" },
+      { "source": "/admin/**", "destination": "/admin/index.html" },
       { "source": "/login", "destination": "/login.html" },
       { "source": "/signup", "destination": "/signup.html" },
       { "source": "/packages/**", "destination": "/packages.html" },

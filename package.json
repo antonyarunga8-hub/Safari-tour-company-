@@ -3,6 +3,8 @@
   "version": "1.0.0",
   "description": "Safari tour booking platform powered by Firebase",
   "scripts": {
+    "build:admin": "npm --prefix admin run build",
+    "build": "npm run build:admin",
     "dev": "firebase emulators:start",
     "deploy": "firebase deploy",
     "deploy:hosting": "firebase deploy --only hosting",
