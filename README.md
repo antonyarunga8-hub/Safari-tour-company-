@@ -42,11 +42,7 @@ A modern, premium safari tour booking platform powered by a serverless Firebase 
       <img src="public/assets/images/maasai-culture.jpg" alt="Maasai Culture" width="100%">
       <br><sub>Authentic cultural village visits</sub>
     </td>
-    <td width="50%" align="center">
-      <b>🚐 Custom Safari Land Cruisers</b><br><br>
-      <img src="public/assets/images/safari-vehicle.jpg" alt="Safari Vehicle" width="100%">
-      <br><sub>4x4 pop-up roof safari transport</sub>
-    </td>
+   
   </tr>
 </table>
 
