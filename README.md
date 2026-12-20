@@ -9,7 +9,7 @@ A modern, premium safari tour booking platform powered by a serverless Firebase 
 
 ---
 
-## 🖼️ Safari Tour Application Showcase & Gallery
+##  Safari Tour Application Showcase & Gallery
 
 <table width="100%">
   <tr>
