@@ -37,11 +37,6 @@ A modern, premium safari tour booking platform powered by a serverless Firebase 
     </td>
   </tr>
   <tr>
-    <td width="50%" align="center">
-      <b>🌍 Maasai Cultural Experience</b><br><br>
-      <img src="public/assets/images/maasai-culture.jpg" alt="Maasai Culture" width="100%">
-      <br><sub>Authentic cultural village visits</sub>
-    </td>
    
   </tr>
 </table>
