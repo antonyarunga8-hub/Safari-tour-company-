@@ -1,4 +1,4 @@
-# Wild Safari Tours 🦁🐘🏖️
+# Wild Safari Tours 🦁
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Firebase](https://img.shields.io/badge/Firebase-Serverless-FFCA28?style=flat&logo=firebase&logoColor=black)](https://firebase.google.com/)
