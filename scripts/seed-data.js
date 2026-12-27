@@ -10,7 +10,7 @@
 const admin = require('firebase-admin');
 const path = require('path');
 const { pathToFileURL } = require('url');
-const { resolveTarget } = require('./lib-target');
+const { resolveTarget, assertOwnEmulator } = require('./lib-target');
 
 const { projectId, live } = resolveTarget();
 admin.initializeApp({ projectId, ...(live ? { credential: admin.credential.applicationDefault() } : {}) });
@@ -87,6 +87,7 @@ const seedDemo = async () => {
 };
 
 const run = async () => {
+  if (!live) await assertOwnEmulator();
   const file = path.join(__dirname, '..', 'public', 'assets', 'js', 'catalog-data.js');
   const { staticPackages } = await import(pathToFileURL(file).href);
   console.log(`Seeding ${projectId} (${live ? 'LIVE' : 'emulator'})`);

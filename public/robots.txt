@@ -1,0 +1,4 @@
+User-agent: *
+Disallow: /admin/
+Disallow: /account.html
+Sitemap: https://safari-tour-701eb.web.app/sitemap.xml

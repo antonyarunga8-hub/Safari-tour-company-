@@ -1,99 +1,67 @@
-const initGallery = () => {
+import { escapeHtml, imageAttrs, openDialog } from './ui.js';
+import { fetchGallery } from './data.js';
+
+const initGallery = async () => {
   const grid = document.getElementById('gallery-grid');
-  if (!grid) return;
-
-  const filterBtns = document.querySelectorAll('[data-filter]');
-  const items = document.querySelectorAll('.gallery-item');
   const lightbox = document.getElementById('lightbox');
-  
-  if (lightbox) {
-    const lightboxImg = lightbox.querySelector('.lightbox-img');
-    const lightboxClose = lightbox.querySelector('.lightbox-close');
-    const lightboxPrev = lightbox.querySelector('.lightbox-prev');
-    const lightboxNext = lightbox.querySelector('.lightbox-next');
-    const lightboxCaption = lightbox.querySelector('.lightbox-caption') || lightbox.querySelector('.gallery-caption');
-    
-    let currentIndex = 0;
-    let visibleItems = Array.from(items);
+  const image = lightbox.querySelector('.lightbox-img');
+  const caption = lightbox.querySelector('.lightbox-caption');
+  const filters = [...document.querySelectorAll('[data-filter]')];
 
-    // Filters
-    filterBtns.forEach(btn => {
-      btn.addEventListener('click', () => {
-        filterBtns.forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        
-        const filter = btn.getAttribute('data-filter');
-        
-        visibleItems = [];
-        items.forEach(item => {
-          const tags = item.getAttribute('data-tags') || '';
-          if (filter === 'all' || tags.toLowerCase().includes(filter.toLowerCase())) {
-            item.style.display = 'block';
-            visibleItems.push(item);
-          } else {
-            item.style.display = 'none';
-          }
-        });
-      });
-    });
-
-    // Lightbox
-    const showLightbox = (index) => {
-      currentIndex = index;
-      const item = visibleItems[currentIndex];
-      const img = item.querySelector('img');
-      const caption = item.querySelector('.gallery-caption');
-      
-      lightboxImg.src = img.src || img.getAttribute('data-src');
-      if (lightboxCaption && caption) {
-        lightboxCaption.textContent = caption.textContent;
-      }
-      lightbox.classList.add('show');
-    };
-
-    items.forEach((item) => {
-      item.addEventListener('click', () => {
-        if (item.style.display !== 'none') {
-          const index = visibleItems.indexOf(item);
-          showLightbox(index);
-        }
-      });
-    });
-
-    if (lightboxClose) {
-      lightboxClose.addEventListener('click', () => {
-        lightbox.classList.remove('show');
-      });
+  // The page ships with built-in photos; the managed gallery replaces them when it has any.
+  try {
+    const photos = await fetchGallery();
+    if (photos.length) {
+      grid.innerHTML = photos.map((p) => `
+        <button type="button" class="gallery-item" data-tags="${escapeHtml(p.tags.join(' '))}">
+          <img ${imageAttrs(p.url, '(min-width: 768px) 33vw, 100vw')} alt="${escapeHtml(p.caption)}" class="gallery-img" loading="lazy">
+          <span class="gallery-overlay"><span class="gallery-caption">${escapeHtml(p.caption)}</span></span>
+        </button>`).join('');
     }
-
-    if (lightboxPrev) {
-      lightboxPrev.addEventListener('click', (e) => {
-        e.stopPropagation();
-        currentIndex = (currentIndex - 1 + visibleItems.length) % visibleItems.length;
-        showLightbox(currentIndex);
-      });
-    }
-
-    if (lightboxNext) {
-      lightboxNext.addEventListener('click', (e) => {
-        e.stopPropagation();
-        currentIndex = (currentIndex + 1) % visibleItems.length;
-        showLightbox(currentIndex);
-      });
-    }
-
-    // Keyboard navigation
-    document.addEventListener('keydown', (e) => {
-      if (!lightbox.classList.contains('show')) return;
-      if (e.key === 'Escape') lightbox.classList.remove('show');
-      if (e.key === 'ArrowLeft' && lightboxPrev) lightboxPrev.click();
-      if (e.key === 'ArrowRight' && lightboxNext) lightboxNext.click();
-    });
+  } catch (error) {
+    console.warn('Showing the built-in gallery:', error.message);
   }
+
+  const items = [...grid.querySelectorAll('.gallery-item')];
+  let visible = items;
+  let index = 0;
+
+  const show = (target) => {
+    index = (target + visible.length) % visible.length;
+    const photo = visible[index].querySelector('img');
+    image.src = photo.getAttribute('src');
+    image.alt = photo.alt;
+    caption.textContent = visible[index].querySelector('.gallery-caption').textContent;
+  };
+
+  filters.forEach((button) => button.addEventListener('click', () => {
+    const { filter } = button.dataset;
+    filters.forEach((b) => {
+      const active = b === button;
+      b.classList.toggle('btn-primary', active);
+      b.classList.toggle('btn-outline', !active);
+      b.setAttribute('aria-pressed', String(active));
+    });
+    visible = items.filter((item) => filter === 'all' || item.dataset.tags.toLowerCase().split(' ').includes(filter));
+    items.forEach((item) => item.classList.toggle('hidden', !visible.includes(item)));
+    document.getElementById('gallery-empty').classList.toggle('hidden', visible.length > 0);
+  }));
+
+  const onArrow = (e) => {
+    if (e.key === 'ArrowLeft') show(index - 1);
+    if (e.key === 'ArrowRight') show(index + 1);
+  };
+  let close = () => {};
+  items.forEach((item) => item.addEventListener('click', () => {
+    show(visible.indexOf(item));
+    close = openDialog(lightbox, () => document.removeEventListener('keydown', onArrow));
+    document.addEventListener('keydown', onArrow);
+    lightbox.querySelector('.lightbox-close').focus();
+  }));
+  lightbox.querySelector('.lightbox-close').addEventListener('click', () => close());
+  lightbox.querySelector('.modal-backdrop').addEventListener('click', () => close());
+  lightbox.querySelector('.lightbox-prev').addEventListener('click', () => show(index - 1));
+  lightbox.querySelector('.lightbox-next').addEventListener('click', () => show(index + 1));
 };
 
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', initGallery);
-} else {
-  initGallery();
-}
+initGallery();

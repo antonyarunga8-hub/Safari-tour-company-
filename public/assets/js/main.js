@@ -1,96 +1,9 @@
 import { initAuthUI } from './auth.js';
+import { showToast, throttle, validateFields } from './ui.js';
+import { callFunction, functionErrorMessage } from './firebase-config.js';
+import { SITE, whatsappLink } from './site-config.js';
 
-// Utilities
-export const debounce = (func, wait) => {
-  let timeout;
-  return function executedFunction(...args) {
-    const later = () => {
-      clearTimeout(timeout);
-      func(...args);
-    };
-    clearTimeout(timeout);
-    timeout = setTimeout(later, wait);
-  };
-};
-
-export const throttle = (func, limit) => {
-  let inThrottle;
-  return function(...args) {
-    if (!inThrottle) {
-      func.apply(this, args);
-      inThrottle = true;
-      setTimeout(() => inThrottle = false, limit);
-    }
-  };
-};
-
-export const formatCurrency = (amount, currency = 'USD') => {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: currency,
-    minimumFractionDigits: 0
-  }).format(amount);
-};
-
-export const formatDate = (dateString) => {
-  const options = { year: 'numeric', month: 'long', day: 'numeric' };
-  return new Date(dateString).toLocaleDateString('en-US', options);
-};
-
-export const truncateText = (text, maxLength) => {
-  if (text.length <= maxLength) return text;
-  return text.substr(0, maxLength) + '...';
-};
-
-// Toast Notifications
-export const showToast = (message, type = 'info', duration = 4000) => {
-  let container = document.getElementById('toast-container');
-  if (!container) {
-    container = document.createElement('div');
-    container.id = 'toast-container';
-    container.className = 'toast-container';
-    document.body.appendChild(container);
-  }
-
-  const toast = document.createElement('div');
-  toast.className = `toast toast-${type}`;
-  
-  let icon = 'ℹ️';
-  if (type === 'success') icon = '✅';
-  if (type === 'error') icon = '❌';
-  if (type === 'warning') icon = '⚠️';
-
-  toast.innerHTML = `
-    <div class="toast-icon">${icon}</div>
-    <div class="toast-content">
-      <div class="toast-message">${message}</div>
-    </div>
-    <button class="toast-close">&times;</button>
-  `;
-
-  container.appendChild(toast);
-
-  // Trigger reflow
-  toast.offsetHeight;
-  toast.classList.add('show');
-
-  const closeBtn = toast.querySelector('.toast-close');
-  closeBtn.addEventListener('click', () => {
-    toast.classList.remove('show');
-    toast.classList.add('hide');
-    setTimeout(() => toast.remove(), 300);
-  });
-
-  if (duration > 0) {
-    setTimeout(() => {
-      if (toast.parentElement) {
-        toast.classList.remove('show');
-        toast.classList.add('hide');
-        setTimeout(() => toast.remove(), 300);
-      }
-    }, duration);
-  }
-};
+export { debounce, throttle, formatCurrency, formatDate, truncateText, showToast } from './ui.js';
 
 // Navigation
 const initNav = () => {
@@ -102,11 +15,18 @@ const initNav = () => {
 
   if (hamburger && navDrawer && navOverlay) {
     const toggleNav = () => {
-      hamburger.classList.toggle('active');
-      navDrawer.classList.toggle('open');
-      navOverlay.classList.toggle('open');
-      document.body.style.overflow = navDrawer.classList.contains('open') ? 'hidden' : '';
+      const open = navDrawer.classList.toggle('open');
+      hamburger.classList.toggle('active', open);
+      navOverlay.classList.toggle('open', open);
+      hamburger.setAttribute('aria-expanded', String(open));
+      hamburger.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+      document.body.style.overflow = open ? 'hidden' : '';
+      if (open) navDrawer.querySelector('a')?.focus();
+      else hamburger.focus();
     };
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && navDrawer.classList.contains('open')) toggleNav();
+    });
 
     hamburger.addEventListener('click', toggleNav);
     navOverlay.addEventListener('click', toggleNav);
@@ -122,22 +42,18 @@ const initNav = () => {
 
   // Sticky nav
   if (navbar) {
-    window.addEventListener('scroll', throttle(() => {
-      if (window.scrollY > 50) {
-        navbar.classList.add('scrolled');
-      } else {
-        navbar.classList.remove('scrolled');
-      }
-    }, 100));
+    const update = () => navbar.classList.toggle('scrolled', window.scrollY > 50);
+    window.addEventListener('scroll', throttle(() => requestAnimationFrame(update), 100));
+    window.addEventListener('scrollend', update);
+    update();
   }
 
-  // Active nav link
-  const currentPath = window.location.pathname;
-  navLinks.forEach(link => {
-    const linkPath = new URL(link.href).pathname;
-    if (currentPath === linkPath || (currentPath === '/' && linkPath.endsWith('index.html'))) {
-      link.classList.add('active');
-    }
+  const clean = (path) => path.replace(/\.html$/, '').replace(/\/index$/, '/') || '/';
+  const current = clean(window.location.pathname);
+  navLinks.forEach((link) => {
+    if (clean(new URL(link.href).pathname) !== current) return;
+    link.classList.add('active');
+    link.setAttribute('aria-current', 'page');
   });
 };
 
@@ -183,23 +99,23 @@ const initDarkMode = () => {
   }
 };
 
-// Scroll Animations
+// Scroll Animations. Content is visible by default; only sections still off screen are hidden to animate in.
 const initScrollAnimations = () => {
-  const elements = document.querySelectorAll('.animate-on-scroll');
-  
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const observer = new IntersectionObserver((entries, obs) => {
-    entries.forEach(entry => {
-      if (entry.isIntersecting) {
-        const el = entry.target;
-        el.classList.add('animated');
-        const anim = el.getAttribute('data-animation');
-        if (anim) el.classList.add(anim);
-        obs.unobserve(el);
-      }
+    entries.forEach(({ isIntersecting, target }) => {
+      if (!isIntersecting) return;
+      target.classList.replace('will-animate', 'animated');
+      if (target.dataset.animation) target.classList.add(target.dataset.animation);
+      obs.unobserve(target);
     });
-  }, { threshold: 0.1, rootMargin: "0px 0px -50px 0px" });
+  }, { rootMargin: '0px 0px -50px 0px' });
 
-  elements.forEach(el => observer.observe(el));
+  document.querySelectorAll('.animate-on-scroll').forEach((el) => {
+    if (el.getBoundingClientRect().top < window.innerHeight) return;
+    el.classList.add('will-animate');
+    observer.observe(el);
+  });
 };
 
 // Counter Animation
@@ -228,7 +144,7 @@ const initCounters = () => {
       if (entry.isIntersecting) {
         const el = entry.target;
         const target = parseInt(el.getAttribute('data-count'), 10);
-        if (!isNaN(target)) {
+        if (!isNaN(target) && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
           animateCounter(el, target);
         }
         obs.unobserve(el);
@@ -276,40 +192,65 @@ const initBackToTop = () => {
   });
 };
 
-// Search Widget Integration
+// Search Widget
 const initSearchWidget = () => {
-  const searchBtn = document.querySelector('.btn-search');
-  if (!searchBtn) return;
+  const form = document.getElementById('search-widget');
+  if (!form) return;
+  const date = document.getElementById('travel-date');
+  if (date) date.min = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
 
-  searchBtn.addEventListener('click', (e) => {
+  form.addEventListener('submit', (e) => {
     e.preventDefault();
-    const destSelect = document.getElementById('destination');
-    const durSelect = document.getElementById('duration');
-    const guestsInput = document.getElementById('guests');
-    
     const params = new URLSearchParams();
-    if (destSelect && destSelect.value) params.set('dest', destSelect.value);
-    if (durSelect && durSelect.value) params.set('dur', durSelect.value);
-    if (guestsInput && guestsInput.value) params.set('guests', guestsInput.value);
-
-    window.location.href = `packages.html?${params.toString()}`;
+    new FormData(form).forEach((value, key) => { if (value) params.set(key, value); });
+    window.location.href = `/packages.html?${params}`;
   });
 };
 
-// Initialization
-const initMain = () => {
-  initNav();
-  initDarkMode();
-  initScrollAnimations();
-  initCounters();
-  initLazyLoading();
-  initBackToTop();
-  initAuthUI();
-  initSearchWidget();
+// Newsletter
+const initNewsletter = () => {
+  document.querySelectorAll('.newsletter-form').forEach((form) => {
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const input = form.querySelector('input[type="email"]');
+      if (!validateFields([input])) return;
+      const button = form.querySelector('button');
+      button.disabled = true;
+      try {
+        await callFunction('subscribeNewsletter', { email: input.value.trim(), website: form.elements.website?.value });
+        showToast('Thank you. You are on our newsletter list.', 'success');
+        form.reset();
+      } catch (error) {
+        showToast(functionErrorMessage(error), 'error');
+      } finally {
+        button.disabled = false;
+      }
+    });
+  });
 };
 
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', initMain);
-} else {
-  initMain();
-}
+// Links that depend on site settings
+const initContactLinks = () => {
+  document.querySelectorAll('[data-whatsapp]').forEach((link) => {
+    link.href = whatsappLink(link.dataset.whatsapp || 'Hello Wild Safari Tours, I would like to plan a safari.');
+  });
+  document.querySelectorAll('.social-link[data-social]').forEach((link) => {
+    const url = SITE.social[link.dataset.social];
+    if (url) link.href = url;
+    link.classList.toggle('hidden', !url);
+  });
+};
+
+// One failing feature must not take the rest of the page down with it.
+const initMain = () => {
+  [initNav, initDarkMode, initScrollAnimations, initCounters, initLazyLoading, initBackToTop,
+    initContactLinks, initAuthUI, initSearchWidget, initNewsletter].forEach((init) => {
+    try {
+      init();
+    } catch (error) {
+      console.error(`${init.name} failed`, error);
+    }
+  });
+};
+
+initMain();

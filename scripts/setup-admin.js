@@ -5,7 +5,7 @@
  *   Live:      node scripts/setup-admin.js person@example.com --project ID --confirm ID
  */
 const admin = require('firebase-admin');
-const { resolveTarget } = require('./lib-target');
+const { resolveTarget, assertOwnEmulator } = require('./lib-target');
 
 const [identifier, ...rest] = process.argv.slice(2);
 if (!identifier || identifier.startsWith('--')) {
@@ -16,6 +16,7 @@ const { projectId, live } = resolveTarget(rest);
 admin.initializeApp({ projectId, ...(live ? { credential: admin.credential.applicationDefault() } : {}) });
 
 const run = async () => {
+  if (!live) await assertOwnEmulator();
   const auth = admin.auth();
   const user = identifier.includes('@') ? await auth.getUserByEmail(identifier) : await auth.getUser(identifier);
   await auth.setCustomUserClaims(user.uid, { ...user.customClaims, admin: true });

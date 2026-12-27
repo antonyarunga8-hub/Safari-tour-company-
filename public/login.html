@@ -4,102 +4,100 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Log In | Wild Safari Tours</title>
-  <meta name="description" content="Sign in to your Wild Safari Tours account to manage bookings, track itineraries, and explore exclusive African safari packages.">
-  <link rel="stylesheet" href="assets/css/style.css?v=2.5">
+  <meta name="description" content="Log in to see your safari requests and their status.">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#2D5016">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🦁</text></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/style.css">
   <script type="importmap">
-  {
-    "imports": {
+  { "imports": {
       "firebase/app": "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js",
       "firebase/auth": "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js",
       "firebase/firestore": "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js",
-      "firebase/storage": "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js"
-    }
-  }
+      "firebase/functions": "https://www.gstatic.com/firebasejs/10.12.0/firebase-functions.js"
+  }}
   </script>
 </head>
-<body style="min-height: 100vh; display: flex; flex-direction: column;">
+<body>
 
-  <!-- Navigation -->
-  <nav class="navbar" id="navbar">
-    <div class="container nav-container">
-      <a href="index.html" class="nav-logo">
-        <span>🦁</span>
-        Wild Safari Tours
-      </a>
-      <div class="nav-menu" id="nav-menu">
-        <a href="index.html" class="nav-link">Home</a>
-        <a href="packages.html" class="nav-link">Packages</a>
-        <a href="gallery.html" class="nav-link">Gallery</a>
-        <a href="reviews.html" class="nav-link">Reviews</a>
-        <a href="about.html" class="nav-link">About</a>
-        <a href="contact.html" class="nav-link">Contact</a>
+<!-- layout:nav -->
+<a class="skip-link" href="#main">Skip to content</a>
+<nav class="navbar" id="navbar" aria-label="Main">
+  <div class="container nav-container">
+    <a href="/" class="nav-logo"><span aria-hidden="true">🦁</span> Wild Safari Tours</a>
+    <div class="nav-menu" id="nav-menu">
+      <a href="/" class="nav-link">Home</a>
+      <a href="/packages.html" class="nav-link">Packages</a>
+      <a href="/gallery.html" class="nav-link">Gallery</a>
+      <a href="/reviews.html" class="nav-link">Reviews</a>
+      <a href="/about.html" class="nav-link">About</a>
+      <a href="/contact.html" class="nav-link">Contact</a>
+    </div>
+    <div class="nav-actions">
+      <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Toggle dark mode">
+        <svg class="moon-icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+        <svg class="sun-icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none;"><circle cx="12" cy="12" r="5"></circle><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path></svg>
+      </button>
+      <div class="auth-logged-out">
+        <a href="/login.html" class="btn btn-outline">Log In</a>
+        <a href="/signup.html" class="btn btn-primary">Sign Up</a>
       </div>
-      <div class="nav-actions">
-        <button class="theme-toggle" id="theme-toggle" aria-label="Toggle dark mode">
-          <svg class="moon-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
-          <svg class="sun-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none;"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
-        </button>
-        <div class="auth-logged-out" id="nav-auth">
-          <a href="login.html" class="btn btn-outline" style="color: var(--color-primary); border-color: var(--color-primary);">Log In</a>
-          <a href="signup.html" class="btn btn-primary">Sign Up</a>
-        </div>
-        <div class="auth-logged-in hidden">
-          <span class="user-name-display"></span>
-          <button class="btn btn-ghost" data-action="logout">Log Out</button>
-        </div>
-      </div>
-      <div class="hamburger" id="hamburger">
-        <span></span>
-        <span></span>
-        <span></span>
+      <div class="auth-logged-in hidden">
+        <span class="user-name-display"></span>
+        <a href="/account.html" class="btn btn-outline">My Trips</a>
+        <button type="button" class="btn btn-ghost" data-action="logout">Log Out</button>
       </div>
     </div>
-  </nav>
-
-  <!-- Mobile drawer -->
-  <div class="nav-drawer" id="nav-drawer">
-    <a href="index.html" class="nav-link">Home</a>
-    <a href="packages.html" class="nav-link">Packages</a>
-    <a href="gallery.html" class="nav-link">Gallery</a>
-    <a href="reviews.html" class="nav-link">Reviews</a>
-    <a href="about.html" class="nav-link">About</a>
-    <a href="contact.html" class="nav-link">Contact</a>
-    <div class="nav-actions" style="margin-top: 20px; display: flex; flex-direction: column; gap: 10px;">
-      <a href="login.html" class="btn btn-outline w-100 text-center">Log In</a>
-      <a href="signup.html" class="btn btn-primary w-100 text-center">Sign Up</a>
-    </div>
+    <button type="button" class="hamburger" id="hamburger" aria-label="Open menu" aria-expanded="false" aria-controls="nav-drawer"><span></span><span></span><span></span></button>
   </div>
-  <div class="nav-overlay" id="nav-overlay"></div>
+</nav>
+<div class="nav-drawer" id="nav-drawer">
+  <a href="/" class="nav-link">Home</a>
+  <a href="/packages.html" class="nav-link">Packages</a>
+  <a href="/gallery.html" class="nav-link">Gallery</a>
+  <a href="/reviews.html" class="nav-link">Reviews</a>
+  <a href="/about.html" class="nav-link">About</a>
+  <a href="/contact.html" class="nav-link">Contact</a>
+  <div class="nav-actions auth-logged-out">
+    <a href="/login.html" class="btn btn-outline">Log In</a>
+    <a href="/signup.html" class="btn btn-primary">Sign Up</a>
+  </div>
+  <div class="nav-actions auth-logged-in hidden">
+    <a href="/account.html" class="btn btn-primary">My Trips</a>
+    <button type="button" class="btn btn-outline" data-action="logout">Log Out</button>
+  </div>
+</div>
+<div class="nav-overlay" id="nav-overlay"></div>
+<!-- /layout:nav -->
 
-  <!-- Main Login Section -->
-  <main class="section-padding flex-1" style="display: flex; align-items: center; justify-content: center; padding: 60px 20px; background: linear-gradient(135deg, rgba(45, 80, 22, 0.05) 0%, rgba(201, 138, 34, 0.05) 100%);">
-    <div class="container" style="max-width: 500px; width: 100%;">
+<main id="main" tabindex="-1">
+<div class="auth-main">
+<div class="container" style="max-width: 500px; width: 100%;">
       <div class="card p-4" style="padding: 40px 32px; border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); border: 1px solid var(--color-border); background: var(--color-surface);">
         
         <div class="text-center mb-4" style="text-align: center; margin-bottom: 25px;">
-          <div style="font-size: 2.8rem; margin-bottom: 10px;">🦁</div>
-          <h2 style="font-size: 1.8rem; margin-bottom: 8px;">Welcome Back</h2>
+          <div aria-hidden="true" style="font-size: 2.8rem; margin-bottom: 10px;">🦁</div>
+          <h1 class="auth-title">Welcome Back</h1>
           <p style="color: var(--color-text-muted); font-size: 0.95rem;">Log in to access your bookings and personalized safari itineraries.</p>
         </div>
 
-        <form id="standalone-login-form">
+        <form id="standalone-login-form" novalidate>
           <div class="form-group mb-3" style="margin-bottom: 18px;">
             <label class="form-label" for="page-login-email" style="font-weight: 600; margin-bottom: 8px; display: block;">Email Address</label>
-            <input type="email" id="page-login-email" class="form-control" required placeholder="you@example.com" style="width: 100%; padding: 12px 16px; border-radius: var(--radius-md);">
+            <input type="email" id="page-login-email" autocomplete="email" class="form-control" required placeholder="you@example.com">
           </div>
 
           <div class="form-group mb-3" style="margin-bottom: 18px;">
             <div class="flex justify-between items-center" style="display: flex; justify-content: space-between; margin-bottom: 8px;">
               <label class="form-label" for="page-login-password" style="font-weight: 600; margin-bottom: 0;">Password</label>
-              <a href="#" id="page-forgot-password" style="font-size: 0.85rem; color: var(--color-primary); text-decoration: none;">Forgot Password?</a>
+              <button type="button" id="page-forgot-password" class="text-link text-sm">Forgot Password?</button>
             </div>
             <div style="position: relative;">
-              <input type="password" id="page-login-password" class="form-control" required placeholder="••••••••" style="width: 100%; padding: 12px 16px; padding-right: 42px; border-radius: var(--radius-md);">
-              <button type="button" id="toggle-pwd-visibility" style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; color: var(--color-text-muted); font-size: 1.1rem;" title="Show password">👁️</button>
+              <input type="password" id="page-login-password" autocomplete="current-password" class="form-control" required placeholder="••••••••">
+              <button type="button" id="toggle-pwd-visibility" style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; color: var(--color-text-muted); font-size: 1.1rem;" aria-label="Show password" aria-pressed="false">👁️</button>
             </div>
           </div>
 
@@ -114,147 +112,88 @@
           </div>
 
           <button type="button" id="page-google-login-btn" class="btn btn-outline w-100" style="width: 100%; padding: 12px; display: flex; align-items: center; justify-content: center; gap: 10px; border-radius: var(--radius-md); font-weight: 500;">
-            <span style="font-size: 1.2rem;">🌐</span> Google Account
+            <span aria-hidden="true">🌐</span> Google Account
           </button>
         </form>
 
         <div class="text-center mt-4" style="text-align: center; margin-top: 25px; padding-top: 20px; border-top: 1px solid var(--color-border);">
           <p style="font-size: 0.95rem; color: var(--color-text-muted);">
             Don't have an account yet? 
-            <a href="signup.html" style="color: var(--color-primary); font-weight: 600; text-decoration: underline;">Create an account</a>
+            <a data-keep-next href="/signup.html" style="color: var(--color-primary); font-weight: 600; text-decoration: underline;">Create an account</a>
           </p>
         </div>
 
       </div>
     </div>
-  </main>
+</div>
+</main>
 
-  <!-- Footer -->
-  <footer class="footer">
-    <div class="container">
-      <div class="footer-top grid-4">
-        <div>
-          <a href="index.html" class="footer-logo">🦁 Wild Safari Tours</a>
-          <p class="footer-desc">Crafting unforgettable African safari adventures since 2010.</p>
-          <div class="social-links">
-            <a href="#" class="social-link" aria-label="Facebook">FB</a>
-            <a href="#" class="social-link" aria-label="Instagram">IG</a>
-            <a href="#" class="social-link" aria-label="Twitter">TW</a>
-          </div>
-        </div>
-        <div>
-          <h4 class="footer-title">Quick Links</h4>
-          <ul class="footer-links">
-            <li><a href="index.html">Home</a></li>
-            <li><a href="packages.html">Packages</a></li>
-            <li><a href="gallery.html">Gallery</a></li>
-            <li><a href="reviews.html">Reviews</a></li>
-            <li><a href="about.html">About</a></li>
-            <li><a href="contact.html">Contact</a></li>
-          </ul>
-        </div>
-        <div>
-          <h4 class="footer-title">Popular Destinations</h4>
-          <ul class="footer-links">
-            <li><a href="packages.html">Serengeti, Tanzania</a></li>
-            <li><a href="packages.html">Masai Mara, Kenya</a></li>
-            <li><a href="packages.html">Amboseli, Kenya</a></li>
-            <li><a href="packages.html">Zanzibar, Tanzania</a></li>
-            <li><a href="packages.html">Volcanoes NP, Rwanda</a></li>
-          </ul>
-        </div>
-        <div>
-          <h4 class="footer-title">Contact Us</h4>
-          <ul class="footer-links">
-            <li>📧 arungacreative@gmail.com</li>
-            <li>📞 +254 702398699</li>
-            <li>📍 Nairobi, Kenya</li>
-          </ul>
+<!-- layout:footer -->
+<footer class="footer">
+  <div class="container">
+    <div class="footer-top">
+      <div>
+        <a href="/" class="footer-logo"><span aria-hidden="true">🦁</span> Wild Safari Tours</a>
+        <p class="footer-desc">Crafting unforgettable African safari adventures since 2010.</p>
+        <div class="social-links">
+          <a class="social-link hidden" data-social="facebook" target="_blank" rel="noopener" aria-label="Facebook">FB</a>
+          <a class="social-link hidden" data-social="instagram" target="_blank" rel="noopener" aria-label="Instagram">IG</a>
+          <a class="social-link hidden" data-social="x" target="_blank" rel="noopener" aria-label="X">X</a>
         </div>
       </div>
-      <div class="footer-bottom">
-        <p>&copy; 2026 Wild Safari Tours. All rights reserved.</p>
-        <div class="footer-bottom-links"><a href="/admin/">Staff Portal</a>
-          <a href="#">Privacy Policy</a>
-          <a href="#">Terms of Service</a>
-        </div>
+      <div>
+        <h2 class="footer-title">Quick Links</h2>
+        <ul class="footer-links">
+          <li><a href="/">Home</a></li>
+          <li><a href="/packages.html">Packages</a></li>
+          <li><a href="/gallery.html">Gallery</a></li>
+          <li><a href="/reviews.html">Reviews</a></li>
+          <li><a href="/about.html">About</a></li>
+          <li><a href="/contact.html">Contact</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2 class="footer-title">Popular Destinations</h2>
+        <ul class="footer-links">
+          <li><a href="/packages.html?dest=serengeti">Serengeti, Tanzania</a></li>
+          <li><a href="/packages.html?dest=masai-mara">Masai Mara, Kenya</a></li>
+          <li><a href="/packages.html?dest=amboseli">Amboseli, Kenya</a></li>
+          <li><a href="/packages.html?dest=zanzibar">Zanzibar, Tanzania</a></li>
+          <li><a href="/packages.html?dest=volcanoes">Volcanoes NP, Rwanda</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2 class="footer-title">Contact Us</h2>
+        <ul class="footer-links">
+          <li><a href="mailto:arungacreative@gmail.com"><span aria-hidden="true">📧</span> arungacreative@gmail.com</a></li>
+          <li><a href="tel:+254702398699"><span aria-hidden="true">📞</span> +254 702398699</a></li>
+          <li><a href="https://wa.me/254702398699" data-whatsapp="" target="_blank" rel="noopener"><span aria-hidden="true">💬</span> WhatsApp</a></li>
+          <li><span aria-hidden="true">📍</span> Nairobi, Kenya</li>
+        </ul>
+        <h2 class="footer-title footer-title-spaced">Newsletter</h2>
+        <form class="newsletter-form" novalidate>
+          <label class="sr-only" for="newsletter-email">Email address for the newsletter</label>
+          <input type="email" id="newsletter-email" class="newsletter-input" placeholder="Your email address" autocomplete="email" required maxlength="254">
+          <input type="text" name="website" class="form-trap" tabindex="-1" autocomplete="off" aria-hidden="true">
+          <button type="submit" class="newsletter-btn">Subscribe</button>
+        </form>
       </div>
     </div>
-  </footer>
+    <div class="footer-bottom">
+      <span>&copy; 2026 Wild Safari Tours. All rights reserved.</span>
+      <div class="footer-bottom-links">
+        <a href="/admin/">Staff Portal</a>
+        <a href="/privacy.html">Privacy Policy</a>
+        <a href="/terms.html">Booking Terms</a>
+      </div>
+    </div>
+  </div>
+</footer>
+<button type="button" id="back-to-top" class="back-to-top" aria-label="Back to top"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"></polyline></svg></button>
+<div id="toast-container" class="toast-container" aria-live="polite"></div>
+<!-- /layout:footer -->
 
-  <button id="back-to-top" class="back-to-top" aria-label="Back to top">
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"></polyline></svg>
-  </button>
-  <div id="auth-modal"></div>
-  <div id="toast-container" class="toast-container"></div>
-
-  <!-- Scripts -->
-  <script type="module" src="assets/js/main.js?v=2.5"></script>
-  <script type="module">
-    import { signInWithEmail, signInWithGoogle, resetPassword } from './assets/js/auth.js';
-    import { showToast } from './assets/js/main.js';
-
-    const init = () => {
-      const loginForm = document.getElementById('standalone-login-form');
-      const emailInput = document.getElementById('page-login-email');
-      const passInput = document.getElementById('page-login-password');
-      const googleBtn = document.getElementById('page-google-login-btn');
-      const forgotLink = document.getElementById('page-forgot-password');
-      const toggleBtn = document.getElementById('toggle-pwd-visibility');
-
-      if (toggleBtn && passInput) {
-        toggleBtn.addEventListener('click', () => {
-          if (passInput.type === 'password') {
-            passInput.type = 'text';
-            toggleBtn.textContent = '🔒';
-          } else {
-            passInput.type = 'password';
-            toggleBtn.textContent = '👁️';
-          }
-        });
-      }
-
-      if (loginForm) {
-        loginForm.addEventListener('submit', async (e) => {
-          e.preventDefault();
-          const email = emailInput.value.trim();
-          const pass = passInput.value.trim();
-          if (!email || !pass) {
-            showToast('Please enter both email and password', 'warning');
-            return;
-          }
-          const submitBtn = document.getElementById('page-login-btn');
-          submitBtn.textContent = 'Authenticating...';
-          submitBtn.disabled = true;
-          await signInWithEmail(email, pass);
-        });
-      }
-
-      if (googleBtn) {
-        googleBtn.addEventListener('click', async () => {
-          await signInWithGoogle();
-        });
-      }
-
-      if (forgotLink) {
-        forgotLink.addEventListener('click', async (e) => {
-          e.preventDefault();
-          const email = emailInput.value.trim();
-          if (!email) {
-            showToast('Please type your email above first', 'warning');
-            emailInput.focus();
-            return;
-          }
-          await resetPassword(email);
-        });
-      }
-    };
-
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', init);
-    } else {
-      init();
-    }
-  </script>
+<script type="module" src="/assets/js/main.js"></script>
+<script type="module" src="/assets/js/login.js"></script>
 </body>
 </html>

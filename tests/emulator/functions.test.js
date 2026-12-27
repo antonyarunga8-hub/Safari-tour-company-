@@ -2,9 +2,9 @@ const { test, before, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const sharp = require('sharp');
 
-process.env.FIRESTORE_EMULATOR_HOST = process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080';
-process.env.FIREBASE_AUTH_EMULATOR_HOST = process.env.FIREBASE_AUTH_EMULATOR_HOST || '127.0.0.1:9099';
-process.env.FIREBASE_STORAGE_EMULATOR_HOST = process.env.FIREBASE_STORAGE_EMULATOR_HOST || '127.0.0.1:9199';
+process.env.FIRESTORE_EMULATOR_HOST = process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8280';
+process.env.FIREBASE_AUTH_EMULATOR_HOST = process.env.FIREBASE_AUTH_EMULATOR_HOST || '127.0.0.1:9299';
+process.env.FIREBASE_STORAGE_EMULATOR_HOST = process.env.FIREBASE_STORAGE_EMULATOR_HOST || '127.0.0.1:9399';
 const admin = require('firebase-admin');
 
 const PROJECT = 'demo-wild-safari';
@@ -16,7 +16,7 @@ const tokens = {};
 let ipCounter = 0;
 
 const call = async (name, data, { token, ip } = {}) => {
-  const res = await fetch(`http://127.0.0.1:5001/${PROJECT}/us-central1/${name}`, {
+  const res = await fetch(`http://127.0.0.1:5201/${PROJECT}/us-central1/${name}`, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
@@ -41,7 +41,7 @@ const until = async (check, what) => {
 const signIn = async (uid, email, claims) => {
   await admin.auth().createUser({ uid, email, password: 'emulator-only', emailVerified: true });
   if (claims) await admin.auth().setCustomUserClaims(uid, claims);
-  const res = await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=fake', {
+  const res = await fetch('http://127.0.0.1:9299/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=fake', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ email, password: 'emulator-only', returnSecureToken: true }),
@@ -49,10 +49,10 @@ const signIn = async (uid, email, claims) => {
   tokens[uid] = (await res.json()).idToken;
 };
 
-const clear = () => fetch(`http://127.0.0.1:8080/emulator/v1/projects/${PROJECT}/databases/(default)/documents`, { method: 'DELETE' });
+const clear = () => fetch(`http://127.0.0.1:8280/emulator/v1/projects/${PROJECT}/databases/(default)/documents`, { method: 'DELETE' });
 
 before(async () => {
-  await fetch(`http://127.0.0.1:9099/emulator/v1/projects/${PROJECT}/accounts`, { method: 'DELETE' });
+  await fetch(`http://127.0.0.1:9299/emulator/v1/projects/${PROJECT}/accounts`, { method: 'DELETE' });
   await signIn('boss', 'boss@example.test', { admin: true });
   await signIn('alice', 'alice@example.test');
 });
