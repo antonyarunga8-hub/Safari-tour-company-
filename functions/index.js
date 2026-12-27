@@ -1,320 +1,402 @@
-const { onDocumentCreated, onDocumentWritten, onDocumentUpdated } = require('firebase-functions/v2/firestore');
+const { setGlobalOptions } = require('firebase-functions/v2');
+const { onDocumentCreated, onDocumentWritten, onDocumentUpdated, onDocumentDeleted } = require('firebase-functions/v2/firestore');
 const { onObjectFinalized } = require('firebase-functions/v2/storage');
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const logger = require('firebase-functions/logger');
 const admin = require('firebase-admin');
-const sgMail = require('@sendgrid/mail');
-const Filter = require('bad-words');
+const { FieldValue, Timestamp } = require('firebase-admin/firestore');
+const { Filter } = require('bad-words');
 const sharp = require('sharp');
 const path = require('path');
 const os = require('os');
 const fs = require('fs');
 
+const {
+  ValidationError, DOC_ID_RE, DAY_MS, validateBooking, validateInquiry, validateSubscription, text, email,
+} = require('./lib/validation');
+const { canTransition, endDateFor, maxGuestsFor, newReference, hash, fingerprint } = require('./lib/booking');
+const { clientIp, consume } = require('./lib/rateLimit');
+const mail = require('./lib/email');
+const audit = require('./lib/audit');
+
 admin.initializeApp();
 const db = admin.firestore();
 
-// Initialize SendGrid
-const SENDGRID_API_KEY = process.env.SENDGRID_API_KEY || '';
-if (SENDGRID_API_KEY) {
-  sgMail.setApiKey(SENDGRID_API_KEY);
-} else {
-  logger.warn('SendGrid API key not set. Email sending will be skipped.');
-}
+// Caps cost and load if a public endpoint is flooded.
+setGlobalOptions({ maxInstances: 10 });
 
-// a) onBookingCreate
-exports.onBookingCreate = onDocumentCreated('bookings/{bookingId}', async (event) => {
-  const snapshot = event.data;
-  if (!snapshot) return;
+// Set ENFORCE_APP_CHECK=true once App Check is registered for the web app in the Firebase console.
+const PUBLIC_CALL = { enforceAppCheck: process.env.ENFORCE_APP_CHECK === 'true' };
 
-  const booking = snapshot.data();
-  const bookingId = event.params.bookingId;
-
-  // 1. Validate required fields
-  if (!booking.packageId || !booking.customer?.name || !booking.customer?.email || !booking.guests || !booking.travelDates) {
-    logger.error(`Booking ${bookingId} missing required fields.`);
-    return;
-  }
-
+/** Turns validation problems into clear client errors and hides everything unexpected. */
+const guarded = (name, handler) => async (request) => {
   try {
-    // 2. Look up the package document
-    const packageDoc = await db.collection('packages').doc(booking.packageId).get();
-    if (!packageDoc.exists) {
-      logger.error(`Package ${booking.packageId} not found for booking ${bookingId}`);
-      return;
-    }
-    const packageData = packageDoc.data();
-
-    // 3. Calculate totalPrice if not set
-    let totalPrice = booking.totalPrice;
-    if (!totalPrice) {
-      totalPrice = (packageData.priceFrom || 0) * booking.guests;
-      
-      // 4. Update the booking doc with calculated fields
-      await snapshot.ref.update({
-        totalPrice,
-        packageTitle: packageData.title,
-        updatedAt: admin.firestore.FieldValue.serverTimestamp()
-      });
-    }
-
-    // 5. Send confirmation email to customer
-    if (SENDGRID_API_KEY) {
-      const customerMsg = {
-        to: booking.customer.email,
-        from: 'no-reply@wildsafaritours.com', // Replace with verified sender
-        subject: `Booking Confirmation: ${packageData.title}`,
-        html: `
-          <div style="font-family: Arial, sans-serif; color: #1A1A1A;">
-            <h1 style="color: #2D5016;">Wild Safari Tours</h1>
-            <h2>Booking Confirmation</h2>
-            <p>Dear ${booking.customer.name},</p>
-            <p>Thank you for booking with Wild Safari Tours! Your booking for <strong>${packageData.title}</strong> has been received.</p>
-            <h3>Details:</h3>
-            <ul>
-              <li><strong>Guests:</strong> ${booking.guests}</li>
-              <li><strong>Travel Dates:</strong> ${booking.travelDates}</li>
-              <li><strong>Total Price:</strong> $${totalPrice}</li>
-            </ul>
-            <p>We will contact you shortly with further details.</p>
-          </div>
-        `
-      };
-      await sgMail.send(customerMsg);
-
-      // 6. Send admin notification email
-      const adminMsg = {
-        to: 'admin@wildsafaritours.com',
-        from: 'no-reply@wildsafaritours.com',
-        subject: `New Booking: ${packageData.title}`,
-        text: `New booking received from ${booking.customer.name} for ${packageData.title}. Guests: ${booking.guests}, Dates: ${booking.travelDates}, Total: $${totalPrice}.`
-      };
-      await sgMail.send(adminMsg);
-    }
-
-    // 7. Log the booking
-    logger.info(`Successfully processed booking ${bookingId}`);
-
+    return await handler(request);
   } catch (error) {
-    logger.error(`Error processing booking ${bookingId}:`, error);
+    if (error instanceof HttpsError) throw error;
+    if (error instanceof ValidationError) {
+      throw new HttpsError('invalid-argument', error.message, { field: error.field });
+    }
+    logger.error(`${name} failed`, error);
+    throw new HttpsError('internal', 'Something went wrong on our side. Please try again.');
   }
-});
+};
 
-// b) onReviewCreate
-exports.onReviewCreate = onDocumentCreated('reviews/{reviewId}', async (event) => {
-  const snapshot = event.data;
-  if (!snapshot) return;
+const requireAdmin = (request) => {
+  if (!request.auth || request.auth.token.admin !== true) {
+    throw new HttpsError('permission-denied', 'Administrator access is required.');
+  }
+  return { actorUid: request.auth.uid, actorEmail: request.auth.token.email || null };
+};
 
-  const review = snapshot.data();
-  const filter = new Filter();
+const limitOrThrow = async (request, scope, emailAddress) => {
+  const allowed = await consume(db, [
+    { key: `${scope}:ip:${clientIp(request.rawRequest)}`, max: 10 },
+    { key: `${scope}:email:${emailAddress}`, max: 5 },
+  ]);
+  if (!allowed) {
+    logger.warn('Rate limit reached', { scope });
+    throw new HttpsError('resource-exhausted', 'Too many requests. Please try again in an hour or contact us directly.');
+  }
+};
 
-  let status = 'pending';
-  let moderationNote = '';
+// ---------------------------------------------------------------- Public endpoints
 
-  // 1. Run profanity filter
-  if (review.comment && filter.isProfane(review.comment)) {
-    status = 'rejected';
-    moderationNote = 'Profanity detected by automated filter.';
-    logger.info(`Review ${event.params.reviewId} rejected for profanity.`);
+exports.createBooking = onCall(PUBLIC_CALL, guarded('createBooking', async (request) => {
+  const input = validateBooking(request.data);
+  const userId = request.auth ? request.auth.uid : null;
+  await limitOrThrow(request, 'booking', input.customer.email);
+
+  const packageSnap = await db.collection('packages').doc(input.packageId).get();
+  const pkg = packageSnap.data();
+  if (!pkg || pkg.isActive === false) {
+    throw new HttpsError('failed-precondition', 'This safari cannot be requested online right now. Please contact us directly.');
+  }
+  const isQuote = input.type === 'quote';
+  const maxGuests = maxGuestsFor(pkg);
+  if (!isQuote && input.guests > maxGuests) {
+    throw new HttpsError('invalid-argument', `This safari takes up to ${maxGuests} travellers. Request a custom quote for a larger group.`, { field: 'guests' });
+  }
+  const pricePerPerson = Number(pkg.priceFrom);
+  if (!isQuote && !(pricePerPerson > 0)) {
+    throw new HttpsError('failed-precondition', 'This safari has no published price. Please request a custom quote.');
   }
 
-  // Update status
-  await snapshot.ref.update({ status, moderationNote });
+  const endDate = endDateFor(input.startDate, pkg.durationDays);
+  const lockRef = db.collection('submissionLocks').doc(fingerprint(input, userId));
+  const bookingRef = db.collection('bookings').doc();
+  const reference = newReference();
 
-  // 4. Notify admin
-  if (status === 'pending') {
-    logger.info(`Review ${event.params.reviewId} pending approval.`);
+  return db.runTransaction(async (tx) => {
+    const lock = (await tx.get(lockRef)).data();
+    if (lock && lock.expireAt.toMillis() > Date.now()) {
+      return { reference: lock.reference, duplicate: true, status: 'pending' };
+    }
+    tx.set(bookingRef, {
+      ...input,
+      reference,
+      packageTitle: pkg.title || input.packageId,
+      travelDates: `${input.startDate} to ${endDate}`,
+      endDate,
+      pricePerPerson: isQuote ? null : pricePerPerson,
+      totalPrice: isQuote ? null : pricePerPerson * input.guests,
+      currency: 'USD',
+      status: 'pending',
+      userId,
+      createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+    tx.set(lockRef, { reference, expireAt: Timestamp.fromMillis(Date.now() + DAY_MS) });
+    return {
+      reference,
+      duplicate: false,
+      status: 'pending',
+      totalPrice: isQuote ? null : pricePerPerson * input.guests,
+    };
+  });
+}));
+
+exports.sendContactInquiry = onCall(PUBLIC_CALL, guarded('sendContactInquiry', async (request) => {
+  const inquiry = validateInquiry(request.data);
+  await limitOrThrow(request, 'inquiry', inquiry.email);
+
+  const ref = await db.collection('inquiries').add({
+    ...inquiry,
+    status: 'new',
+    createdAt: FieldValue.serverTimestamp(),
+  });
+  const [customer, team] = await Promise.all([
+    mail.send(mail.inquiryReceived(inquiry)),
+    mail.send(mail.inquiryAlert(inquiry)),
+  ]);
+  await ref.update({ notifications: { customer, admin: team } });
+  return { message: 'Inquiry received.' };
+}));
+
+exports.subscribeNewsletter = onCall(PUBLIC_CALL, guarded('subscribeNewsletter', async (request) => {
+  const { email: address } = validateSubscription(request.data);
+  await limitOrThrow(request, 'newsletter', address);
+  const ref = db.collection('newsletterSubscribers').doc(hash(address));
+  // The answer is the same for new and existing addresses, so it cannot be used to look people up.
+  if (!(await ref.get()).exists) {
+    await ref.set({ email: address, source: 'website', createdAt: FieldValue.serverTimestamp() });
   }
-});
+  return { message: 'Subscribed.' };
+}));
 
-// g) onReviewUpdate
-exports.onReviewUpdate = onDocumentUpdated('reviews/{reviewId}', async (event) => {
-  const newValue = event.data.after.data();
-  const previousValue = event.data.before.data();
+// ---------------------------------------------------------------- Admin endpoints
 
-  // If status changed to approved
-  if (newValue.status === 'approved' && previousValue.status !== 'approved' && newValue.packageId) {
-    const packageRef = db.collection('packages').doc(newValue.packageId);
-    
-    // Recalculate stats
-    const reviewsSnapshot = await db.collection('reviews')
-      .where('packageId', '==', newValue.packageId)
-      .where('status', '==', 'approved')
-      .get();
-    
-    let totalRating = 0;
-    let reviewCount = 0;
-    
-    reviewsSnapshot.forEach(doc => {
-      const data = doc.data();
-      if (data.rating) {
-        totalRating += data.rating;
-        reviewCount++;
+exports.updateBooking = onCall(guarded('updateBooking', async (request) => {
+  const actor = requireAdmin(request);
+  const data = request.data || {};
+  if (typeof data.bookingId !== 'string' || !DOC_ID_RE.test(data.bookingId)) {
+    throw new ValidationError('bookingId', 'Booking is required.');
+  }
+  const ref = db.collection('bookings').doc(data.bookingId);
+
+  return db.runTransaction(async (tx) => {
+    const booking = (await tx.get(ref)).data();
+    if (!booking) throw new HttpsError('not-found', 'This booking no longer exists.');
+    const from = booking.status || 'pending';
+    const changes = {};
+
+    if (data.totalPrice !== undefined) {
+      if (booking.type !== 'quote' || from !== 'pending') {
+        throw new HttpsError('failed-precondition', 'Only pending quotes can be priced.');
       }
-    });
+      if (typeof data.totalPrice !== 'number' || !(data.totalPrice > 0) || data.totalPrice > 10000000) {
+        throw new ValidationError('totalPrice', 'Enter a valid quoted total.');
+      }
+      changes.totalPrice = data.totalPrice;
+    }
+    if (data.adminNote !== undefined) {
+      changes.adminNote = text(data, 'adminNote', { max: 2000, label: 'Note', multiline: true });
+    }
+    if (data.status !== undefined && data.status !== from) {
+      if (!canTransition(from, data.status)) {
+        throw new HttpsError('failed-precondition', `A ${from} booking cannot be changed to ${data.status}.`);
+      }
+      if (booking.type === 'quote' && data.status === 'confirmed' && !(changes.totalPrice || booking.totalPrice)) {
+        throw new HttpsError('failed-precondition', 'Enter the quoted total before confirming.');
+      }
+      changes.status = data.status;
+    }
+    if (Object.keys(changes).length === 0) return { status: from };
 
-    const averageRating = reviewCount > 0 ? (totalRating / reviewCount).toFixed(1) : 0;
+    tx.update(ref, { ...changes, updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.actorUid });
+    tx.set(db.collection('auditLogs').doc(), audit.entry({
+      ...actor,
+      action: changes.status ? `booking.${changes.status}` : 'booking.update',
+      target: `bookings/${data.bookingId}`,
+      details: {
+        reference: booking.reference || null,
+        fields: Object.keys(changes),
+        ...(changes.status ? { from, to: changes.status } : {}),
+      },
+    }));
+    return { status: changes.status || from };
+  });
+}));
 
-    await packageRef.update({
-      rating: parseFloat(averageRating),
-      reviewCount
-    });
-    
-    logger.info(`Updated package ${newValue.packageId} ratings: count=${reviewCount}, avg=${averageRating}`);
-  }
-});
+const DELETABLE = ['bookings', 'inquiries', 'reviews', 'packages', 'gallery'];
+exports.deleteRecord = onCall(guarded('deleteRecord', async (request) => {
+  const actor = requireAdmin(request);
+  const { collection, id } = request.data || {};
+  if (!DELETABLE.includes(collection)) throw new ValidationError('collection', 'This record type cannot be deleted.');
+  if (typeof id !== 'string' || !DOC_ID_RE.test(id)) throw new ValidationError('id', 'Record is required.');
+  const ref = db.collection(collection).doc(id);
 
-// c) setAdminRole
-exports.setAdminRole = onCall(async (request) => {
-  // 1. Validate caller is admin
-  if (!request.auth || !request.auth.token.admin) {
-    throw new HttpsError('permission-denied', 'Only admins can grant admin roles.');
-  }
+  await db.runTransaction(async (tx) => {
+    const record = (await tx.get(ref)).data();
+    if (!record) throw new HttpsError('not-found', 'This record no longer exists.');
+    tx.delete(ref);
+    tx.set(db.collection('auditLogs').doc(), audit.entry({
+      ...actor,
+      action: `${collection}.delete`,
+      target: `${collection}/${id}`,
+      // No customer details: a deleted record should not live on in the log.
+      details: { label: record.reference || record.title || record.caption || null, status: record.status || null },
+    }));
+  });
+  return { deleted: true };
+}));
 
-  const { email } = request.data;
-  if (!email) {
-    throw new HttpsError('invalid-argument', 'Email is required.');
-  }
+exports.setAdminRole = onCall(guarded('setAdminRole', async (request) => {
+  const actor = requireAdmin(request);
+  const data = request.data || {};
+  const address = email(data);
+  const grant = data.admin !== false;
 
+  let user;
   try {
-    const userRecord = await admin.auth().getUserByEmail(email);
-    
-    // Set custom claim
-    await admin.auth().setCustomUserClaims(userRecord.uid, { admin: true });
-    
-    // Update user doc
-    await db.collection('users').doc(userRecord.uid).set({
-      role: 'admin',
-      updatedAt: admin.firestore.FieldValue.serverTimestamp()
-    }, { merge: true });
-
-    logger.info(`Granted admin role to ${email}`);
-    return { message: `Successfully granted admin role to ${email}` };
+    user = await admin.auth().getUserByEmail(address);
   } catch (error) {
-    logger.error('Error setting admin role:', error);
-    throw new HttpsError('internal', 'Error setting admin role.');
+    if (error.code === 'auth/user-not-found') {
+      throw new HttpsError('not-found', 'No account uses that email. Ask them to sign up first.');
+    }
+    throw error;
   }
+  if (!grant && user.uid === actor.actorUid) {
+    throw new HttpsError('failed-precondition', 'You cannot remove your own administrator access.');
+  }
+  if (grant && !user.emailVerified) {
+    throw new HttpsError('failed-precondition', 'That account has not verified its email address yet.');
+  }
+
+  await admin.auth().setCustomUserClaims(user.uid, { ...user.customClaims, admin: grant });
+  // Forces a new token, so removed access stops working when the current one expires (within an hour).
+  if (!grant) await admin.auth().revokeRefreshTokens(user.uid);
+  await db.collection('users').doc(user.uid).set({
+    role: grant ? 'admin' : 'customer',
+    updatedAt: FieldValue.serverTimestamp(),
+  }, { merge: true });
+  await db.collection('auditLogs').add(audit.entry({
+    ...actor,
+    action: grant ? 'admin.grant' : 'admin.revoke',
+    target: `users/${user.uid}`,
+    details: { email: address },
+  }));
+  return { message: grant ? `${address} is now an administrator.` : `${address} is no longer an administrator.` };
+}));
+
+// ---------------------------------------------------------------- Booking emails
+
+exports.onBookingCreate = onDocumentCreated('bookings/{bookingId}', async (event) => {
+  if (!event.data) return;
+  // Read again: events can be delivered more than once and must not send mail twice.
+  const booking = (await event.data.ref.get()).data();
+  if (!booking || booking.notifications || !booking.customer || !booking.customer.email) return;
+  const [customer, team] = await Promise.all([
+    mail.send(mail.bookingReceived(booking)),
+    mail.send(mail.bookingAlert(booking)),
+  ]);
+  await event.data.ref.update({ notifications: { customer, admin: team } });
+  logger.info('Booking processed', { bookingId: event.params.bookingId, customer, admin: team });
 });
 
-// d) resizeImage
-exports.resizeImage = onObjectFinalized(async (event) => {
-  const fileBucket = event.data.bucket;
-  const filePath = event.data.name;
-  const contentType = event.data.contentType;
-
-  // 1. Skip if already a variant
-  if (filePath.includes('_thumb') || filePath.includes('_medium') || filePath.includes('_full')) {
-    return logger.log('Already a resized image.');
-  }
-
-  // 2. Skip if not image
-  if (!contentType.startsWith('image/')) {
-    return logger.log('This is not an image.');
-  }
-
-  const fileName = path.basename(filePath);
-  const dirName = path.dirname(filePath);
-  const bucket = admin.storage().bucket(fileBucket);
-
-  const tempFilePath = path.join(os.tmpdir(), fileName);
-  const parsedPath = path.parse(fileName);
-
-  // 3. Download image
-  await bucket.file(filePath).download({ destination: tempFilePath });
-  logger.log('Image downloaded locally to', tempFilePath);
-
-  const sizes = [
-    { suffix: '_thumb', width: 400, quality: 80 },
-    { suffix: '_medium', width: 800, quality: 85 },
-    { suffix: '_full', width: 1600, quality: 90 }
-  ];
-
-  for (const size of sizes) {
-    const resizedFileName = `${parsedPath.name}${size.suffix}.webp`;
-    const tempResizedPath = path.join(os.tmpdir(), resizedFileName);
-    const storagePath = path.join(dirName, resizedFileName);
-
-    // 4. Generate with sharp
-    await sharp(tempFilePath)
-      .resize(size.width)
-      .webp({ quality: size.quality })
-      .toFile(tempResizedPath);
-
-    // 5. Upload
-    await bucket.upload(tempResizedPath, {
-      destination: storagePath,
-      metadata: { contentType: 'image/webp' }
-    });
-    
-    // Clean up variant temp file
-    fs.unlinkSync(tempResizedPath);
-  }
-
-  // 6. Clean up original temp file
-  fs.unlinkSync(tempFilePath);
-  logger.log('Resized images uploaded successfully.');
+exports.onBookingStatusChange = onDocumentUpdated('bookings/{bookingId}', async (event) => {
+  const before = event.data.before.data();
+  const after = event.data.after.data();
+  if (before.status === after.status || !after.customer || !after.customer.email) return;
+  const message = mail.bookingStatus(after);
+  if (!message) return;
+  const result = await mail.send(message);
+  logger.info('Booking status email', { bookingId: event.params.bookingId, status: after.status, result });
 });
 
-// e) syncSearchIndex
-exports.syncSearchIndex = onDocumentWritten('packages/{packageId}', (event) => {
-  const packageId = event.params.packageId;
-  const afterData = event.data.after.data();
+// ---------------------------------------------------------------- Reviews
 
-  // Stub implementation for Algolia
-  logger.info(`syncSearchIndex triggered for package ${packageId}`);
-  logger.info('TODO: Implement Algolia integration for Phase 2');
+exports.onReviewCreate = onDocumentCreated('reviews/{reviewId}', async (event) => {
+  if (!event.data) return;
+  const review = event.data.data();
+  const profane = new Filter().isProfane(`${review.name || ''} ${review.comment || ''}`);
 
-  if (!event.data.after.exists) {
-    logger.info(`Package ${packageId} was deleted.`);
-  } else {
-    logger.info(`Package ${packageId} created/updated. Fields:`, Object.keys(afterData).join(', '));
+  let verifiedBooking = false;
+  if (review.userId && review.packageId) {
+    const completed = await db.collection('bookings')
+      .where('userId', '==', review.userId)
+      .where('packageId', '==', review.packageId)
+      .where('status', '==', 'completed')
+      .limit(1)
+      .get();
+    verifiedBooking = !completed.empty;
   }
+  await event.data.ref.update({
+    status: profane ? 'rejected' : 'pending',
+    moderationNote: profane ? 'Profanity detected by automated filter.' : '',
+    verifiedBooking,
+  });
 });
 
-// f) sendContactInquiry
-exports.sendContactInquiry = onCall(async (request) => {
-  const { name, email, subject, message } = request.data;
+const recalculateRating = async (packageId) => {
+  if (!packageId) return;
+  const packageRef = db.collection('packages').doc(packageId);
+  await db.runTransaction(async (tx) => {
+    const pkg = await tx.get(packageRef);
+    if (!pkg.exists) return;
+    const approved = await tx.get(db.collection('reviews')
+      .where('packageId', '==', packageId)
+      .where('status', '==', 'approved'));
+    const ratings = approved.docs.map((doc) => Number(doc.data().rating)).filter((n) => n >= 1 && n <= 5);
+    const average = ratings.length ? ratings.reduce((a, b) => a + b, 0) / ratings.length : 0;
+    tx.update(packageRef, { rating: Math.round(average * 10) / 10, reviewCount: ratings.length });
+  });
+};
 
-  if (!name || !email || !subject || !message) {
-    throw new HttpsError('invalid-argument', 'All fields are required.');
-  }
-  
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  if (!emailRegex.test(email)) {
-    throw new HttpsError('invalid-argument', 'Invalid email format.');
-  }
+exports.onReviewUpdate = onDocumentUpdated('reviews/{reviewId}', async (event) => {
+  const before = event.data.before.data();
+  const after = event.data.after.data();
+  if ((before.status === 'approved') !== (after.status === 'approved')) await recalculateRating(after.packageId);
+});
 
+exports.onReviewDelete = onDocumentDeleted('reviews/{reviewId}', async (event) => {
+  const review = event.data && event.data.data();
+  if (review && review.status === 'approved') await recalculateRating(review.packageId);
+});
+
+// ---------------------------------------------------------------- Audit of direct admin edits
+// Rules force `updatedBy` to be the caller's own uid. Deletes are audited in deleteRecord.
+
+const auditEdits = (collection) => onDocumentWritten(`${collection}/{id}`, async (event) => {
+  const before = event.data.before.exists ? event.data.before.data() : null;
+  const after = event.data.after.exists ? event.data.after.data() : null;
+  if (!after || !after.updatedBy) return;
+  const fields = audit.changedFields(before, after);
+  if (fields.length === 0) return;
+  const statusChanged = before && fields.includes('status');
+  // The event id makes a redelivered event overwrite its own entry.
+  await db.collection('auditLogs').doc(event.id).set(audit.entry({
+    actorUid: after.updatedBy,
+    action: `${collection}.${before ? 'update' : 'create'}`,
+    target: `${collection}/${event.params.id}`,
+    details: {
+      label: after.title || after.caption || null,
+      fields,
+      ...(statusChanged ? { from: before.status || null, to: after.status || null } : {}),
+    },
+  }));
+});
+
+exports.auditPackages = auditEdits('packages');
+exports.auditGallery = auditEdits('gallery');
+exports.auditReviews = auditEdits('reviews');
+exports.auditInquiries = auditEdits('inquiries');
+exports.auditSettings = auditEdits('settings');
+
+// ---------------------------------------------------------------- Media
+
+const IMAGE_VARIANTS = [
+  { suffix: '_thumb', width: 400, quality: 80 },
+  { suffix: '_medium', width: 800, quality: 85 },
+  { suffix: '_full', width: 1600, quality: 90 },
+];
+
+exports.resizeImage = onObjectFinalized({ memory: '512MiB' }, async (event) => {
+  const { bucket: bucketName, name: filePath, contentType } = event.data;
+  const parsed = path.posix.parse(filePath);
+  if (IMAGE_VARIANTS.some(({ suffix }) => parsed.name.endsWith(suffix))) return;
+  if (!contentType || !contentType.startsWith('image/')) return;
+
+  const bucket = admin.storage().bucket(bucketName);
+  const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'resize-'));
   try {
-    const inquiryRef = await db.collection('inquiries').add({
-      name,
-      email,
-      subject,
-      message,
-      createdAt: admin.firestore.FieldValue.serverTimestamp(),
-      status: 'new'
-    });
-
-    if (SENDGRID_API_KEY) {
-      // Send to admin
-      await sgMail.send({
-        to: 'admin@wildsafaritours.com',
-        from: 'no-reply@wildsafaritours.com',
-        subject: `New Inquiry: ${subject}`,
-        text: `From: ${name} (${email})\n\nMessage:\n${message}`
-      });
-
-      // Auto-reply
-      await sgMail.send({
-        to: email,
-        from: 'no-reply@wildsafaritours.com',
-        subject: `We received your inquiry: ${subject}`,
-        html: `<p>Dear ${name},</p><p>Thank you for reaching out. We have received your inquiry and will get back to you shortly.</p>`
+    const original = path.join(workDir, 'original');
+    await bucket.file(filePath).download({ destination: original });
+    for (const { suffix, width, quality } of IMAGE_VARIANTS) {
+      const fileName = `${parsed.name}${suffix}.webp`;
+      const local = path.join(workDir, fileName);
+      await sharp(original).rotate().resize({ width, withoutEnlargement: true }).webp({ quality }).toFile(local);
+      await bucket.upload(local, {
+        destination: path.posix.join(parsed.dir, fileName),
+        metadata: { contentType: 'image/webp', cacheControl: 'public, max-age=31536000' },
       });
     }
-
-    logger.info(`Inquiry ${inquiryRef.id} processed successfully.`);
-    return { message: 'Inquiry sent successfully.' };
-  } catch (error) {
-    logger.error('Error processing inquiry:', error);
-    throw new HttpsError('internal', 'Failed to send inquiry.');
+  } finally {
+    fs.rmSync(workDir, { recursive: true, force: true });
   }
+});
+
+// Search indexing is not implemented. The catalogue is small enough to filter in the browser.
+exports.syncSearchIndex = onDocumentWritten('packages/{packageId}', (event) => {
+  logger.debug('syncSearchIndex: no search provider configured', { packageId: event.params.packageId });
 });

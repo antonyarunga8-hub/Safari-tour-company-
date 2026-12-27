@@ -5,40 +5,120 @@ service cloud.firestore {
       return request.auth != null;
     }
     function isAdmin() {
-      return isSignedIn() && request.auth.token.admin == true;
+      return isSignedIn() && request.auth.token.get('admin', false) == true;
+    }
+    function isText(value, min, max) {
+      return value is string && value.size() >= min && value.size() <= max;
+    }
+    // Lets the audit trigger attribute the edit to a real account.
+    function isAttributed() {
+      return request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.updatedAt == request.time;
+    }
+    function changed() {
+      return request.resource.data.diff(resource.data).affectedKeys();
     }
 
+    // Deletes in every collection go through the audited deleteRecord function.
+
     match /packages/{id} {
+      function isValidPackage() {
+        let d = request.resource.data;
+        return isText(d.title, 1, 200)
+          && d.priceFrom is number && d.priceFrom > 0
+          && d.durationDays is number && d.durationDays >= 1
+          && (!('images' in d) || (d.images is list && d.images.size() <= 30))
+          && (!('itinerary' in d) || (d.itinerary is list && d.itinerary.size() <= 60));
+      }
       allow read: if true;
-      allow write: if isAdmin();
+      // rating and reviewCount are calculated from approved reviews only.
+      allow create: if isAdmin() && isAttributed() && isValidPackage()
+        && !request.resource.data.keys().hasAny(['rating', 'reviewCount']);
+      allow update: if isAdmin() && isAttributed() && isValidPackage()
+        && !changed().hasAny(['rating', 'reviewCount']);
     }
 
     match /gallery/{id} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow create, update: if isAdmin() && isAttributed()
+        && isText(request.resource.data.imageUrl, 1, 2000)
+        && isText(request.resource.data.caption, 1, 300);
     }
 
     match /reviews/{id} {
-      allow read: if resource.data.status == "approved" || isAdmin();
-      allow create: if isSignedIn();
-      allow update, delete: if isAdmin();
+      function isValidReview() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['userId', 'name', 'packageId', 'rating', 'comment', 'status', 'createdAt'])
+          && d.userId == request.auth.uid
+          && isText(d.name, 1, 100)
+          && isText(d.packageId, 1, 120)
+          && exists(/databases/$(database)/documents/packages/$(d.packageId))
+          && d.rating is int && d.rating >= 1 && d.rating <= 5
+          && isText(d.comment, 10, 2000)
+          && d.status == 'pending'
+          && d.createdAt == request.time;
+      }
+      allow read: if resource.data.status == 'approved' || isAdmin();
+      // The id makes it one review per person per safari.
+      allow create: if isSignedIn()
+        && id == request.auth.uid + '_' + request.resource.data.packageId
+        && isValidReview();
+      allow update: if isAdmin() && isAttributed()
+        && changed().hasOnly(['status', 'moderatedAt', 'updatedAt', 'updatedBy'])
+        && request.resource.data.status in ['pending', 'approved', 'rejected'];
     }
 
+    // Created by createBooking and changed by updateBooking, which validate,
+    // price, rate-limit and audit. No client can write here directly.
     match /bookings/{id} {
-      allow create: if true;
       allow read: if isAdmin()
         || (isSignedIn() && resource.data.userId == request.auth.uid);
-      allow update: if isAdmin();
-    }
-
-    match /users/{uid} {
-      allow read, update: if isSignedIn() && request.auth.uid == uid;
-      allow read: if isAdmin();
+      allow write: if false;
     }
 
     match /inquiries/{id} {
-      allow create: if true;
       allow read: if isAdmin();
+      allow update: if isAdmin() && isAttributed()
+        && changed().hasOnly(['status', 'updatedAt', 'updatedBy'])
+        && request.resource.data.status in ['new', 'responded', 'closed'];
+      allow create, delete: if false;
     }
+
+    match /users/{uid} {
+      function isOwner() {
+        return isSignedIn() && request.auth.uid == uid;
+      }
+      allow read: if isOwner() || isAdmin();
+      allow create: if isOwner()
+        && request.resource.data.keys().hasOnly(['name', 'email', 'role', 'createdAt', 'lastLogin'])
+        && isText(request.resource.data.name, 1, 100)
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.role == 'customer';
+      allow update: if isOwner()
+        && changed().hasOnly(['name', 'lastLogin'])
+        && isText(request.resource.data.name, 1, 100);
+    }
+
+    match /settings/public {
+      allow read: if true;
+      allow create, update: if isAdmin() && isAttributed()
+        && request.resource.data.keys().hasOnly(['usdToKes', 'updatedAt', 'updatedBy'])
+        && (request.resource.data.usdToKes == null
+          || (request.resource.data.usdToKes is number
+            && request.resource.data.usdToKes > 0
+            && request.resource.data.usdToKes < 10000));
+    }
+
+    match /auditLogs/{id} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    match /newsletterSubscribers/{id} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // rateLimits, submissionLocks and anything else: no client access.
   }
 }

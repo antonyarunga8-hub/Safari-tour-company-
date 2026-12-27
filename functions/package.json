@@ -1,7 +1,9 @@
 {
   "name": "wild-safari-functions",
   "description": "Cloud Functions for Wild Safari Tours",
-  "engines": { "node": "20" },
+  "engines": {
+    "node": "22"
+  },
   "main": "index.js",
   "scripts": {
     "lint": "eslint .",
@@ -9,7 +11,8 @@
     "shell": "firebase functions:shell",
     "start": "npm run shell",
     "deploy": "firebase deploy --only functions",
-    "logs": "firebase functions:log"
+    "logs": "firebase functions:log",
+    "test": "node --test test/"
   },
   "dependencies": {
     "firebase-admin": "^12.0.0",
