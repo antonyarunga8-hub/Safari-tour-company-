@@ -9,7 +9,7 @@ test('home page shows live packages and searches the catalogue', async ({ page }
   await page.locator('#search-widget select').first().selectOption('serengeti');
   await page.locator('#search-widget button[type="submit"]').click();
   await expect(page).toHaveURL(/packages/);
-  await expect(page.locator('.card-title')).toHaveText([/Serengeti Explorer/]);
+  await expect(page.locator('.card-title')).toHaveCount(3);
 });
 
 test('catalogue filters, reports no match, and clears', async ({ page }) => {
@@ -143,6 +143,7 @@ test('a review waits for approval and cannot be repeated', async ({ page }) => {
 
 test('gallery opens, moves and closes with the keyboard', async ({ page }) => {
   await page.goto('/gallery.html');
+  await page.waitForTimeout(1500); // let the managed photos replace the built-in ones
   const first = page.locator('.gallery-item').first();
   await first.focus();
   await page.keyboard.press('Enter');

@@ -39,8 +39,8 @@ export default function Packages() {
       </Panel>
       <Results state={packages} count={shown.length} empty={packages.data.length ? 'No packages match.' : 'There are no packages in the database. The website is showing its built-in catalogue, and booking requests are refused until packages are added.'}>
         <Panel className="overflow-hidden">
-          <div className="overflow-x-auto" tabIndex={0} role="group" aria-label="Packages table">
-            <table className="w-full text-left text-sm">
+          <div className="relative overflow-x-auto" tabIndex={0} role="group" aria-label="Packages table">
+            <table className="w-full min-w-[56rem] text-left text-sm">
               <thead className="bg-stone-50 text-xs text-stone-700 border-b border-stone-200"><tr>{['Package', 'Destination', 'Days', 'Price from', 'Rating', 'Visibility', 'Actions'].map((h) => <th key={h} scope="col" className="px-4 py-3.5">{h}</th>)}</tr></thead>
               <tbody className="divide-y divide-stone-200">
                 {page.map((p) => (
@@ -50,7 +50,7 @@ export default function Packages() {
                     <td className="px-4 py-3.5">{p.durationDays}</td>
                     <td className="px-4 py-3.5 font-semibold">{money(Number(p.priceFrom) || 0)}</td>
                     <td className="px-4 py-3.5">{p.reviewCount ? `${p.rating} (${p.reviewCount})` : 'No reviews'}</td>
-                    <td className="px-4 py-3.5"><Button disabled={busy} aria-label={`${isActive(p) ? 'Hide' : 'Publish'} ${p.title}`} onClick={() => run(() => updatePackage(p.id, { isActive: !isActive(p) }), isActive(p) ? 'Package hidden from the website.' : 'Package published.')}>{isActive(p) ? 'Published: hide' : 'Hidden: publish'}</Button></td>
+                    <td className="px-4 py-3.5"><Button disabled={busy} onClick={() => run(() => updatePackage(p.id, { isActive: !isActive(p) }), isActive(p) ? 'Package hidden from the website.' : 'Package published.')}><span>{isActive(p) ? 'Published: hide' : 'Hidden: publish'}<span className="sr-only"> {p.title}</span></span></Button></td>
                     <td className="px-4 py-3.5"><span className="flex">
                       <a href={`/package-detail.html?slug=${encodeURIComponent(p.slug || p.id.replace(/^package-/, ''))}`} target="_blank" rel="noopener noreferrer" aria-label={`View ${p.title} on the website`} className="p-2 rounded-lg text-stone-600 hover:bg-stone-100"><ExternalLink className="w-4 h-4" /></a>
                       <IconButton label={`Edit ${p.title}`} onClick={() => setEditing(p)}><Edit className="w-4 h-4" /></IconButton>

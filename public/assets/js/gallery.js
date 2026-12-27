@@ -8,21 +8,7 @@ const initGallery = async () => {
   const caption = lightbox.querySelector('.lightbox-caption');
   const filters = [...document.querySelectorAll('[data-filter]')];
 
-  // The page ships with built-in photos; the managed gallery replaces them when it has any.
-  try {
-    const photos = await fetchGallery();
-    if (photos.length) {
-      grid.innerHTML = photos.map((p) => `
-        <button type="button" class="gallery-item" data-tags="${escapeHtml(p.tags.join(' '))}">
-          <img ${imageAttrs(p.url, '(min-width: 768px) 33vw, 100vw')} alt="${escapeHtml(p.caption)}" class="gallery-img" loading="lazy">
-          <span class="gallery-overlay"><span class="gallery-caption">${escapeHtml(p.caption)}</span></span>
-        </button>`).join('');
-    }
-  } catch (error) {
-    console.warn('Showing the built-in gallery:', error.message);
-  }
-
-  const items = [...grid.querySelectorAll('.gallery-item')];
+  let items = [...grid.querySelectorAll('.gallery-item')];
   let visible = items;
   let index = 0;
 
@@ -52,16 +38,34 @@ const initGallery = async () => {
     if (e.key === 'ArrowRight') show(index + 1);
   };
   let close = () => {};
-  items.forEach((item) => item.addEventListener('click', () => {
+  grid.addEventListener('click', (event) => {
+    const item = event.target.closest('.gallery-item');
+    if (!item) return;
     show(visible.indexOf(item));
     close = openDialog(lightbox, () => document.removeEventListener('keydown', onArrow));
     document.addEventListener('keydown', onArrow);
     lightbox.querySelector('.lightbox-close').focus();
-  }));
+  });
   lightbox.querySelector('.lightbox-close').addEventListener('click', () => close());
   lightbox.querySelector('.modal-backdrop').addEventListener('click', () => close());
   lightbox.querySelector('.lightbox-prev').addEventListener('click', () => show(index - 1));
   lightbox.querySelector('.lightbox-next').addEventListener('click', () => show(index + 1));
+
+  // The page ships with built-in photos; the managed gallery replaces them when it has any.
+  try {
+    const photos = await fetchGallery();
+    if (photos.length) {
+      grid.innerHTML = photos.map((p) => `
+        <button type="button" class="gallery-item" data-tags="${escapeHtml(p.tags.join(' '))}">
+          <img ${imageAttrs(p.url, '(min-width: 768px) 33vw, 100vw')} alt="${escapeHtml(p.caption)}" class="gallery-img" loading="lazy">
+          <span class="gallery-overlay"><span class="gallery-caption">${escapeHtml(p.caption)}</span></span>
+        </button>`).join('');
+      items = [...grid.querySelectorAll('.gallery-item')];
+      filters.find((b) => b.getAttribute('aria-pressed') === 'true').click();
+    }
+  } catch (error) {
+    console.warn('Showing the built-in gallery:', error.message);
+  }
 };
 
 initGallery();

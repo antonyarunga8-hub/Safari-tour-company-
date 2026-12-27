@@ -1,4 +1,6 @@
+const path = require('path');
 const base = require('@playwright/test');
+const { SDK_CACHE } = require('./setup');
 const admin = require('firebase-admin');
 require('../../scripts/lib-target').resolveTarget([]);
 
@@ -10,6 +12,11 @@ const test = base.test.extend({
   page: async ({ page }, use) => {
     // Fonts come from another server and are not under test.
     await page.context().route(/fonts\.(googleapis|gstatic)\.com/, (route) => route.abort());
+    await page.context().route('https://www.gstatic.com/firebasejs/**', (route) => route.fulfill({
+      path: path.join(SDK_CACHE, ...new URL(route.request().url()).pathname.split('/').slice(2)),
+      contentType: 'text/javascript',
+      headers: { 'access-control-allow-origin': '*' },
+    }));
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await use(page);

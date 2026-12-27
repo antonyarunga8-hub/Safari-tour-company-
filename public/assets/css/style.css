@@ -944,6 +944,9 @@ textarea.form-control { resize: vertical; min-height: 100px; }
   transition: all var(--transition-normal);
 }
 .modal.show { opacity: 1; visibility: visible; }
+/* Never animate visibility on opening: a browser refuses to focus a field that is still hidden,
+   and fields inside inherit the delay through their own "transition: all". */
+.modal.show, .modal.show * { transition-property: opacity, transform, color, background-color, border-color, box-shadow; }
 
 .modal-backdrop {
   position: absolute;

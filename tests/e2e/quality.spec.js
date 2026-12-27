@@ -6,7 +6,7 @@ const scan = async (page) => {
   const { violations } = await new Axe({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   return violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`);
 };
-const settle = (page) => page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))));
+const settle = (page) => page.evaluate(() => Promise.race([new Promise((r) => { setTimeout(r, 1500); }), Promise.all(document.getAnimations().filter((a) => a.effect.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {})))]));
 const fits = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
 for (const [name, theme, viewport] of [['desktop, light', 'light', { width: 1366, height: 850 }], ['phone, dark', 'dark', { width: 375, height: 812 }], ['small phone, light', 'light', { width: 320, height: 640 }]]) {
@@ -18,7 +18,7 @@ for (const [name, theme, viewport] of [['desktop, light', 'light', { width: 1366
     for (const path of PAGES) {
       await test.step(path || 'home', async () => {
         await page.goto(`/${path}`);
-        await page.waitForLoadState('networkidle').catch(() => {});
+        await page.waitForTimeout(1200); // Firestore keeps a connection open, so the network never goes idle
         await settle(page);
         expect.soft(await scan(page), path).toEqual([]);
         expect.soft(await fits(page), `${path} scrolls sideways`).toBe(true);
@@ -66,8 +66,13 @@ for (const viewport of [{ width: 1366, height: 850 }, { width: 375, height: 812 
 }
 
 test('pages carry security headers', async ({ request }) => {
-  const headers = (await request.get('/')).headers();
-  expect(headers['x-content-type-options']).toBe('nosniff');
-  expect(headers['content-security-policy']).toContain("frame-ancestors 'none'");
-  expect(headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
+  for (const path of ['/', '/packages.html', '/admin/']) {
+    const headers = (await request.get(path)).headers();
+    expect(headers['x-content-type-options'], path).toBe('nosniff');
+    expect(headers['content-security-policy'], path).toContain("frame-ancestors 'none'");
+    expect(headers['referrer-policy'], path).toBe('strict-origin-when-cross-origin');
+  }
+  // Google sign-in frames its helper page under /__/auth/, so that path must stay frameable.
+  const [rule] = require('../../firebase.json').hosting.headers;
+  expect(rule.source).toBe('!/__/**');
 });

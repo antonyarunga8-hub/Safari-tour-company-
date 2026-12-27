@@ -34,7 +34,7 @@ export default function Bookings({ onOpenBooking }) {
       <Results state={bookings} count={shown.length} empty="No bookings match.">
         <Panel className="overflow-hidden">
           <div className="overflow-x-auto" tabIndex={0} role="group" aria-label="Bookings table">
-            <table className="w-full text-left text-sm">
+            <table className="w-full min-w-[56rem] text-left text-sm">
               <thead className="bg-stone-50 text-xs text-stone-700 border-b border-stone-200">
                 <tr>{['Reference', 'Customer', 'Safari', 'Dates', 'Travellers', 'Total', 'Status'].map((h) => <th key={h} scope="col" className="px-4 py-3.5">{h}</th>)}</tr>
               </thead>

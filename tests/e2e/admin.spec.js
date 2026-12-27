@@ -127,8 +127,8 @@ test('a package is created hidden, published, edited and deleted', async ({ page
   expect(saved).toMatchObject({ isActive: false, priceFrom: 900, inclusions: ['Park fees', 'Lunch'], itinerary: [{ day: 1, title: 'Arrival', description: '' }] });
   expect(saved.rating).toBeUndefined();
 
-  await page.getByRole('button', { name: 'Publish Test Coast Safari' }).click();
-  await expect(page.getByRole('button', { name: 'Hide Test Coast Safari' })).toBeVisible();
+  await page.getByRole('button', { name: 'Hidden: publish Test Coast Safari' }).click();
+  await expect(page.getByRole('button', { name: 'Published: hide Test Coast Safari' })).toBeVisible();
   const site = await page.context().newPage();
   await site.goto('/package-detail.html?slug=test-coast-safari');
   await expect(site.locator('main')).toContainText('Park fees');

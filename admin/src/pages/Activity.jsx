@@ -21,7 +21,7 @@ export default function Activity() {
       <Panel className="overflow-hidden">
         <p className="p-4 text-sm text-stone-700 border-b border-stone-200">The latest {LIMIT} administrator actions. Entries are written by the server and cannot be edited here.</p>
         <div className="overflow-x-auto" tabIndex={0} role="group" aria-label="Activity table">
-          <table className="w-full text-left text-sm">
+          <table className="w-full min-w-[56rem] text-left text-sm">
             <thead className="bg-stone-50 text-xs text-stone-700 border-b border-stone-200"><tr>{['When', 'Who', 'Action', 'Record', 'Details'].map((h) => <th key={h} scope="col" className="px-4 py-3">{h}</th>)}</tr></thead>
             <tbody className="divide-y divide-stone-200">
               {page.map((l) => (
