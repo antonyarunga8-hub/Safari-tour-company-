@@ -3,8 +3,11 @@ node_modules/
 *.log
 .env
 .env.local
-.env.*.local
+.env.*
+!.env.example
 .DS_Store
 functions/node_modules/
 admin/node_modules/
 admin/dist/
+test-results/
+playwright-report/
