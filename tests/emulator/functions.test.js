@@ -147,7 +147,8 @@ test('updateBooking enforces transitions and writes the audit log', async () => 
   assert.equal((await update({ status: 'confirmed' })).status, 'confirmed');
   assert.equal((await update({ status: 'cancelled', adminNote: 'Customer asked' })).status, 'cancelled');
   assert.equal((await update({ status: 'confirmed' })).error, 'FAILED_PRECONDITION');
-  assert.equal((await ref.get()).data().adminNote, 'Customer asked');
+  assert.equal((await ref.get()).data().adminNote, undefined, 'the customer can read this document');
+  assert.equal((await db.collection('bookingNotes').doc(ref.id).get()).data().note, 'Customer asked');
   const logs = (await db.collection('auditLogs').get()).docs.map((d) => d.data());
   assert.deepEqual(logs.map((l) => l.action).sort(), ['booking.cancelled', 'booking.confirmed']);
   assert.ok(logs.every((l) => l.actorUid === 'boss' && l.actorEmail === 'boss@example.test'));
@@ -203,6 +204,13 @@ test('reviews: moderation, verified badge and rating follow the data', async () 
   await until(async () => (await db.collection('auditLogs').where('action', '==', 'reviews.update').get()).size === 1, 'audit entry');
   await good.update({ status: 'rejected' });
   await until(async () => (await pkg()).reviewCount === 0, 'rating after rejection');
+});
+
+test('the review check never undoes an approval', async () => {
+  const ref = db.doc('reviews/early');
+  await ref.set({ userId: 'alice', name: 'Alice', packageId: PKG, rating: 5, comment: 'Approved before the check ran.', status: 'approved' });
+  await until(async () => (await ref.get()).data().verifiedBooking === false, 'the automatic check');
+  assert.equal((await ref.get()).data().status, 'approved');
 });
 
 test('uploaded images get three WebP variants', async () => {

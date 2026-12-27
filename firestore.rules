@@ -76,6 +76,12 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Staff notes. Kept apart because customers can read their own booking.
+    match /bookingNotes/{id} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
     match /inquiries/{id} {
       allow read: if isAdmin();
       allow update: if isAdmin() && isAttributed()

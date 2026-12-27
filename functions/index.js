@@ -8,8 +8,6 @@ const { FieldValue, Timestamp } = require('firebase-admin/firestore');
 const { Filter } = require('bad-words');
 const sharp = require('sharp');
 const path = require('path');
-const os = require('os');
-const fs = require('fs');
 
 const {
   ValidationError, DOC_ID_RE, DAY_MS, validateBooking, validateInquiry, validateSubscription, text, email,
@@ -169,9 +167,10 @@ exports.updateBooking = onCall(guarded('updateBooking', async (request) => {
       }
       changes.totalPrice = data.totalPrice;
     }
-    if (data.adminNote !== undefined) {
-      changes.adminNote = text(data, 'adminNote', { max: 2000, label: 'Note', multiline: true });
-    }
+    // Customers can read their own booking, so staff notes live in an admin-only collection.
+    const note = data.adminNote === undefined
+      ? undefined
+      : text(data, 'adminNote', { max: 2000, label: 'Note', multiline: true });
     if (data.status !== undefined && data.status !== from) {
       if (!canTransition(from, data.status)) {
         throw new HttpsError('failed-precondition', `A ${from} booking cannot be changed to ${data.status}.`);
@@ -181,16 +180,19 @@ exports.updateBooking = onCall(guarded('updateBooking', async (request) => {
       }
       changes.status = data.status;
     }
-    if (Object.keys(changes).length === 0) return { status: from };
+    const fields = [...Object.keys(changes), ...(note === undefined ? [] : ['adminNote'])];
+    if (fields.length === 0) return { status: from };
 
-    tx.update(ref, { ...changes, updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.actorUid });
+    const stamp = { updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.actorUid };
+    if (Object.keys(changes).length > 0) tx.update(ref, { ...changes, ...stamp });
+    if (note !== undefined) tx.set(db.collection('bookingNotes').doc(data.bookingId), { note, ...stamp });
     tx.set(db.collection('auditLogs').doc(), audit.entry({
       ...actor,
       action: changes.status ? `booking.${changes.status}` : 'booking.update',
       target: `bookings/${data.bookingId}`,
       details: {
         reference: booking.reference || null,
-        fields: Object.keys(changes),
+        fields,
         ...(changes.status ? { from, to: changes.status } : {}),
       },
     }));
@@ -210,6 +212,7 @@ exports.deleteRecord = onCall(guarded('deleteRecord', async (request) => {
     const record = (await tx.get(ref)).data();
     if (!record) throw new HttpsError('not-found', 'This record no longer exists.');
     tx.delete(ref);
+    if (collection === 'bookings') tx.delete(db.collection('bookingNotes').doc(id));
     tx.set(db.collection('auditLogs').doc(), audit.entry({
       ...actor,
       action: `${collection}.delete`,
@@ -301,10 +304,15 @@ exports.onReviewCreate = onDocumentCreated('reviews/{reviewId}', async (event) =
       .get();
     verifiedBooking = !completed.empty;
   }
-  await event.data.ref.update({
-    status: profane ? 'rejected' : 'pending',
-    moderationNote: profane ? 'Profanity detected by automated filter.' : '',
-    verifiedBooking,
+  await db.runTransaction(async (tx) => {
+    // This can run late: never undo a decision an administrator has already made.
+    const current = await tx.get(event.data.ref);
+    if (!current.exists) return;
+    const reject = profane && current.data().status === 'pending';
+    tx.update(event.data.ref, {
+      verifiedBooking,
+      ...(reject ? { status: 'rejected', moderationNote: 'Profanity detected by automated filter.' } : {}),
+    });
   });
 });
 
@@ -378,21 +386,13 @@ exports.resizeImage = onObjectFinalized({ memory: '512MiB' }, async (event) => {
   if (!contentType || !contentType.startsWith('image/')) return;
 
   const bucket = admin.storage().bucket(bucketName);
-  const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'resize-'));
-  try {
-    const original = path.join(workDir, 'original');
-    await bucket.file(filePath).download({ destination: original });
-    for (const { suffix, width, quality } of IMAGE_VARIANTS) {
-      const fileName = `${parsed.name}${suffix}.webp`;
-      const local = path.join(workDir, fileName);
-      await sharp(original).rotate().resize({ width, withoutEnlargement: true }).webp({ quality }).toFile(local);
-      await bucket.upload(local, {
-        destination: path.posix.join(parsed.dir, fileName),
-        metadata: { contentType: 'image/webp', cacheControl: 'public, max-age=31536000' },
-      });
-    }
-  } finally {
-    fs.rmSync(workDir, { recursive: true, force: true });
+  const [original] = await bucket.file(filePath).download();
+  for (const { suffix, width, quality } of IMAGE_VARIANTS) {
+    const resized = await sharp(original).rotate().resize({ width, withoutEnlargement: true }).webp({ quality }).toBuffer();
+    await bucket.file(path.posix.join(parsed.dir, `${parsed.name}${suffix}.webp`)).save(resized, {
+      resumable: false,
+      metadata: { contentType: 'image/webp', cacheControl: 'public, max-age=31536000' },
+    });
   }
 });
 

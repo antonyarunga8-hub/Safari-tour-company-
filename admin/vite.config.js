@@ -9,6 +9,9 @@ export default defineConfig({
   build: {
     outDir: '../public/admin',
     emptyOutDir: true,
+    rollupOptions: {
+      output: { manualChunks: { firebase: ['firebase/app', 'firebase/auth', 'firebase/firestore', 'firebase/functions', 'firebase/storage'] } },
+    },
   },
   resolve: {
     alias: {

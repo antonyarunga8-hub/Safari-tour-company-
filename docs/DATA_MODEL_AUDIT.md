@@ -15,7 +15,8 @@
 No collection is renamed and no existing field is removed. Readers accept both old and new shapes.
 
 - **packages/{package-slug}**: `slug, title, location, durationDays, priceFrom, maxGuests, description, highlights[], inclusions[], exclusions[], itinerary[{day,title,description}], images[], heroImage, isActive, createdAt, updatedAt, updatedBy`; server-owned: `rating, reviewCount`.
-- **bookings/{auto}**: `type (booking|quote), reference, packageId, packageTitle, customer{name,email,phone}, guests, travelDates, startDate, endDate, roomType, specialRequests, pricePerPerson, totalPrice, currency, status, userId, createdAt, updatedAt, updatedBy, adminNote, notifications`. Written only by Cloud Functions.
+- **bookings/{auto}**: `type (booking|quote), reference, packageId, packageTitle, customer{name,email,phone}, guests, travelDates, startDate, endDate, roomType, specialRequests, pricePerPerson, totalPrice, currency, status, userId, createdAt, updatedAt, updatedBy, notifications`. Written only by Cloud Functions.
+- **bookingNotes/{bookingId}**: `note, updatedAt, updatedBy`. Staff-only; kept out of `bookings` because customers can read their own booking. Deleted with the booking.
 - **reviews/{uid_packageId}**: `userId, name, packageId, rating, comment, status, createdAt`; server-owned: `moderationNote, verifiedBooking`.
 - **inquiries/{auto}**: `name, email, phone, subject, message, status, createdAt`. Created only by Cloud Functions.
 - **users/{uid}**: `name, email, role, createdAt, lastLogin`. `role` is informational; the custom claim decides access.

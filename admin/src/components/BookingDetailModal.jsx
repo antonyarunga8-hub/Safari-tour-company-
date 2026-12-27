@@ -1,159 +1,117 @@
-import React, { useState } from 'react';
-import { X, Calendar, User, Mail, Phone, DollarSign, Users, CheckCircle, XCircle, Clock } from 'lucide-react';
-import { bookingsService } from '../hooks/useFirestore';
+import { useEffect, useState } from 'react';
+import { doc, onSnapshot } from 'firebase/firestore';
+import { db } from '../firebase';
+import { useData } from '../hooks/useData';
+import { deleteRecord, updateBooking } from '../lib/api';
+import { formatDateTime, money, TRANSITIONS } from '../lib/format';
+import { Alert, Button, Field, Modal, StatusBadge, useFeedback } from './ui';
 
-export default function BookingDetailModal({ booking, onClose, onUpdated }) {
-  if (!booking) return null;
+const ACTIONS = {
+  confirmed: { label: 'Confirm', variant: 'success', done: 'Booking confirmed.' },
+  completed: { label: 'Mark completed', variant: 'info', done: 'Booking marked as completed.' },
+  cancelled: { label: 'Cancel booking', variant: 'danger', done: 'Booking cancelled.' },
+};
+const ROOMS = { luxury: 'Luxury safari tented camp', lodge: 'Premium safari lodge', 'mid-range': 'Classic mid-range lodge' };
+const EMAIL_STATUS = { sent: 'Sent', failed: 'Failed to send', not_configured: 'Not sent (email is not set up)' };
 
-  const [updating, setUpdating] = useState(false);
+function Facts({ items }) {
+  return (
+    <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      {items.filter(([, value]) => value).map(([label, value]) => (
+        <div key={label} className="p-3 bg-stone-50 rounded-xl border border-stone-200 min-w-0">
+          <dt className="text-xs text-stone-600">{label}</dt>
+          <dd className="font-semibold text-stone-900 break-words">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
-  const handleStatusChange = async (newStatus) => {
-    setUpdating(true);
-    try {
-      await bookingsService.updateStatus(booking.id, newStatus);
-      onUpdated?.();
-      onClose();
-    } catch (err) {
-      console.error('Error changing booking status:', err);
-      alert('Failed to update status.');
-    } finally {
-      setUpdating(false);
-    }
+export default function BookingDetailModal({ id, onClose }) {
+  const { bookings } = useData();
+  const { run, confirm, busy } = useFeedback();
+  const booking = bookings.data.find((b) => b.id === id);
+  const [price, setPrice] = useState('');
+  const [note, setNote] = useState(null);
+
+  useEffect(() => onSnapshot(doc(db, 'bookingNotes', id), (snap) => setNote(snap.data()?.note || ''), () => setNote('')), [id]);
+
+  if (!booking) {
+    return <Modal title="Booking" onClose={onClose}>{bookings.loading ? 'Loading...' : <Alert>This booking no longer exists.</Alert>}</Modal>;
+  }
+
+  const isQuote = booking.type === 'quote';
+  const canPrice = isQuote && booking.status === 'pending';
+  const quoted = Number(price) || booking.totalPrice;
+  const change = (status) => {
+    const { label, variant, done } = ACTIONS[status];
+    confirm({
+      title: `${label}: ${booking.reference}`,
+      message: `${booking.name}, ${booking.title}, ${booking.dates}. ${status === 'confirmed' ? 'Confirm only after checking availability.' : 'This cannot be reversed.'} The customer is emailed if email is set up.`,
+      button: label,
+      variant,
+      success: done,
+      action: () => updateBooking(id, { status, ...(canPrice && Number(price) ? { totalPrice: Number(price) } : {}) }),
+    });
   };
-
-  const statusColors = {
-    pending: 'bg-amber-100 text-amber-800 border-amber-300',
-    confirmed: 'bg-emerald-100 text-emerald-800 border-emerald-300',
-    completed: 'bg-blue-100 text-blue-800 border-blue-300',
-    cancelled: 'bg-rose-100 text-rose-800 border-rose-300',
-  };
+  const remove = () => confirm({
+    title: `Delete ${booking.reference}?`,
+    message: `The booking for ${booking.name} will be removed permanently. To stop a trip but keep its history, cancel it instead.`,
+    button: 'Delete permanently',
+    success: 'Booking deleted.',
+    action: async () => { await deleteRecord('bookings', id); onClose(); },
+  });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/60 backdrop-blur-sm">
-      <div className="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-stone-200 overflow-hidden">
-        {/* Header */}
-        <div className="p-6 border-b border-stone-100 flex items-center justify-between bg-stone-50/50">
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-lg font-bold text-stone-900 font-serif">Booking Details</h2>
-              <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold border uppercase ${statusColors[booking.status] || 'bg-stone-100 text-stone-700'}`}>
-                {booking.status || 'pending'}
-              </span>
-            </div>
-            <p className="text-xs text-stone-500 font-mono mt-0.5">ID: {booking.id}</p>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 text-stone-400 hover:text-stone-700 hover:bg-stone-100 rounded-lg"
-          >
-            <X className="w-5 h-5" />
-          </button>
+    <Modal
+      title={isQuote ? 'Quote request' : 'Booking'}
+      subtitle={<span className="flex items-center gap-2"><span className="font-mono">{booking.reference}</span><StatusBadge status={booking.status} /></span>}
+      size="max-w-2xl"
+      onClose={onClose}
+      footer={(
+        <>
+          <Button className="mr-auto" onClick={remove}>Delete</Button>
+          {TRANSITIONS[booking.status].map((status) => (
+            <Button key={status} variant={ACTIONS[status].variant} disabled={busy || (status === 'confirmed' && isQuote && !quoted)} onClick={() => change(status)}>{ACTIONS[status].label}</Button>
+          ))}
+        </>
+      )}
+    >
+      <Facts items={[
+        ['Safari', booking.title],
+        ['Customer', booking.name],
+        ['Email', booking.email && <a className="underline text-safari-800" href={`mailto:${booking.email}`}>{booking.email}</a>],
+        ['Phone', booking.phone && <a className="underline text-safari-800" href={`tel:${booking.phone.replace(/[^+\d]/g, '')}`}>{booking.phone}</a>],
+        ['Dates', booking.dates],
+        ['Travellers', booking.guests],
+        ['Accommodation', ROOMS[booking.roomType] || booking.roomType],
+        [isQuote ? 'Quoted total' : 'Total at published price', booking.totalPrice ? money(booking.totalPrice) : 'Not priced yet'],
+        ['Received', formatDateTime(booking.createdAt)],
+        ['Email to customer on receipt', EMAIL_STATUS[booking.notifications?.customer]],
+      ]} />
+
+      {booking.specialRequests && (
+        <div>
+          <h3 className="text-xs font-bold text-stone-700 mb-1.5">Special requests</h3>
+          <p className="p-3 rounded-xl bg-amber-50 border border-amber-200 whitespace-pre-line break-words">{booking.specialRequests}</p>
         </div>
+      )}
 
-        {/* Content */}
-        <div className="p-6 space-y-5 text-sm">
-          {/* Package Info */}
-          <div className="p-4 rounded-xl bg-safari-50/60 border border-safari-100">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-safari-800">Tour Package</span>
-            <h3 className="text-base font-bold text-safari-950 mt-0.5">
-              {booking.packageTitle || booking.packageId || 'Custom Safari Expedition'}
-            </h3>
-          </div>
+      {canPrice && (
+        <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); run(() => updateBooking(id, { totalPrice: Number(price) }), 'Quoted total saved.'); }}>
+          <Field label="Quoted total (USD)" hint="A quote needs a total before it can be confirmed." className="flex-1">
+            {(p) => <input {...p} type="number" min="1" step="0.01" required value={price} onChange={(e) => setPrice(e.target.value)} placeholder={booking.totalPrice || ''} />}
+          </Field>
+          <Button type="submit" disabled={busy || !Number(price)} className="mb-5">Save total</Button>
+        </form>
+      )}
 
-          {/* Customer Details */}
-          <div className="space-y-2">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-stone-500">Customer Information</h4>
-            <div className="grid grid-cols-1 gap-2 bg-stone-50 p-3.5 rounded-xl border border-stone-200">
-              <div className="flex items-center gap-2.5 text-stone-700">
-                <User className="w-4 h-4 text-stone-400 shrink-0" />
-                <span className="font-semibold text-stone-900">{booking.customer?.name || 'Guest Traveler'}</span>
-              </div>
-              <div className="flex items-center gap-2.5 text-stone-700">
-                <Mail className="w-4 h-4 text-stone-400 shrink-0" />
-                <a href={`mailto:${booking.customer?.email}`} className="text-safari-700 hover:underline">
-                  {booking.customer?.email || 'N/A'}
-                </a>
-              </div>
-              {booking.customer?.phone && (
-                <div className="flex items-center gap-2.5 text-stone-700">
-                  <Phone className="w-4 h-4 text-stone-400 shrink-0" />
-                  <span>{booking.customer?.phone}</span>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Trip Specifications */}
-          <div className="grid grid-cols-2 gap-3">
-            <div className="p-3 bg-stone-50 rounded-xl border border-stone-200">
-              <span className="text-xs text-stone-500 flex items-center gap-1.5 mb-1">
-                <Calendar className="w-3.5 h-3.5 text-stone-400" /> Travel Dates
-              </span>
-              <p className="font-semibold text-stone-800 text-xs">
-                {typeof booking.travelDates === 'object' && booking.travelDates?.start
-                  ? `${new Date(booking.travelDates.start.seconds * 1000).toLocaleDateString()}`
-                  : String(booking.travelDates || 'Flexible / Custom')}
-              </p>
-            </div>
-
-            <div className="p-3 bg-stone-50 rounded-xl border border-stone-200">
-              <span className="text-xs text-stone-500 flex items-center gap-1.5 mb-1">
-                <Users className="w-3.5 h-3.5 text-stone-400" /> Party Size
-              </span>
-              <p className="font-semibold text-stone-800 text-xs">{booking.guests || 2} Guests</p>
-            </div>
-          </div>
-
-          {/* Total & Notes */}
-          <div className="flex items-center justify-between p-3.5 bg-stone-100 rounded-xl">
-            <span className="font-medium text-stone-600">Total Price:</span>
-            <span className="text-lg font-black text-safari-800 font-mono">
-              ${booking.totalPrice ? Number(booking.totalPrice).toLocaleString() : 'Pending Quote'}
-            </span>
-          </div>
-
-          {booking.specialRequests && (
-            <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-stone-500 block mb-1">
-                Special Requests
-              </span>
-              <p className="p-3 rounded-xl bg-amber-50/60 border border-amber-200 text-amber-900 text-xs leading-relaxed">
-                "{booking.specialRequests}"
-              </p>
-            </div>
-          )}
-
-          {/* Status Actions */}
-          <div className="pt-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-stone-500 block mb-2">
-              Update Status
-            </span>
-            <div className="grid grid-cols-3 gap-2">
-              <button
-                disabled={updating || booking.status === 'confirmed'}
-                onClick={() => handleStatusChange('confirmed')}
-                className="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold disabled:opacity-40 transition"
-              >
-                <CheckCircle className="w-3.5 h-3.5" /> Confirm
-              </button>
-              <button
-                disabled={updating || booking.status === 'completed'}
-                onClick={() => handleStatusChange('completed')}
-                className="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold disabled:opacity-40 transition"
-              >
-                <Clock className="w-3.5 h-3.5" /> Complete
-              </button>
-              <button
-                disabled={updating || booking.status === 'cancelled'}
-                onClick={() => handleStatusChange('cancelled')}
-                className="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold disabled:opacity-40 transition"
-              >
-                <XCircle className="w-3.5 h-3.5" /> Cancel
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+      <form onSubmit={(e) => { e.preventDefault(); run(() => updateBooking(id, { adminNote: note }), 'Note saved.'); }}>
+        <Field label="Staff note" hint="Only administrators can see this.">
+          {(p) => <textarea {...p} rows="3" maxLength="2000" disabled={note === null} value={note || ''} onChange={(e) => setNote(e.target.value)} />}
+        </Field>
+        <Button type="submit" disabled={busy || note === null} className="mt-2">Save note</Button>
+      </form>
+    </Modal>
   );
 }

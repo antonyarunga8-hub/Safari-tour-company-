@@ -1,226 +1,61 @@
-import React, { useState } from 'react';
-import { Plus, Trash2, Tag, Image as ImageIcon, X } from 'lucide-react';
-import { useCollection, galleryService } from '../hooks/useFirestore';
+import { useState } from 'react';
+import { Edit, Plus, Trash2 } from 'lucide-react';
+import { useData } from '../hooks/useData';
+import { deleteRecord, savePhoto } from '../lib/api';
+import ImagePicker from '../components/ImagePicker';
+import { Alert, Button, Field, IconButton, Modal, Panel, Results, useFeedback, usePaged } from '../components/ui';
 
-export default function Gallery() {
-  const { data: galleryItems, loading } = useCollection('gallery', 'order', 'asc');
-  const [modalOpen, setModalOpen] = useState(false);
-  const [formData, setFormData] = useState({
-    imageUrl: '',
-    caption: '',
-    tags: 'wildlife, safari, landscape',
-    order: 1
-  });
-  const [saving, setSaving] = useState(false);
-
-  const handleAddPhoto = async (e) => {
+function PhotoModal({ photo, nextOrder, onClose }) {
+  const { run, busy } = useFeedback();
+  const [form, setForm] = useState({ imageUrl: photo.imageUrl || '', caption: photo.caption || '', tags: (photo.tags || []).join(', '), order: photo.order ?? nextOrder });
+  const [error, setError] = useState('');
+  const save = async (e) => {
     e.preventDefault();
-    if (!formData.imageUrl || !formData.caption) {
-      alert('Image URL and caption are required.');
+    if (!form.imageUrl) {
+      setError('Add a photo first.');
       return;
     }
-
-    setSaving(true);
-    try {
-      const tagArray = formData.tags
-        .split(',')
-        .map(t => t.trim())
-        .filter(Boolean);
-
-      await galleryService.add({
-        imageUrl: formData.imageUrl,
-        caption: formData.caption,
-        tags: tagArray,
-        order: Number(formData.order) || 1
-      });
-
-      setModalOpen(false);
-      setFormData({
-        imageUrl: '',
-        caption: '',
-        tags: 'wildlife, safari, landscape',
-        order: (galleryItems.length || 0) + 1
-      });
-    } catch (err) {
-      console.error('Error adding gallery image:', err);
-      alert('Failed to save image.');
-    } finally {
-      setSaving(false);
-    }
+    const data = { imageUrl: form.imageUrl, caption: form.caption.trim(), order: Number(form.order) || 0, tags: [...new Set(form.tags.split(',').map((t) => t.trim().toLowerCase()).filter(Boolean))] };
+    if (await run(() => savePhoto(photo.id, data), 'Photo saved.')) onClose();
   };
+  return (
+    <Modal title={photo.id ? 'Edit photo' : 'Add photo'} onClose={onClose} footer={<><Button onClick={onClose}>Discard</Button><Button type="submit" form="photo-form" variant="primary" disabled={busy}>Save photo</Button></>}>
+      {error && <Alert>{error}</Alert>}
+      {form.imageUrl && <img src={form.imageUrl} alt="Selected" className="w-full max-h-56 object-contain rounded-xl bg-stone-100" />}
+      <ImagePicker folder="gallery" onAdd={(imageUrl) => { setError(''); setForm((f) => ({ ...f, imageUrl })); }} />
+      <form id="photo-form" onSubmit={save} className="space-y-4">
+        <Field label="Caption" hint="Also read out to visitors who cannot see the photo.">{(p) => <input {...p} required maxLength="300" value={form.caption} onChange={(e) => setForm({ ...form, caption: e.target.value })} />}</Field>
+        <Field label="Categories" hint="Separate with commas. The website filters by wildlife, landscape, culture and safari.">{(p) => <input {...p} value={form.tags} onChange={(e) => setForm({ ...form, tags: e.target.value })} />}</Field>
+        <Field label="Position" hint="Lower numbers come first.">{(p) => <input {...p} type="number" value={form.order} onChange={(e) => setForm({ ...form, order: e.target.value })} />}</Field>
+      </form>
+    </Modal>
+  );
+}
 
-  const handleDelete = async (id, caption) => {
-    if (window.confirm(`Delete photo "${caption}" from gallery?`)) {
-      try {
-        await galleryService.remove(id);
-      } catch (err) {
-        console.error('Error deleting photo:', err);
-        alert('Failed to delete photo.');
-      }
-    }
-  };
-
+export default function Gallery() {
+  const { gallery } = useData();
+  const { confirm } = useFeedback();
+  const [editing, setEditing] = useState(null);
+  const [page, pager] = usePaged(gallery.data, 24);
   return (
     <div className="space-y-6">
-      {/* Top Bar */}
-      <div className="flex items-center justify-between bg-white p-4 sm:p-5 rounded-2xl border border-stone-200 shadow-sm">
-        <div>
-          <h2 className="font-serif font-bold text-base text-stone-900">Media Asset Library</h2>
-          <p className="text-xs text-stone-500">
-            {galleryItems.length} photos displayed across public gallery and homepage previews.
-          </p>
-        </div>
-
-        <button
-          onClick={() => setModalOpen(true)}
-          className="px-4 py-2.5 rounded-xl bg-safari-800 hover:bg-safari-900 text-white font-bold text-xs flex items-center gap-2 shadow-md shadow-safari-900/10 transition"
-        >
-          <Plus className="w-4 h-4 text-savanna-400" /> Add New Photo
-        </button>
-      </div>
-
-      {/* Gallery Grid */}
-      {loading ? (
-        <div className="bg-white p-12 rounded-2xl border border-stone-200 text-center text-stone-400 font-medium">
-          Loading gallery photos...
-        </div>
-      ) : galleryItems.length === 0 ? (
-        <div className="bg-white p-12 rounded-2xl border border-stone-200 text-center text-stone-400 font-medium">
-          No photos found. Click "Add New Photo" to upload your first image.
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-          {galleryItems.map((item) => (
-            <div
-              key={item.id}
-              className="group bg-white rounded-2xl border border-stone-200 overflow-hidden shadow-sm hover:shadow-md transition flex flex-col"
-            >
-              <div className="relative aspect-video sm:aspect-square bg-stone-100 overflow-hidden">
-                <img
-                  src={item.imageUrl}
-                  alt={item.caption}
-                  className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                />
-                <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-stone-900/70 text-white text-[10px] font-mono font-bold backdrop-blur-xs">
-                  #{item.order || 0}
-                </span>
-                <button
-                  onClick={() => handleDelete(item.id, item.caption)}
-                  className="absolute top-2 right-2 p-1.5 bg-rose-600/90 hover:bg-rose-700 text-white rounded-lg opacity-0 group-hover:opacity-100 transition shadow"
-                  title="Delete Photo"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
+      <Panel className="p-4 flex flex-wrap items-center justify-between gap-3"><p className="text-sm text-stone-700">{gallery.data.length} photos. The website shows the first 100.</p><Button variant="primary" onClick={() => setEditing({})}><Plus className="w-4 h-4" aria-hidden="true" /> Add photo</Button></Panel>
+      <Results state={gallery} count={gallery.data.length} empty="No photos in the database. The website is showing its built-in photos.">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {page.map((g) => (
+            <Panel key={g.id} className="overflow-hidden">
+              <img src={g.imageUrl} alt={g.caption || ''} loading="lazy" className="w-full aspect-video object-cover bg-stone-100" />
+              <div className="p-3.5 flex items-start gap-1">
+                <div className="flex-1 min-w-0"><h2 className="text-sm font-bold break-words">{g.caption}</h2><p className="text-xs text-stone-600">{(g.tags || []).join(', ')}</p></div>
+                <IconButton label={`Edit ${g.caption}`} onClick={() => setEditing(g)}><Edit className="w-4 h-4" /></IconButton>
+                <IconButton label={`Delete ${g.caption}`} onClick={() => confirm({ title: `Delete ${g.caption}?`, message: 'It will be removed from the website gallery permanently.', button: 'Delete permanently', success: 'Photo deleted.', action: () => deleteRecord('gallery', g.id) })}><Trash2 className="w-4 h-4" /></IconButton>
               </div>
-
-              <div className="p-3.5 flex-1 flex flex-col justify-between">
-                <h4 className="font-bold text-stone-900 text-xs truncate" title={item.caption}>
-                  {item.caption}
-                </h4>
-                <div className="flex flex-wrap gap-1 mt-2">
-                  {Array.isArray(item.tags) && item.tags.map((t, idx) => (
-                    <span
-                      key={idx}
-                      className="px-2 py-0.5 bg-stone-100 rounded text-[10px] font-medium text-stone-600"
-                    >
-                      #{t}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            </div>
+            </Panel>
           ))}
         </div>
-      )}
-
-      {/* Add Photo Modal */}
-      {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/60 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-stone-200 overflow-hidden">
-            <div className="p-5 border-b border-stone-100 flex items-center justify-between bg-stone-50/50">
-              <h3 className="font-serif font-bold text-base text-stone-900">Add Gallery Photo</h3>
-              <button
-                onClick={() => setModalOpen(false)}
-                className="p-1.5 text-stone-400 hover:text-stone-700 hover:bg-stone-100 rounded-lg"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleAddPhoto} className="p-5 space-y-4">
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-stone-600 mb-1">
-                  Image Direct URL *
-                </label>
-                <input
-                  type="url"
-                  required
-                  placeholder="https://..."
-                  value={formData.imageUrl}
-                  onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-stone-300 text-xs focus:outline-none focus:ring-2 focus:ring-safari-600/30"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-stone-600 mb-1">
-                  Caption / Title *
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Majestic Lion Pride at Sunrise"
-                  value={formData.caption}
-                  onChange={(e) => setFormData({ ...formData, caption: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-stone-300 text-xs focus:outline-none focus:ring-2 focus:ring-safari-600/30"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-stone-600 mb-1">
-                  Tags (comma separated)
-                </label>
-                <input
-                  type="text"
-                  placeholder="wildlife, lions, serengeti, big5"
-                  value={formData.tags}
-                  onChange={(e) => setFormData({ ...formData, tags: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-stone-300 text-xs focus:outline-none focus:ring-2 focus:ring-safari-600/30"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-stone-600 mb-1">
-                  Display Order
-                </label>
-                <input
-                  type="number"
-                  value={formData.order}
-                  onChange={(e) => setFormData({ ...formData, order: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-stone-300 text-xs focus:outline-none focus:ring-2 focus:ring-safari-600/30"
-                />
-              </div>
-
-              <div className="pt-2 flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setModalOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-stone-300 text-stone-700 text-xs font-semibold"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="px-5 py-2 rounded-xl bg-safari-800 hover:bg-safari-900 text-white text-xs font-bold shadow disabled:opacity-50"
-                >
-                  {saving ? 'Adding...' : 'Add to Gallery'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+        {pager}
+      </Results>
+      {editing && <PhotoModal photo={editing} nextOrder={Math.max(0, ...gallery.data.map((g) => Number(g.order) || 0)) + 1} onClose={() => setEditing(null)} />}
     </div>
   );
 }

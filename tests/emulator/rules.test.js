@@ -138,6 +138,9 @@ test('internal collections are closed', async () => {
   await assertSucceeds(getDoc(doc(boss, 'auditLogs/l1')));
   await assertFails(getDoc(doc(alice, 'auditLogs/l1')));
   await assertFails(setDoc(doc(boss, 'auditLogs/l1'), { action: 'rewritten' }));
+  await assertSucceeds(getDoc(doc(boss, 'bookingNotes/x')));
+  await assertFails(getDoc(doc(alice, 'bookingNotes/x')));
+  await assertFails(setDoc(doc(boss, 'bookingNotes/x'), { note: 'direct' }));
   await assertSucceeds(getDoc(doc(boss, 'newsletterSubscribers/x')));
   await assertFails(getDoc(doc(alice, 'newsletterSubscribers/x')));
   for (const db of [guest, alice, boss]) {
