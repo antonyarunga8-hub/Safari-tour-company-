@@ -1,234 +1,164 @@
-import { db, auth } from './firebase-config.js';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
-import { showToast, formatCurrency } from './main.js';
+/** Booking and quote request dialog on the package page. */
+import { auth, onAuthChange, callFunction, functionErrorMessage } from './firebase-config.js';
+import { escapeHtml, formatCurrency, formatDate, openDialog, setFieldError, validateFields } from './ui.js';
+import { whatsappLink } from './site-config.js';
 
-let currentPackage = null;
-let currentStep = 1;
-const totalSteps = 4;
-let isQuoteMode = false;
+const TOTAL_STEPS = 4;
+const MAX_QUOTE_GUESTS = 50;
+const DAY_MS = 86400000;
 
-const setupPackage = (pkg) => {
-  if (!pkg) return;
-  currentPackage = pkg;
-  initBookingForm();
-};
+/** The first and last day both count, so a 7-day safari ends six days after it starts. */
+export const endDate = (start, duration) => new Date(Date.parse(`${start}T00:00:00Z`) + (duration - 1) * DAY_MS).toISOString().slice(0, 10);
 
-window.addEventListener('packageLoaded', (e) => {
-  setupPackage(e.detail);
-});
+export const initBooking = (pkg, prefill = {}) => {
+  const byId = (id) => document.getElementById(id);
+  const modal = byId('booking-modal');
+  const form = byId('multi-step-booking-form');
+  const fields = {
+    startDate: byId('start-date'), guests: byId('guest-count'), roomType: byId('room-type'), name: byId('contact-name'),
+    email: byId('contact-email'), phone: byId('contact-phone'), specialRequests: byId('special-requests'), termsAccepted: byId('terms-agree'),
+  };
+  const next = byId('btn-next');
+  const prev = byId('btn-prev');
+  const submit = byId('btn-submit');
+  const problem = byId('booking-error');
+  let step = 1;
+  let quote = false;
+  let sending = false;
+  let close = () => {};
 
-if (window.currentLoadedPackage) {
-  setupPackage(window.currentLoadedPackage);
-} else if (document.getElementById('booking-modal')) {
-  initBookingForm();
-}
+  fields.startDate.min = new Date(Date.now() + DAY_MS).toISOString().slice(0, 10);
+  if (prefill.date >= fields.startDate.min) fields.startDate.value = prefill.date;
+  if (Number(prefill.guests) >= 1) fields.guests.value = Math.min(Number(prefill.guests), pkg.maxGuests);
 
-const initBookingForm = () => {
-  const startBtn = document.getElementById('start-booking-btn');
-  const quoteBtn = document.getElementById('start-quote-btn');
-  const modal = document.getElementById('booking-modal');
-  const modalTitle = document.getElementById('booking-modal-title');
-  
-  if (!modal) return;
-
-  const closeBtn = modal.querySelector('.btn-close');
-  const backdrop = modal.querySelector('.modal-backdrop');
-  const prevBtn = document.getElementById('btn-prev');
-  const nextBtn = document.getElementById('btn-next');
-  const submitBtn = document.getElementById('btn-submit');
-
-  const showStep = (step) => {
-    // Update step content
-    for (let i = 1; i <= totalSteps; i++) {
-      const stepContent = document.getElementById(`step-${i}`);
-      if (stepContent) {
-        stepContent.style.display = (i === step) ? 'block' : 'none';
-      }
-    }
-
-    // Update indicators
-    const indicators = document.querySelectorAll('.booking-steps .step-item');
-    indicators.forEach((indicator, index) => {
-      const stepNum = index + 1;
-      const circle = indicator.querySelector('.step-circle');
-      if (stepNum === step) {
-        indicator.classList.add('active');
-        indicator.classList.remove('completed');
-        if (circle) {
-          circle.style.background = 'var(--color-primary)';
-          circle.style.color = '#fff';
-        }
-      } else if (stepNum < step) {
-        indicator.classList.add('completed');
-        indicator.classList.remove('active');
-        if (circle) {
-          circle.style.background = 'var(--color-secondary)';
-          circle.style.color = '#fff';
-        }
-      } else {
-        indicator.classList.remove('active', 'completed');
-        if (circle) {
-          circle.style.background = 'var(--color-surface-alt)';
-          circle.style.color = 'var(--color-text)';
-        }
-      }
-    });
-
-    // Update buttons
-    if (prevBtn) prevBtn.style.display = step === 1 ? 'none' : 'inline-block';
-    if (nextBtn) nextBtn.style.display = step === totalSteps ? 'none' : 'inline-block';
-    if (submitBtn) {
-      submitBtn.style.display = step === totalSteps ? 'inline-block' : 'none';
-      submitBtn.textContent = isQuoteMode ? 'Submit Quote Request' : 'Confirm & Book Safari';
-    }
+  const showProblem = (message) => {
+    problem.textContent = message || '';
+    problem.classList.toggle('hidden', !message);
   };
 
-  const validateStep = (step) => {
-    let isValid = true;
-    const stepEl = document.getElementById(`step-${step}`);
-    if (!stepEl) return true;
-
-    const inputs = stepEl.querySelectorAll('input[required], select[required], textarea[required]');
-    inputs.forEach(input => {
-      if (!input.value.trim() || (input.type === 'checkbox' && !input.checked)) {
-        input.classList.add('is-invalid');
-        isValid = false;
-      } else {
-        input.classList.remove('is-invalid');
-      }
+  const showStep = (target, focus = true) => {
+    step = target;
+    for (let i = 1; i <= TOTAL_STEPS; i++) byId(`step-${i}`).classList.toggle('hidden', i !== step);
+    modal.querySelectorAll('.step-item').forEach((item, i) => {
+      item.classList.toggle('active', i + 1 === step);
+      item.classList.toggle('completed', i + 1 < step);
+      if (i + 1 === step) item.setAttribute('aria-current', 'step');
+      else item.removeAttribute('aria-current');
     });
-    return isValid;
+    prev.classList.toggle('hidden', step === 1);
+    next.classList.toggle('hidden', step === TOTAL_STEPS);
+    submit.classList.toggle('hidden', step !== TOTAL_STEPS);
+    submit.textContent = quote ? 'Send Quote Request' : 'Send Booking Request';
+    if (focus) byId(`step-${step}`).querySelector('input, select, textarea')?.focus();
   };
 
   const updateSummary = () => {
-    const startDate = document.getElementById('start-date')?.value;
-    const guests = document.getElementById('guest-count')?.value || 1;
-    
-    if (startDate && currentPackage) {
-      const end = new Date(startDate);
-      end.setDate(end.getDate() + currentPackage.duration);
-      const endDateEl = document.getElementById('end-date');
-      if (endDateEl) endDateEl.value = end.toISOString().split('T')[0];
-    }
-
-    const summaryBox = document.getElementById('booking-summary-box');
-    const totalPriceEl = document.getElementById('booking-total-price');
-    
-    if (summaryBox && currentPackage) {
-      const total = currentPackage.price * guests;
-      summaryBox.innerHTML = `
-        <p style="margin-bottom: 8px;"><strong>Package:</strong> ${currentPackage.title}</p>
-        <p style="margin-bottom: 8px;"><strong>Destination:</strong> ${currentPackage.destination}</p>
-        <p style="margin-bottom: 8px;"><strong>Duration:</strong> ${currentPackage.duration} Days</p>
-        <p style="margin-bottom: 8px;"><strong>Travelers:</strong> ${guests} Person(s)</p>
-        <p style="margin-bottom: 0;"><strong>Start Date:</strong> ${startDate || 'Select date'}</p>
-      `;
-      if (totalPriceEl) totalPriceEl.textContent = formatCurrency(total);
-    }
+    const start = fields.startDate.value;
+    const end = start ? endDate(start, pkg.duration) : '';
+    byId('end-date').value = end ? formatDate(end) : '';
+    const rows = [
+      ['Safari', pkg.title], ['Destination', pkg.destination], ['Duration', `${pkg.duration} days`],
+      ['Travellers', fields.guests.value], ['Dates', start ? `${formatDate(start)} to ${formatDate(end)}` : ''],
+      ['Accommodation', fields.roomType.selectedOptions[0].textContent], ['Contact', `${fields.name.value}, ${fields.email.value}, ${fields.phone.value}`],
+    ];
+    byId('booking-summary-box').innerHTML = `<dl>${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${escapeHtml(v)}</dd></div>`).join('')}</dl>`;
+    byId('booking-total-price').textContent = quote ? 'We will send you a quote' : formatCurrency(pkg.price * Number(fields.guests.value || 0));
+    byId('booking-total-note').textContent = quote ? '' : `${formatCurrency(pkg.price)} starting price × ${fields.guests.value} travellers. Our team will confirm the final price.`;
   };
+
+  const stepIsValid = () => validateFields([...byId(`step-${step}`).querySelectorAll('input:not([readonly]), select, textarea')]);
 
   const prefillUser = () => {
-    if (auth.currentUser) {
-      const nameInput = document.getElementById('contact-name');
-      const emailInput = document.getElementById('contact-email');
-      if (nameInput && !nameInput.value) nameInput.value = auth.currentUser.displayName || '';
-      if (emailInput && !emailInput.value) emailInput.value = auth.currentUser.email || '';
-    }
+    if (!fields.name.value) fields.name.value = auth.currentUser?.displayName || '';
+    if (!fields.email.value) fields.email.value = auth.currentUser?.email || '';
   };
+  onAuthChange(prefillUser);
 
-  const openFlow = (quote = false) => {
-    isQuoteMode = quote;
-    if (modalTitle) {
-      modalTitle.textContent = quote ? 'Request a Custom Safari Quote' : 'Book Your Safari Tour';
-    }
-    modal.classList.add('show');
-    currentStep = 1;
-    prefillUser();
-    showStep(currentStep);
+  const open = (asQuote) => {
+    quote = asQuote;
+    byId('booking-modal-title').textContent = quote ? 'Request a Custom Safari Quote' : 'Request This Safari';
+    fields.guests.max = quote ? MAX_QUOTE_GUESTS : pkg.maxGuests;
+    byId('guest-hint').textContent = quote ? '' : `Up to ${pkg.maxGuests} travellers. For a larger group, request a custom quote.`;
+    showProblem('');
+    showStep(1, false);
     updateSummary();
+    close = openDialog(modal);
+    fields.startDate.focus();
   };
 
-  if (startBtn) startBtn.addEventListener('click', () => openFlow(false));
-  if (quoteBtn) quoteBtn.addEventListener('click', () => openFlow(true));
+  const showReceived = ({ reference }) => {
+    byId('booking-form-view').classList.add('hidden');
+    const view = byId('booking-done-view');
+    view.innerHTML = `
+      <h3 tabindex="-1">${quote ? 'Quote request received' : 'Booking request received'}</h3>
+      <p>Your reference is <strong class="booking-reference">${escapeHtml(reference)}</strong>. Please keep it.</p>
+      <p><strong>Your safari is not confirmed yet.</strong> Our team will check availability and contact you at ${escapeHtml(fields.email.value.trim())} or ${escapeHtml(fields.phone.value.trim())}.</p>
+      <div class="button-row">
+        <a class="btn btn-outline" target="_blank" rel="noopener" href="${whatsappLink(`Hello, I have just sent a request. My reference is ${reference}.`)}">Message us on WhatsApp</a>
+        ${auth.currentUser ? '<a class="btn btn-outline" href="/account.html">View my trips</a>' : ''}
+        <button type="button" class="btn btn-primary" id="booking-done">Done</button>
+      </div>`;
+    view.classList.remove('hidden');
+    view.querySelector('h3').focus();
+    byId('booking-done').addEventListener('click', () => close());
+    form.reset();
+  };
 
-  const closeModal = () => modal.classList.remove('show');
-  if (closeBtn) closeBtn.addEventListener('click', closeModal);
-  if (backdrop) backdrop.addEventListener('click', closeModal);
-
-  if (nextBtn) {
-    nextBtn.addEventListener('click', () => {
-      if (validateStep(currentStep)) {
-        currentStep++;
-        showStep(currentStep);
-        updateSummary();
+  const send = async () => {
+    if (sending || !stepIsValid()) return;
+    sending = true;
+    submit.disabled = true;
+    submit.textContent = 'Sending...';
+    showProblem('');
+    try {
+      showReceived(await callFunction('createBooking', {
+        type: quote ? 'quote' : 'booking',
+        packageId: pkg.id,
+        startDate: fields.startDate.value,
+        guests: Number(fields.guests.value),
+        roomType: fields.roomType.value,
+        name: fields.name.value.trim(),
+        email: fields.email.value.trim(),
+        phone: fields.phone.value.trim(),
+        specialRequests: fields.specialRequests.value,
+        termsAccepted: fields.termsAccepted.checked,
+        website: form.elements.website.value,
+      }));
+    } catch (error) {
+      const message = functionErrorMessage(error);
+      const field = fields[error.details?.field];
+      if (field) {
+        showStep(Number(field.closest('.form-step').id.replace('step-', '')));
+        setFieldError(field, message);
       }
-    });
-  }
+      showProblem(message);
+    } finally {
+      sending = false;
+      submit.disabled = false;
+      submit.textContent = quote ? 'Send Quote Request' : 'Send Booking Request';
+    }
+  };
 
-  if (prevBtn) {
-    prevBtn.addEventListener('click', () => {
-      currentStep--;
-      showStep(currentStep);
-    });
-  }
-
-  // Update summary on input change
-  ['start-date', 'guest-count'].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.addEventListener('change', updateSummary);
+  const reopen = (asQuote) => {
+    byId('booking-form-view').classList.remove('hidden');
+    byId('booking-done-view').classList.add('hidden');
+    prefillUser();
+    open(asQuote);
+  };
+  byId('start-booking-btn').addEventListener('click', () => reopen(false));
+  byId('start-quote-btn').addEventListener('click', () => reopen(true));
+  modal.querySelector('.btn-close').addEventListener('click', () => close());
+  modal.querySelector('.modal-backdrop').addEventListener('click', () => close());
+  prev.addEventListener('click', () => { showProblem(''); showStep(step - 1); });
+  form.addEventListener('input', updateSummary);
+  // Enter moves forward; only the last step sends.
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (step === TOTAL_STEPS) send();
+    else if (stepIsValid()) {
+      showProblem('');
+      updateSummary();
+      showStep(step + 1);
+    }
   });
-
-  if (submitBtn) {
-    submitBtn.addEventListener('click', async () => {
-      if (!validateStep(currentStep)) return;
-
-      const originalBtnText = submitBtn.textContent;
-      submitBtn.textContent = 'Processing...';
-      submitBtn.disabled = true;
-
-      try {
-        const guestNum = parseInt(document.getElementById('guest-count').value, 10) || 1;
-        const targetCollection = isQuoteMode ? 'quotes' : 'bookings';
-        
-        const submissionData = {
-          type: isQuoteMode ? 'quote' : 'booking',
-          packageId: currentPackage ? currentPackage.id : 'custom',
-          packageTitle: currentPackage ? currentPackage.title : 'Custom Safari',
-          startDate: document.getElementById('start-date').value,
-          guests: guestNum,
-          roomType: document.getElementById('room-type')?.value || 'luxury',
-          contactName: document.getElementById('contact-name').value,
-          contactEmail: document.getElementById('contact-email').value,
-          contactPhone: document.getElementById('contact-phone').value,
-          specialRequests: document.getElementById('special-requests')?.value || '',
-          totalPrice: currentPackage ? currentPackage.price * guestNum : 0,
-          status: 'pending',
-          createdAt: serverTimestamp()
-        };
-
-        if (auth.currentUser) {
-          submissionData.userId = auth.currentUser.uid;
-        }
-
-        await addDoc(collection(db, targetCollection), submissionData);
-        
-        // Success View
-        const modalBody = modal.querySelector('.modal-body') || modal;
-        modalBody.innerHTML = `
-          <div class="text-center" style="padding: 40px 20px; text-align: center;">
-            <div style="font-size: 3.5rem; margin-bottom: 15px;">🎉</div>
-            <h2 style="color: var(--color-success); margin-bottom: 10px;">${isQuoteMode ? 'Quote Request Received!' : 'Booking Request Confirmed!'}</h2>
-            <p style="color: var(--color-text-muted); max-width: 450px; margin: 0 auto 25px; line-height: 1.6;">
-              Thank you, <strong>${submissionData.contactName}</strong>. Our safari expert has received your ${isQuoteMode ? 'quote request' : 'booking'} for the <strong>${submissionData.packageTitle}</strong> and will contact you via WhatsApp / Email at <strong>${submissionData.contactEmail}</strong> shortly.
-            </p>
-            <button class="btn btn-primary" onclick="document.getElementById('booking-modal').classList.remove('show'); window.location.reload();">Done</button>
-          </div>
-        `;
-        showToast(isQuoteMode ? 'Quote request sent successfully!' : 'Booking request sent successfully!', 'success');
-      } catch (error) {
-        showToast('Request submitted! Our team will contact you shortly.', 'success');
-        closeModal();
-      }
-    });
-  }
 };

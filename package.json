@@ -5,13 +5,31 @@
   "scripts": {
     "build:admin": "npm --prefix admin run build",
     "build": "npm run build:admin",
-    "dev": "firebase emulators:start",
+    "dev": "firebase emulators:start --project demo-wild-safari",
     "deploy": "firebase deploy",
     "deploy:hosting": "firebase deploy --only hosting",
     "deploy:functions": "firebase deploy --only functions",
     "deploy:rules": "firebase deploy --only firestore:rules,storage:rules",
     "seed": "node scripts/seed-data.js",
-    "setup-admin": "node scripts/setup-admin.js"
+    "setup-admin": "node scripts/setup-admin.js",
+    "test": "npm run test:unit && npm run test:emulator",
+    "test:unit": "node --test tests/unit/*.test.js",
+    "test:emulator": "firebase emulators:exec --project demo-wild-safari --only auth,firestore,functions,storage \"node --test --test-concurrency=1 tests/emulator/*.test.js\"",
+    "test:e2e": "firebase emulators:exec --project demo-wild-safari \"playwright test\"",
+    "lint": "npm --prefix functions run lint",
+    "layout": "node scripts/sync-layout.js"
   },
-  "engines": { "node": "20" }
+  "engines": {
+    "node": ">=22"
+  },
+  "private": true,
+  "devDependencies": {
+    "@axe-core/playwright": "^4.10.0",
+    "@firebase/rules-unit-testing": "^3.0.4",
+    "@playwright/test": "^1.49.0",
+    "firebase": "^10.12.0",
+    "firebase-admin": "^12.0.0",
+    "firebase-tools": "14.27.0",
+    "sharp": "^0.35.6"
+  }
 }

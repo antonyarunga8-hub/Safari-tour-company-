@@ -45,60 +45,67 @@ A modern, premium safari tour booking platform powered by a serverless Firebase 
 
 ## 🛠️ Tech Stack
 
-- **Frontend:** Vanilla HTML5, CSS3, JavaScript (ES6+)
+- **Website:** Vanilla HTML5, CSS3, JavaScript (ES6+)
+- **Staff portal:** React 18, Vite, Tailwind CSS
 - **Backend:** Firebase (Authentication, Firestore, Storage, Cloud Functions)
-- **Tooling:** Node.js, Firebase CLI
 
 ## 📋 Prerequisites
 
-- [Node.js](https://nodejs.org/) (v20 or higher)
-- [Firebase CLI](https://firebase.google.com/docs/cli) (`npm install -g firebase-tools`)
+- [Node.js](https://nodejs.org/) 22 or higher
+- Java 17 or higher, for the Firebase emulators
+- Google Chrome, for the browser tests
 
-## 🔧 Setup Instructions
+## 🔧 Run it locally
 
-1. **Clone the repository:**
-   ```bash
-   git clone https://github.com/antonyarunga8-hub/Safari-tour-company-.git
-   cd safari-tour-company
-   ```
+```bash
+git clone https://github.com/antonyarunga8-hub/Safari-tour-company-.git
+cd Safari-tour-company-
+npm install
+npm install --prefix functions
+npm install --prefix admin
+npm run dev
+```
 
-2. **Install dependencies:**
-   ```bash
-   npm install
-   ```
+In a second terminal, add the demo data:
 
-3. **Firebase Login:**
-   ```bash
-   firebase login
-   ```
+```bash
+npm run seed
+```
 
-4. **Environment Variables:**
-   Copy `.env.example` to `.env` and fill in your Firebase configuration:
-   ```bash
-   cp .env.example .env
-   ```
+- Website: http://127.0.0.1:5200
+- Staff portal: http://127.0.0.1:5200/admin/ (demo accounts are in `scripts/seed-data.js`)
+- Emulator console: http://127.0.0.1:4200
 
-5. **Start Emulators:**
-   ```bash
-   npm run dev
-   ```
-   This starts local Firebase emulators for Auth, Firestore, Storage, and Hosting.
+Local work uses emulators and a demo project. It never touches live data.
+
+## ✅ Commands
+
+| Command | What it does |
+|---|---|
+| `npm test` | Unit tests, then rules and functions tests on emulators |
+| `npm run test:e2e` | Browser, workflow and accessibility tests |
+| `npm run lint` | Checks the functions code |
+| `npm run layout` | Copies the shared navigation and footer into every page |
+| `npm run build` | Builds the staff portal into `public/admin` |
+
+Stop `npm run dev` before running the tests that start emulators.
 
 ## 📁 Project Structure
 
 ```text
-safari-tour-company/
-├── public/                 # Static frontend assets (HTML, CSS, JS, Images)
-│   └── assets/images/      # Safari photography & tour package banners
-├── functions/              # Firebase Cloud Functions
-├── scripts/                # Utility scripts (seeding, admin setup)
-├── .firebaserc             # Firebase project aliases
-├── firebase.json           # Firebase configuration
-├── firestore.rules         # Security rules for Firestore
-├── storage.rules           # Security rules for Cloud Storage
-├── firestore.indexes.json  # Firestore composite indexes
-└── package.json            # Root package configuration
+├── public/             # Website, plus the built staff portal in public/admin
+├── admin/              # Staff portal source
+├── functions/          # Cloud Functions
+├── scripts/            # Demo data, first administrator, shared page layout
+├── tests/              # Unit, emulator and browser tests
+├── docs/               # Audits, decisions, deployment and operations
+├── firestore.rules     # Database access rules
+└── storage.rules       # File access rules
 ```
+
+## 🚀 Deployment
+
+Merging does not deploy. Read [docs/PRODUCTION_READINESS_ASSESSMENT.md](docs/PRODUCTION_READINESS_ASSESSMENT.md), then follow [docs/DEPLOYMENT_AND_OPERATIONS_PLAN.md](docs/DEPLOYMENT_AND_OPERATIONS_PLAN.md).
 
 ## 📜 License
 

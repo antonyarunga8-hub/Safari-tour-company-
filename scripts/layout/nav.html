@@ -1,0 +1,47 @@
+<a class="skip-link" href="#main">Skip to content</a>
+<nav class="navbar" id="navbar" aria-label="Main">
+  <div class="container nav-container">
+    <a href="/" class="nav-logo"><span aria-hidden="true">🦁</span> Wild Safari Tours</a>
+    <div class="nav-menu" id="nav-menu">
+      <a href="/" class="nav-link">Home</a>
+      <a href="/packages.html" class="nav-link">Packages</a>
+      <a href="/gallery.html" class="nav-link">Gallery</a>
+      <a href="/reviews.html" class="nav-link">Reviews</a>
+      <a href="/about.html" class="nav-link">About</a>
+      <a href="/contact.html" class="nav-link">Contact</a>
+    </div>
+    <div class="nav-actions">
+      <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Toggle dark mode">
+        <svg class="moon-icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+        <svg class="sun-icon" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none;"><circle cx="12" cy="12" r="5"></circle><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path></svg>
+      </button>
+      <div class="auth-logged-out">
+        <a href="/login.html" class="btn btn-outline">Log In</a>
+        <a href="/signup.html" class="btn btn-primary">Sign Up</a>
+      </div>
+      <div class="auth-logged-in hidden">
+        <span class="user-name-display"></span>
+        <a href="/account.html" class="btn btn-outline">My Trips</a>
+        <button type="button" class="btn btn-ghost" data-action="logout">Log Out</button>
+      </div>
+    </div>
+    <button type="button" class="hamburger" id="hamburger" aria-label="Open menu" aria-expanded="false" aria-controls="nav-drawer"><span></span><span></span><span></span></button>
+  </div>
+</nav>
+<div class="nav-drawer" id="nav-drawer">
+  <a href="/" class="nav-link">Home</a>
+  <a href="/packages.html" class="nav-link">Packages</a>
+  <a href="/gallery.html" class="nav-link">Gallery</a>
+  <a href="/reviews.html" class="nav-link">Reviews</a>
+  <a href="/about.html" class="nav-link">About</a>
+  <a href="/contact.html" class="nav-link">Contact</a>
+  <div class="nav-actions auth-logged-out">
+    <a href="/login.html" class="btn btn-outline">Log In</a>
+    <a href="/signup.html" class="btn btn-primary">Sign Up</a>
+  </div>
+  <div class="nav-actions auth-logged-in hidden">
+    <a href="/account.html" class="btn btn-primary">My Trips</a>
+    <button type="button" class="btn btn-outline" data-action="logout">Log Out</button>
+  </div>
+</div>
+<div class="nav-overlay" id="nav-overlay"></div>

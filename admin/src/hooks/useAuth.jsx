@@ -1,95 +1,39 @@
-import { useState, useEffect, createContext, useContext } from 'react';
-import { 
-  onAuthStateChanged, 
-  signInWithEmailAndPassword, 
-  signOut,
-  getIdTokenResult 
-} from 'firebase/auth';
-import { doc, getDoc } from 'firebase/firestore';
-import { auth, db } from '../firebase';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { onIdTokenChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import { auth } from '../firebase';
 
 const AuthContext = createContext(null);
 
+/**
+ * Access follows the `admin` claim in the signed token, the same thing the security rules
+ * and functions check. Nothing in the browser can grant it.
+ */
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null);
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [authError, setAuthError] = useState(null);
+  const [state, setState] = useState({ user: null, isAdmin: false, loading: true });
 
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-      setLoading(true);
-      setAuthError(null);
-      if (currentUser) {
-        setUser(currentUser);
-        try {
-          // 1. Check custom claim
-          const tokenResult = await getIdTokenResult(currentUser, true);
-          let adminStatus = !!tokenResult.claims.admin;
+  useEffect(() => onIdTokenChanged(auth, async (user) => {
+    if (!user) {
+      setState({ user: null, isAdmin: false, loading: false });
+      return;
+    }
+    try {
+      const { claims } = await user.getIdTokenResult();
+      setState({ user, isAdmin: claims.admin === true, loading: false });
+    } catch (error) {
+      console.error('Could not read access rights', error);
+      setState({ user, isAdmin: false, loading: false });
+    }
+  }), []);
 
-          // 2. Check users collection doc role
-          if (!adminStatus) {
-            const userDoc = await getDoc(doc(db, 'users', currentUser.uid));
-            if (userDoc.exists() && userDoc.data().role === 'admin') {
-              adminStatus = true;
-            }
-          }
-
-          // 3. Fallback for administrator email matching founder / operator
-          const email = currentUser.email?.toLowerCase();
-          if (!adminStatus && (
-            email === 'antonyarunga8@gmail.com' ||
-            email === 'admin@wildsafaritours.com' ||
-            email === 'info@wildsafaritours.com'
-          )) {
-            adminStatus = true;
-          }
-
-          setIsAdmin(adminStatus);
-        } catch (err) {
-          console.error('Error verifying admin authorization:', err);
-          setIsAdmin(false);
-        }
-      } else {
-        setUser(null);
-        setIsAdmin(false);
-      }
-      setLoading(false);
-    });
-
-    return () => unsubscribe();
+  const login = useCallback(async (email, password) => {
+    const { user } = await signInWithEmailAndPassword(auth, email, password);
+    await user.getIdToken(true);
   }, []);
+  const recheck = useCallback(() => auth.currentUser?.getIdToken(true), []);
+  const logout = useCallback(() => signOut(auth), []);
+  const resetPassword = useCallback((email) => sendPasswordResetEmail(auth, email), []);
 
-  const login = async (email, password) => {
-    setAuthError(null);
-    try {
-      const res = await signInWithEmailAndPassword(auth, email, password);
-      return res.user;
-    } catch (err) {
-      setAuthError(err.message);
-      throw err;
-    }
-  };
-
-  const logout = async () => {
-    try {
-      await signOut(auth);
-    } catch (err) {
-      console.error('Error during signOut:', err);
-    }
-  };
-
-  return (
-    <AuthContext.Provider value={{ user, isAdmin, loading, authError, login, logout }}>
-      {children}
-    </AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={{ ...state, login, logout, recheck, resetPassword }}>{children}</AuthContext.Provider>;
 }
 
-export function useAuth() {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
-  return context;
-}
+export const useAuth = () => useContext(AuthContext);

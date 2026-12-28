@@ -1,25 +1,53 @@
 name: Deploy to Firebase
+# Started by hand only. The website, functions, rules and indexes depend on each other,
+# so they go out together. See docs/DEPLOYMENT_AND_OPERATIONS_PLAN.md first.
 on:
-  push:
-    branches: [main]
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: Type the project ID (safari-tour-701eb) to deploy to production
+        required: true
+permissions:
+  contents: read
+concurrency: production
 jobs:
-  build_and_deploy:
+  deploy:
+    if: inputs.confirm == 'safari-tour-701eb'
     runs-on: ubuntu-latest
+    environment: production
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
-      - name: Install function dependencies
-        run: npm ci --prefix functions
-      - name: Deploy to Firebase Hosting
-        uses: FirebaseExtended/action-hosting-deploy@v0
-        with:
-          repoToken: ${{ secrets.GITHUB_TOKEN }}
-          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          projectId: safari-tour-701eb
-          channelId: live
-      - name: Deploy Functions and Rules
-        run: firebase deploy --only functions,firestore:rules,storage:rules --project safari-tour-701eb
+          node-version: 22
+      - run: npm ci
+      - run: npm ci --prefix functions
+      - run: npm ci --prefix admin
+      - run: npm run lint
+      - run: npm run test:unit
+      - run: npm run build
+      - name: Write function settings
+        # Values missing here would be removed from the deployed functions.
         env:
-          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+          SENDGRID_API_KEY: ${{ secrets.SENDGRID_API_KEY }}
+          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+          MAIL_FROM: ${{ secrets.MAIL_FROM }}
+          ENFORCE_APP_CHECK: ${{ vars.ENFORCE_APP_CHECK }}
+        run: |
+          file=functions/.env.safari-tour-701eb
+          : > "$file"
+          for name in SENDGRID_API_KEY ADMIN_EMAIL MAIL_FROM ENFORCE_APP_CHECK; do
+            if [ -n "${!name}" ]; then printf '%s=%s\n' "$name" "${!name}" >> "$file"; fi
+          done
+      - name: Deploy
+        env:
+          SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/service-account.json"
+          printf '%s' "$SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
+          npx firebase deploy --only firestore,storage --project safari-tour-701eb --non-interactive
+          npx firebase deploy --only functions --project safari-tour-701eb --non-interactive
+          npx firebase deploy --only hosting --project safari-tour-701eb --non-interactive
+      - name: Remove credentials
+        if: always()
+        run: rm -f "$RUNNER_TEMP/service-account.json" functions/.env.safari-tour-701eb

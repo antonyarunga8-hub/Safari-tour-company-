@@ -1,0 +1,22 @@
+const { FieldValue } = require('firebase-admin/firestore');
+
+const entry = ({ action, target, actorUid, actorEmail, details }) => ({
+  action,
+  target,
+  actorUid: actorUid || null,
+  actorEmail: actorEmail || null,
+  details: details || {},
+  createdAt: FieldValue.serverTimestamp(),
+});
+
+/** Names of top-level fields that differ, ignoring bookkeeping and server-computed ones. */
+const IGNORED = ['updatedAt', 'updatedBy', 'moderatedAt', 'rating', 'reviewCount', 'moderationNote', 'verifiedBooking'];
+const changedFields = (before, after) => {
+  const keys = new Set([...Object.keys(before || {}), ...Object.keys(after || {})]);
+  return [...keys]
+    .filter((key) => !IGNORED.includes(key))
+    .filter((key) => JSON.stringify((before || {})[key]) !== JSON.stringify((after || {})[key]))
+    .sort();
+};
+
+module.exports = { entry, changedFields };
