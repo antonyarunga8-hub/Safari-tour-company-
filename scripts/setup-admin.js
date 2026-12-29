@@ -25,6 +25,14 @@ const run = async () => {
     role: 'admin',
     updatedAt: admin.firestore.FieldValue.serverTimestamp(),
   }, { merge: true });
+  // The staff list is what the portal uses to assign work.
+  const staff = db.collection('staff').doc(user.uid);
+  const profile = (await staff.get()).data() || {};
+  const stamp = admin.firestore.FieldValue.serverTimestamp();
+  await staff.set({
+    name: user.displayName || user.email || user.uid, title: '', responsibilities: '', createdAt: stamp, ...profile,
+    email: user.email || '', admin: true, roles: (user.customClaims && user.customClaims.roles) || [], active: true, updatedAt: stamp, updatedBy: null,
+  });
   await db.collection('auditLogs').add({
     action: 'admin.grant',
     target: `users/${user.uid}`,

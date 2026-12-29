@@ -1,15 +1,17 @@
 # Testing and QA
 
-## Results: final run, 2026-12-27, local emulators, Windows, Chrome
+## Results: 2026-12-29, local emulators, Windows, Chrome
 
 | Check | Command | Result |
 |---|---|---|
 | Lint (functions) | `npm run lint` | Pass |
 | Shared header and footer in sync | `npm run layout -- --check` | Pass |
 | Staff portal build | `npm run build` | Pass |
-| Unit tests | `npm run test:unit` | 13 of 13 |
-| Security rules and functions | `npm run test:emulator` | 26 of 26 |
-| Browser tests | `npm run test:e2e` | 34 of 34 |
+| Unit tests | `npm run test:unit` | 25 of 25 |
+| Security rules and functions | `npm run test:emulator` | 45 of 45 |
+| Browser tests | `npm run test:e2e` | 41 of 41, in batches |
+
+**Batches.** The computer ran out of memory when the whole browser suite ran at once beside other projects, so it was run in parts and each part repeated until it had a clean result. After the last rule change, the rules tests and portal screen checks were repeated, not the whole suite. The GitHub check runs everything together.
 
 **Exit code 2 after a pass.** On this computer the last two commands ended with "An unexpected error has occurred" after every test had passed. The Firebase tool allows 5 seconds to upload its own usage statistics, and the connection was too slow. The line to trust is `Script exited successfully (code 0)`. If this ever fails a GitHub check, look for that line first.
 
@@ -18,6 +20,8 @@
 - **Rules and functions:** authorized and unauthorized access to every collection; pricing; duplicate requests; rate limits; booking steps; admin access; audit log; review checks and ratings; image resizing.
 - **Public site:** search, filters, booking, quotes, contact, newsletter, sign-up, sign-in, account, reviews, gallery keyboard use, unknown pages, database failure.
 - **Staff portal:** refusal of customers, attempts to bypass the interface, script text from visitors, bookings, quotes, packages, reviews, inquiries, settings, access management, failed loads.
+- **Business workflows, start to finish:** website message to won lead; WhatsApp record, assignment and resolution; partner application to a confirmed service on a trip; destination and page publishing seen on the public site; content review by a second person, publishing and results; staff access, tasks and automation. Unauthorized roles are refused for each area.
+- **Outside services:** WhatsApp and email are tested against stand-ins, including refusals and a wrong webhook signature. No real message was sent.
 - **Quality:** automated WCAG 2 A/AA scan and sideways-scroll check of public pages at 1366, 375 (dark) and 320 px and of the portal at 1366 and 375 px; keyboard focus; security headers.
 
 ## Defects these tests found, now fixed
@@ -27,12 +31,15 @@
 - Gallery photos could not be opened until the database had answered.
 - The framing header would also have covered `/__/auth/`, which Google sign-in may need to frame.
 
+- Administrators could not load tasks: the rule judged each record, so the database refused the unfiltered list. Found by looking at the snapshots; a test now lists every collection as an administrator, and screen checks fail on any load error.
+
 On phones, package names overlapped in the portal table. That was found by looking at screenshots, not by a test.
 
 ## Not tested
 
 - Anything on the live Firebase project, including Google sign-in and all email
-- The GitHub workflows, which have never run
+- The GitHub deployment workflow, which has never run
+- WhatsApp and email delivery, and the 06:00 schedule
 - Safari, Firefox and real phones
 - Screen readers, and text contrast over photos, which the scanner cannot judge
 - Load, and page speed on slow connections. The Firebase libraries come from Google's servers; on the test connection one took 30 seconds. Browser tests use a local copy.

@@ -1,0 +1,162 @@
+/** Turns website requests and messages into customers, leads, history and follow-up tasks. */
+const { FieldValue } = require('firebase-admin/firestore');
+const { phoneDigits } = require('./fields');
+const { customerId } = require('./records');
+const { today, addDays } = require('./dates');
+const { AUTOMATION_DEFAULTS } = require('./defaults');
+
+const now = () => FieldValue.serverTimestamp();
+const ALREADY_EXISTS = 6;
+const createOnce = async (ref, data) => {
+  try {
+    await ref.create(data);
+    return true;
+  } catch (error) {
+    if (error.code === ALREADY_EXISTS) return false;
+    throw error;
+  }
+};
+
+const automationSettings = async (db) => ({ ...AUTOMATION_DEFAULTS, ...(await db.doc('settings/automation').get()).data() });
+
+/** Matches by email first, then by phone. Fills in gaps but never replaces what staff entered. */
+const upsertCustomer = async (db, { name, email = '', phone = '', source }) => {
+  const digits = phoneDigits(phone);
+  const customers = db.collection('customers');
+  let found = null;
+  if (email) found = (await customers.where('email', '==', email).limit(1).get()).docs[0];
+  if (!found && digits) {
+    const byPhone = (await customers.where('phoneDigits', '==', digits).limit(1).get()).docs[0];
+    // A shared phone with a different email is a different person.
+    if (byPhone && (!email || !byPhone.data().email)) found = byPhone;
+  }
+  if (found) {
+    const known = found.data();
+    const gaps = {
+      ...(!known.email && email ? { email } : {}),
+      ...(!known.phone && phone ? { phone, phoneDigits: digits } : {}),
+    };
+    if (Object.keys(gaps).length) await found.ref.update({ ...gaps, updatedAt: now() });
+    return { id: found.id, ...known, ...gaps };
+  }
+  const id = customerId({ email, phone });
+  const data = {
+    name: name || phone || email, email, phone, phoneDigits: digits, country: '', tags: [], source,
+    ownerUid: null, marketingConsent: false, notes: '', createdAt: now(), updatedAt: now(), updatedBy: null,
+  };
+  await createOnce(customers.doc(id), data);
+  return { id, ...(await customers.doc(id).get()).data() };
+};
+
+const addInteraction = (db, id, data) => createOnce(id ? db.collection('interactions').doc(id) : db.collection('interactions').doc(), {
+  leadId: null, conversationId: null, bookingId: null, by: null, ...data, createdAt: now(),
+});
+
+/** The id names the reason, so a rule that runs twice adds one task. */
+const addTask = (db, id, data) => createOnce(db.collection('tasks').doc(id), {
+  title: '', details: '', priority: 'normal', status: 'open', dueDate: today(), assigneeUid: null,
+  relatedType: null, relatedId: null, completedAt: null, origin: 'automation', ...data,
+  createdAt: now(), updatedAt: now(), updatedBy: null,
+});
+
+const newLead = (customer, data) => ({
+  customerId: customer.id, customerName: customer.name, stage: 'new', valueUsd: null, packageId: null, travelDate: null, guests: null,
+  nextFollowUp: null, lostReason: '', notes: '', inquiryId: null, bookingId: null, campaign: null, closedAt: null,
+  stageChangedAt: now(), createdAt: now(), updatedAt: now(), updatedBy: null, ...data,
+});
+const openLeadOf = async (db, id) => (await db.collection('leads').where('customerId', '==', id).get()).docs
+  .find((d) => !['won', 'lost'].includes(d.data().stage));
+
+/** `quiet` brings in old records without creating follow-up work. */
+const intakeInquiry = async (db, inquiryId, inquiry, { quiet = false } = {}) => {
+  if (!inquiry.email && !inquiry.phone) return null;
+  const settings = await automationSettings(db);
+  const campaign = (inquiry.attribution && inquiry.attribution.campaign) || null;
+  const customer = await upsertCustomer(db, { ...inquiry, source: 'website_inquiry' });
+  const leadId = `inquiry_${inquiryId}`;
+  const ownerUid = customer.ownerUid || settings.salesUid || null;
+  const answered = ['responded', 'closed'].includes(inquiry.status);
+  await createOnce(db.collection('leads').doc(leadId), newLead(customer, {
+    title: { booking: 'Booking question', custom: 'Custom safari', support: 'Support request' }[inquiry.subject] || 'Website message',
+    source: 'website_inquiry', inquiryId, ownerUid, campaign, stage: answered ? 'contacted' : 'new',
+  }));
+  await addInteraction(db, `inquiry_${inquiryId}`, {
+    customerId: customer.id, leadId, channel: 'website', direction: 'in', summary: String(inquiry.message || '').slice(0, 2000),
+  });
+  if (!quiet) {
+    await addTask(db, `reply_inquiry_${inquiryId}`, {
+      title: 'Reply to a website message', area: 'sales', type: 'first_reply', assigneeUid: ownerUid, priority: 'high',
+      dueDate: addDays(today(), settings.firstReplyDays), relatedType: 'leads', relatedId: leadId,
+    });
+  }
+  return customer.id;
+};
+
+const stageFor = (booking) => ({ confirmed: 'won', completed: 'won', cancelled: 'lost' }[booking.status]);
+
+const intakeBooking = async (db, bookingId, booking, { quiet = false } = {}) => {
+  const contact = booking.customer || {};
+  if (!contact.email && !contact.phone) return null;
+  const settings = await automationSettings(db);
+  const customer = await upsertCustomer(db, { ...contact, email: String(contact.email || '').toLowerCase(), source: 'website_booking' });
+  const ownerUid = customer.ownerUid || settings.salesUid || null;
+  const facts = {
+    bookingId, packageId: booking.packageId || null, valueUsd: Number(booking.totalPrice) || null,
+    travelDate: booking.startDate || null, guests: Number(booking.guests) || null,
+  };
+  const linked = (await db.collection('leads').where('bookingId', '==', bookingId).limit(1).get()).docs[0];
+  let leadId = linked && linked.id;
+  if (!leadId) {
+    const open = await openLeadOf(db, customer.id);
+    if (open && !open.data().bookingId && !stageFor(booking)) {
+      leadId = open.id;
+      await open.ref.update({ ...facts, updatedAt: now() });
+    } else {
+      leadId = `booking_${bookingId}`;
+      const stage = stageFor(booking) || 'new';
+      await createOnce(db.collection('leads').doc(leadId), newLead(customer, {
+        ...facts, title: booking.packageTitle || 'Safari request', source: 'website_booking', ownerUid, stage,
+        lostReason: stage === 'lost' ? 'Booking cancelled' : '', closedAt: stage === 'new' ? null : now(),
+        campaign: (booking.attribution && booking.attribution.campaign) || null,
+      }));
+    }
+  }
+  await addInteraction(db, `booking_${bookingId}`, {
+    customerId: customer.id, leadId, bookingId, channel: 'website', direction: 'in',
+    summary: `${booking.type === 'quote' ? 'Asked for a quote' : 'Requested a booking'}: ${booking.packageTitle || 'safari'}, reference ${booking.reference || bookingId}.`,
+  });
+  if (!quiet && (booking.status || 'pending') === 'pending') {
+    await addTask(db, `answer_booking_${bookingId}`, {
+      title: `${booking.type === 'quote' ? 'Price quote' : 'Check availability for'} ${booking.reference || bookingId}`,
+      area: 'sales', type: 'first_reply', assigneeUid: ownerUid, priority: 'high',
+      dueDate: addDays(today(), settings.firstReplyDays), relatedType: 'bookings', relatedId: bookingId,
+    });
+  }
+  return customer.id;
+};
+
+const TASK_PREFIXES = ['answer_booking_', 'quote_follow_up_'];
+/** Moves the lead with the booking and closes work the decision has settled. */
+const followBookingStatus = async (db, bookingId, booking) => {
+  const stage = stageFor(booking);
+  if (!stage) return;
+  const lead = (await db.collection('leads').where('bookingId', '==', bookingId).limit(1).get()).docs[0];
+  if (lead && lead.data().stage !== stage) {
+    await lead.ref.update({
+      stage, stageChangedAt: now(), closedAt: now(), updatedAt: now(), nextFollowUp: null,
+      ...(Number(booking.totalPrice) ? { valueUsd: Number(booking.totalPrice) } : {}),
+      ...(stage === 'lost' ? { lostReason: 'Booking cancelled' } : {}),
+    });
+  }
+  for (const prefix of TASK_PREFIXES) await closeTask(db, `${prefix}${bookingId}`);
+};
+
+const closeTask = async (db, id) => {
+  const ref = db.collection('tasks').doc(id);
+  const task = (await ref.get()).data();
+  if (task && ['open', 'in_progress'].includes(task.status)) await ref.update({ status: 'done', completedAt: now(), updatedAt: now() });
+};
+
+module.exports = {
+  automationSettings, upsertCustomer, addInteraction, addTask, closeTask, newLead, openLeadOf, intakeInquiry, intakeBooking, followBookingStatus,
+};

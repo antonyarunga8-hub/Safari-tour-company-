@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Star } from 'lucide-react';
+import { useAuth } from '../hooks/useAuth';
 import { useData } from '../hooks/useData';
 import { deleteRecord, moderateReview } from '../lib/api';
 import { formatDateTime } from '../lib/format';
@@ -8,6 +9,7 @@ import { Button, FilterTabs, Panel, Results, StatusBadge, useFeedback, usePaged 
 const statusOf = (r) => r.status || 'pending';
 
 export default function Reviews() {
+  const { isAdmin } = useAuth();
   const { reviews, packages } = useData();
   const { run, confirm, busy } = useFeedback();
   const [filter, setFilter] = useState('pending');
@@ -33,7 +35,7 @@ export default function Reviews() {
                 <span className="flex-1" />
                 {statusOf(r) !== 'approved' && <Button variant="success" disabled={busy} onClick={() => run(() => moderateReview(r.id, 'approved'), 'Review approved and published.')}>Approve</Button>}
                 {statusOf(r) !== 'rejected' && <Button disabled={busy} onClick={() => run(() => moderateReview(r.id, 'rejected'), 'Review rejected.')}>Reject</Button>}
-                <Button onClick={() => confirm({ title: 'Delete this review?', message: `The review by ${r.name || 'this visitor'} will be removed permanently. Rejecting hides it but keeps a record.`, button: 'Delete permanently', success: 'Review deleted.', action: () => deleteRecord('reviews', r.id) })}>Delete</Button>
+                {isAdmin && <Button onClick={() => confirm({ title: 'Delete this review?', message: `The review by ${r.name || 'this visitor'} will be removed permanently. Rejecting hides it but keeps a record.`, button: 'Delete permanently', success: 'Review deleted.', action: () => deleteRecord('reviews', r.id) })}>Delete</Button>}
               </div>
             </Panel>
           ))}

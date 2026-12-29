@@ -23,3 +23,15 @@
 **ADR-011: Staff notes live in `bookingNotes`.** Customers can read their own `bookings` document, so nothing private may be stored there.
 
 **ADR-012: Shared navigation and footer are copied in by a script.** `scripts/layout/*.html` is the source, `npm run layout` updates every page, and CI checks they match. This avoids a site generator.
+
+**ADR-013: One function saves every operating record.** Customers, leads, tasks, suppliers, content, campaigns and settings go through `saveRecord`, driven by the definitions in `functions/lib/records.js` (fields, roles, allowed steps, checks). The change and its audit entry are one transaction. Adding a record type means adding a definition, a rule for reading it and a screen. Clients cannot write these collections directly.
+
+**ADR-014: Roles live in the signed token beside `admin`.** `roles` is a list, so one person can hold several. The `staff` collection holds names, titles and responsibilities for display; changing it grants nothing.
+
+**ADR-015: Record ids carry the reason.** Customers, leads made from requests, reminder tasks and starter drafts have predictable ids. Repeated events, retries and daily runs therefore cannot create duplicates.
+
+**ADR-016: Staff text is plain text with light formatting.** `cms.js` builds page elements from headings, lists, bold and links. Nothing staff type is inserted as HTML.
+
+**ADR-017: The original pages are the fallback.** If the database is empty or unreachable, each page shows the text it ships with. Brand colours, fonts and logo stay in the code and cannot be changed from the portal.
+
+**ADR-018: The portal never claims a delivery it cannot prove.** Messages sent by hand are "recorded", messages accepted by Meta are "accepted", and social posts count as published only with an address.

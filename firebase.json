@@ -3,6 +3,7 @@
     "public": "public",
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
     "rewrites": [
+      { "source": "/sitemap.xml", "function": { "functionId": "sitemap", "region": "us-central1" } },
       { "source": "/admin", "destination": "/admin/index.html" },
       { "source": "/admin/**", "destination": "/admin/index.html" },
       { "source": "/login", "destination": "/login.html" },
@@ -15,7 +16,11 @@
       { "source": "/contact", "destination": "/contact.html" },
       { "source": "/account", "destination": "/account.html" },
       { "source": "/terms", "destination": "/terms.html" },
-      { "source": "/privacy", "destination": "/privacy.html" }
+      { "source": "/privacy", "destination": "/privacy.html" },
+      { "source": "/destinations", "destination": "/destinations.html" },
+      { "source": "/destination", "destination": "/destination.html" },
+      { "source": "/partners", "destination": "/partners.html" },
+      { "source": "/page", "destination": "/page.html" }
     ],
     "headers": [
       {

@@ -4,6 +4,8 @@ import { db } from '../firebase';
 import { useData } from '../hooks/useData';
 import { deleteRecord, updateBooking } from '../lib/api';
 import { formatDateTime, money, TRANSITIONS } from '../lib/format';
+import { BookingServices } from '../pages/Suppliers';
+import { useAuth } from '../hooks/useAuth';
 import { Alert, Button, Field, Modal, StatusBadge, useFeedback } from './ui';
 
 const ACTIONS = {
@@ -33,6 +35,7 @@ export default function BookingDetailModal({ id, onClose }) {
   const booking = bookings.data.find((b) => b.id === id);
   const [price, setPrice] = useState('');
   const [note, setNote] = useState(null);
+  const { isAdmin } = useAuth();
 
   useEffect(() => onSnapshot(doc(db, 'bookingNotes', id), (snap) => setNote(snap.data()?.note || ''), () => setNote('')), [id]);
 
@@ -70,7 +73,7 @@ export default function BookingDetailModal({ id, onClose }) {
       onClose={onClose}
       footer={(
         <>
-          <Button className="mr-auto" onClick={remove}>Delete</Button>
+          {isAdmin && <Button className="mr-auto" onClick={remove}>Delete</Button>}
           {TRANSITIONS[booking.status].map((status) => (
             <Button key={status} variant={ACTIONS[status].variant} disabled={busy || (status === 'confirmed' && isQuote && !quoted)} onClick={() => change(status)}>{ACTIONS[status].label}</Button>
           ))}
@@ -107,11 +110,12 @@ export default function BookingDetailModal({ id, onClose }) {
       )}
 
       <form onSubmit={(e) => { e.preventDefault(); run(() => updateBooking(id, { adminNote: note }), 'Note saved.'); }}>
-        <Field label="Staff note" hint="Only administrators can see this.">
+        <Field label="Staff note" hint="Only the sales team and administrators can see this.">
           {(p) => <textarea {...p} rows="3" maxLength="2000" disabled={note === null} value={note || ''} onChange={(e) => setNote(e.target.value)} />}
         </Field>
         <Button type="submit" disabled={busy || note === null} className="mt-2">Save note</Button>
       </form>
+      <BookingServices booking={booking} />
     </Modal>
   );
 }

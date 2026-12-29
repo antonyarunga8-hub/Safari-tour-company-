@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Edit, Plus, Trash2 } from 'lucide-react';
+import { useAuth } from '../hooks/useAuth';
 import { useData } from '../hooks/useData';
 import { deleteRecord, savePhoto } from '../lib/api';
 import ImagePicker from '../components/ImagePicker';
@@ -33,6 +34,7 @@ function PhotoModal({ photo, nextOrder, onClose }) {
 }
 
 export default function Gallery() {
+  const { isAdmin } = useAuth();
   const { gallery } = useData();
   const { confirm } = useFeedback();
   const [editing, setEditing] = useState(null);
@@ -48,7 +50,7 @@ export default function Gallery() {
               <div className="p-3.5 flex items-start gap-1">
                 <div className="flex-1 min-w-0"><h2 className="text-sm font-bold break-words">{g.caption}</h2><p className="text-xs text-stone-600">{(g.tags || []).join(', ')}</p></div>
                 <IconButton label={`Edit ${g.caption}`} onClick={() => setEditing(g)}><Edit className="w-4 h-4" /></IconButton>
-                <IconButton label={`Delete ${g.caption}`} onClick={() => confirm({ title: `Delete ${g.caption}?`, message: 'It will be removed from the website gallery permanently.', button: 'Delete permanently', success: 'Photo deleted.', action: () => deleteRecord('gallery', g.id) })}><Trash2 className="w-4 h-4" /></IconButton>
+                {isAdmin && <IconButton label={`Delete ${g.caption}`} onClick={() => confirm({ title: `Delete ${g.caption}?`, message: 'It will be removed from the website gallery permanently.', button: 'Delete permanently', success: 'Photo deleted.', action: () => deleteRecord('gallery', g.id) })}><Trash2 className="w-4 h-4" /></IconButton>}
               </div>
             </Panel>
           ))}

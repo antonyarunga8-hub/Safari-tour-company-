@@ -16,36 +16,20 @@ const { canTransition, endDateFor, maxGuestsFor, newReference, hash, fingerprint
 const { clientIp, consume } = require('./lib/rateLimit');
 const mail = require('./lib/email');
 const audit = require('./lib/audit');
+const { guarded, requireAdmin, requireStaff } = require('./lib/access');
 
 admin.initializeApp();
 const db = admin.firestore();
+const crm = require('./lib/crm');
+const { sendMail } = require('./lib/health');
 
 // Caps cost and load if a public endpoint is flooded.
 setGlobalOptions({ maxInstances: 10 });
 
+Object.assign(exports, require('./operations'));
+
 // Set ENFORCE_APP_CHECK=true once App Check is registered for the web app in the Firebase console.
 const PUBLIC_CALL = { enforceAppCheck: process.env.ENFORCE_APP_CHECK === 'true' };
-
-/** Turns validation problems into clear client errors and hides everything unexpected. */
-const guarded = (name, handler) => async (request) => {
-  try {
-    return await handler(request);
-  } catch (error) {
-    if (error instanceof HttpsError) throw error;
-    if (error instanceof ValidationError) {
-      throw new HttpsError('invalid-argument', error.message, { field: error.field });
-    }
-    logger.error(`${name} failed`, error);
-    throw new HttpsError('internal', 'Something went wrong on our side. Please try again.');
-  }
-};
-
-const requireAdmin = (request) => {
-  if (!request.auth || request.auth.token.admin !== true) {
-    throw new HttpsError('permission-denied', 'Administrator access is required.');
-  }
-  return { actorUid: request.auth.uid, actorEmail: request.auth.token.email || null };
-};
 
 const limitOrThrow = async (request, scope, emailAddress) => {
   const allowed = await consume(db, [
@@ -124,8 +108,8 @@ exports.sendContactInquiry = onCall(PUBLIC_CALL, guarded('sendContactInquiry', a
     createdAt: FieldValue.serverTimestamp(),
   });
   const [customer, team] = await Promise.all([
-    mail.send(mail.inquiryReceived(inquiry)),
-    mail.send(mail.inquiryAlert(inquiry)),
+    sendMail(mail.inquiryReceived(inquiry)),
+    sendMail(mail.inquiryAlert(inquiry)),
   ]);
   await ref.update({ notifications: { customer, admin: team } });
   return { message: 'Inquiry received.' };
@@ -145,7 +129,7 @@ exports.subscribeNewsletter = onCall(PUBLIC_CALL, guarded('subscribeNewsletter',
 // ---------------------------------------------------------------- Admin endpoints
 
 exports.updateBooking = onCall(guarded('updateBooking', async (request) => {
-  const actor = requireAdmin(request);
+  const actor = requireStaff(request, 'sales');
   const data = request.data || {};
   if (typeof data.bookingId !== 'string' || !DOC_ID_RE.test(data.bookingId)) {
     throw new ValidationError('bookingId', 'Booking is required.');
@@ -200,13 +184,50 @@ exports.updateBooking = onCall(guarded('updateBooking', async (request) => {
   });
 }));
 
-const DELETABLE = ['bookings', 'inquiries', 'reviews', 'packages', 'gallery'];
+const DELETABLE = [
+  'bookings', 'inquiries', 'reviews', 'packages', 'gallery',
+  'customers', 'leads', 'tasks', 'conversations', 'messageTemplates', 'suppliers', 'bookingServices', 'destinations', 'pages', 'campaigns', 'contentItems',
+];
+/** Records that would be left pointing at nothing. The deletion is refused until they are dealt with. */
+const BLOCKED_BY = {
+  campaigns: ['contentItems', 'campaignId', 'This campaign still has content. Delete or move the content first, or cancel the campaign.'],
+  suppliers: ['bookingServices', 'supplierId', 'This supplier is linked to bookings. Suspend them instead, so the history stays complete.'],
+};
+/** Personal history that goes with the record. Bookings and inquiries stay until they are deleted themselves. */
+const removeLinked = async (collection, id) => {
+  const writer = db.bulkWriter();
+  if (collection === 'conversations') await db.recursiveDelete(db.collection('conversations').doc(id).collection('messages'), writer);
+  if (collection === 'customers') {
+    for (const name of ['interactions', 'leads', 'conversations']) {
+      const linked = await db.collection(name).where('customerId', '==', id).get();
+      for (const doc of linked.docs) {
+        if (name === 'conversations') await db.recursiveDelete(doc.ref);
+        else writer.delete(doc.ref);
+      }
+    }
+  }
+  if (collection === 'bookings') (await db.collection('bookingServices').where('bookingId', '==', id).get()).docs.forEach((doc) => writer.delete(doc.ref));
+  if (['customers', 'leads', 'bookings', 'conversations', 'suppliers', 'campaigns', 'contentItems'].includes(collection)) {
+    (await db.collection('tasks').where('relatedId', '==', id).get()).docs.forEach((doc) => writer.delete(doc.ref));
+  }
+  if (collection === 'suppliers') await admin.storage().bucket().deleteFiles({ prefix: `supplier-docs/${id}/` });
+  if (['pages', 'destinations'].includes(collection)) {
+    const old = await db.collection('contentRevisions').where('recordId', '==', id).get();
+    old.docs.filter((doc) => doc.data().collection === collection).forEach((doc) => writer.delete(doc.ref));
+  }
+  await writer.close();
+};
+
 exports.deleteRecord = onCall(guarded('deleteRecord', async (request) => {
   const actor = requireAdmin(request);
   const { collection, id } = request.data || {};
   if (!DELETABLE.includes(collection)) throw new ValidationError('collection', 'This record type cannot be deleted.');
   if (typeof id !== 'string' || !DOC_ID_RE.test(id)) throw new ValidationError('id', 'Record is required.');
   const ref = db.collection(collection).doc(id);
+  if (BLOCKED_BY[collection]) {
+    const [linked, field, message] = BLOCKED_BY[collection];
+    if (!(await db.collection(linked).where(field, '==', id).limit(1).get()).empty) throw new HttpsError('failed-precondition', message);
+  }
 
   await db.runTransaction(async (tx) => {
     const record = (await tx.get(ref)).data();
@@ -218,9 +239,10 @@ exports.deleteRecord = onCall(guarded('deleteRecord', async (request) => {
       action: `${collection}.delete`,
       target: `${collection}/${id}`,
       // No customer details: a deleted record should not live on in the log.
-      details: { label: record.reference || record.title || record.caption || null, status: record.status || null },
+      details: { label: collection === 'leads' ? null : record.reference || record.title || record.caption || null, status: record.status || null },
     }));
   });
+  await removeLinked(collection, id);
   return { deleted: true };
 }));
 
@@ -253,6 +275,15 @@ exports.setAdminRole = onCall(guarded('setAdminRole', async (request) => {
     role: grant ? 'admin' : 'customer',
     updatedAt: FieldValue.serverTimestamp(),
   }, { merge: true });
+  const staffRef = db.collection('staff').doc(user.uid);
+  const roles = (user.customClaims && user.customClaims.roles) || [];
+  const profile = (await staffRef.get()).data();
+  if (grant || profile) {
+    await staffRef.set({
+      name: user.displayName || address, title: '', responsibilities: '', createdAt: FieldValue.serverTimestamp(), ...profile,
+      email: address, admin: grant, roles, active: grant || roles.length > 0, updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.actorUid,
+    });
+  }
   await db.collection('auditLogs').add(audit.entry({
     ...actor,
     action: grant ? 'admin.grant' : 'admin.revoke',
@@ -266,12 +297,14 @@ exports.setAdminRole = onCall(guarded('setAdminRole', async (request) => {
 
 exports.onBookingCreate = onDocumentCreated('bookings/{bookingId}', async (event) => {
   if (!event.data) return;
+  // A fault in the CRM must not stop the customer's email.
+  await crm.intakeBooking(db, event.params.bookingId, event.data.data()).catch((error) => logger.error('CRM intake failed', error));
   // Read again: events can be delivered more than once and must not send mail twice.
   const booking = (await event.data.ref.get()).data();
   if (!booking || booking.notifications || !booking.customer || !booking.customer.email) return;
   const [customer, team] = await Promise.all([
-    mail.send(mail.bookingReceived(booking)),
-    mail.send(mail.bookingAlert(booking)),
+    sendMail(mail.bookingReceived(booking)),
+    sendMail(mail.bookingAlert(booking)),
   ]);
   await event.data.ref.update({ notifications: { customer, admin: team } });
   logger.info('Booking processed', { bookingId: event.params.bookingId, customer, admin: team });
@@ -280,10 +313,12 @@ exports.onBookingCreate = onDocumentCreated('bookings/{bookingId}', async (event
 exports.onBookingStatusChange = onDocumentUpdated('bookings/{bookingId}', async (event) => {
   const before = event.data.before.data();
   const after = event.data.after.data();
-  if (before.status === after.status || !after.customer || !after.customer.email) return;
+  if (before.status === after.status) return;
+  await crm.followBookingStatus(db, event.params.bookingId, after).catch((error) => logger.error('CRM update failed', error));
+  if (!after.customer || !after.customer.email) return;
   const message = mail.bookingStatus(after);
   if (!message) return;
-  const result = await mail.send(message);
+  const result = await sendMail(message);
   logger.info('Booking status email', { bookingId: event.params.bookingId, status: after.status, result });
 });
 
@@ -349,6 +384,8 @@ const auditEdits = (collection) => onDocumentWritten(`${collection}/{id}`, async
   const before = event.data.before.exists ? event.data.before.data() : null;
   const after = event.data.after.exists ? event.data.after.data() : null;
   if (!after || !after.updatedBy) return;
+  // The other settings are saved through saveRecord, which writes its own entry.
+  if (collection === 'settings' && event.params.id !== 'public') return;
   const fields = audit.changedFields(before, after);
   if (fields.length === 0) return;
   const statusChanged = before && fields.includes('status');
@@ -382,6 +419,8 @@ const IMAGE_VARIANTS = [
 exports.resizeImage = onObjectFinalized({ memory: '512MiB' }, async (event) => {
   const { bucket: bucketName, name: filePath, contentType } = event.data;
   const parsed = path.posix.parse(filePath);
+  // Supplier documents are private and stay as they were uploaded.
+  if (!/^(packages|gallery|hero|content|marketing)\//.test(filePath)) return;
   if (IMAGE_VARIANTS.some(({ suffix }) => parsed.name.endsWith(suffix))) return;
   if (!contentType || !contentType.startsWith('image/')) return;
 

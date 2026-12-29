@@ -26,11 +26,13 @@
 <!-- layout:nav -->
 <a class="skip-link" href="#main">Skip to content</a>
 <nav class="navbar" id="navbar" aria-label="Main">
+  <p id="announcement" class="announcement hidden"></p>
   <div class="container nav-container">
     <a href="/" class="nav-logo"><span aria-hidden="true">🦁</span> Wild Safari Tours</a>
     <div class="nav-menu" id="nav-menu">
       <a href="/" class="nav-link">Home</a>
       <a href="/packages.html" class="nav-link">Packages</a>
+      <a href="/destinations.html" class="nav-link">Destinations</a>
       <a href="/gallery.html" class="nav-link">Gallery</a>
       <a href="/reviews.html" class="nav-link">Reviews</a>
       <a href="/about.html" class="nav-link">About</a>
@@ -57,6 +59,7 @@
 <div class="nav-drawer" id="nav-drawer">
   <a href="/" class="nav-link">Home</a>
   <a href="/packages.html" class="nav-link">Packages</a>
+  <a href="/destinations.html" class="nav-link">Destinations</a>
   <a href="/gallery.html" class="nav-link">Gallery</a>
   <a href="/reviews.html" class="nav-link">Reviews</a>
   <a href="/about.html" class="nav-link">About</a>
@@ -94,22 +97,26 @@
           <a class="social-link hidden" data-social="facebook" target="_blank" rel="noopener" aria-label="Facebook">FB</a>
           <a class="social-link hidden" data-social="instagram" target="_blank" rel="noopener" aria-label="Instagram">IG</a>
           <a class="social-link hidden" data-social="x" target="_blank" rel="noopener" aria-label="X">X</a>
+          <a class="social-link hidden" data-social="tiktok" target="_blank" rel="noopener" aria-label="TikTok">TT</a>
+          <a class="social-link hidden" data-social="youtube" target="_blank" rel="noopener" aria-label="YouTube">YT</a>
         </div>
       </div>
       <div>
         <h2 class="footer-title">Quick Links</h2>
-        <ul class="footer-links">
+        <ul class="footer-links" id="footer-pages">
           <li><a href="/">Home</a></li>
           <li><a href="/packages.html">Packages</a></li>
+          <li><a href="/destinations.html">Destinations</a></li>
           <li><a href="/gallery.html">Gallery</a></li>
           <li><a href="/reviews.html">Reviews</a></li>
           <li><a href="/about.html">About</a></li>
           <li><a href="/contact.html">Contact</a></li>
+          <li><a href="/partners.html">Work With Us</a></li>
         </ul>
       </div>
       <div>
         <h2 class="footer-title">Popular Destinations</h2>
-        <ul class="footer-links">
+        <ul class="footer-links" id="footer-destinations">
           <li><a href="/packages.html?dest=serengeti">Serengeti, Tanzania</a></li>
           <li><a href="/packages.html?dest=masai-mara">Masai Mara, Kenya</a></li>
           <li><a href="/packages.html?dest=amboseli">Amboseli, Kenya</a></li>

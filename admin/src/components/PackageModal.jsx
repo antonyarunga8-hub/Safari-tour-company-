@@ -18,6 +18,8 @@ const toForm = (pkg) => ({
   inclusions: lines(pkg?.inclusions),
   exclusions: lines(pkg?.exclusions),
   itinerary: (pkg?.itinerary || []).map((d) => ({ title: d.title || '', description: d.description || d.content || '' })),
+  seoTitle: pkg?.seoTitle || '',
+  seoDescription: pkg?.seoDescription || '',
   images: [...new Set([pkg?.heroImage, ...(pkg?.images || [])].filter(Boolean))],
   // A new package starts hidden, so a half-finished one is never public.
   isActive: pkg ? pkg.isActive !== false : false,
@@ -56,6 +58,8 @@ export default function PackageModal({ pkg, onClose }) {
       inclusions: toList(form.inclusions),
       exclusions: toList(form.exclusions),
       itinerary,
+      seoTitle: form.seoTitle.trim(),
+      seoDescription: form.seoDescription.trim(),
       images: form.images,
       heroImage: form.images[0] || '',
       isActive: form.isActive,
@@ -78,6 +82,8 @@ export default function PackageModal({ pkg, onClose }) {
           <Field label="Highlights" hint="One per line." className="sm:col-span-2">{(p) => <textarea {...p} rows="4" value={form.highlights} onChange={set('highlights')} />}</Field>
           <Field label="Included in the price" hint="One per line.">{(p) => <textarea {...p} rows="4" value={form.inclusions} onChange={set('inclusions')} />}</Field>
           <Field label="Not included" hint="One per line.">{(p) => <textarea {...p} rows="4" value={form.exclusions} onChange={set('exclusions')} />}</Field>
+          <Field label="Title in search results" hint="Leave empty to use the normal title." className="sm:col-span-2">{(p) => <input {...p} maxLength="70" value={form.seoTitle} onChange={set('seoTitle')} />}</Field>
+          <Field label="Description in search results" hint="Up to 170 letters." className="sm:col-span-2">{(p) => <textarea {...p} rows="2" maxLength="170" value={form.seoDescription} onChange={set('seoDescription')} />}</Field>
         </div>
 
         <fieldset className="space-y-2">

@@ -45,13 +45,16 @@ const createMissing = async (collection, docs) => {
 const seedDemo = async () => {
   const users = [
     { uid: 'demo-admin', email: 'admin@example.test', displayName: 'Demo Admin', admin: true },
+    ...['sales', 'suppliers', 'content', 'marketing', 'marketing_lead'].map((role) => ({ uid: `demo-${role}`, email: `${role}@example.test`, displayName: `Demo ${role.replace('_', ' ')}`, roles: [role] })),
     { uid: 'demo-customer', email: 'customer@example.test', displayName: 'Demo Customer' },
   ];
-  for (const { admin: isAdmin, ...user } of users) {
+  for (const { admin: isAdmin, roles, ...user } of users) {
     // Emulator-only accounts. The password is a fixture, not a secret.
     await admin.auth().createUser({ ...user, password: 'emulator-only', emailVerified: true })
       .catch((error) => { if (!/already-exists/.test(error.code)) throw error; });
-    if (isAdmin) await admin.auth().setCustomUserClaims(user.uid, { admin: true });
+    if (!isAdmin && !roles) continue;
+    await admin.auth().setCustomUserClaims(user.uid, isAdmin ? { admin: true } : { roles });
+    await createMissing('staff', [{ id: user.uid, name: user.displayName, email: user.email, title: '', responsibilities: '', admin: Boolean(isAdmin), roles: roles || [], active: true }]);
   }
   const booking = (id, pkg, title, price, guests, start, end, status) => ({
     id,

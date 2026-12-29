@@ -1,4 +1,5 @@
 /** Booking and quote request dialog on the package page. */
+import { getAttribution } from './attribution.js';
 import { auth, onAuthChange, callFunction, functionErrorMessage } from './firebase-config.js';
 import { escapeHtml, formatCurrency, formatDate, openDialog, setFieldError, validateFields } from './ui.js';
 import { whatsappLink } from './site-config.js';
@@ -123,6 +124,7 @@ export const initBooking = (pkg, prefill = {}) => {
         specialRequests: fields.specialRequests.value,
         termsAccepted: fields.termsAccepted.checked,
         website: form.elements.website.value,
+        attribution: getAttribution(),
       }));
     } catch (error) {
       const message = functionErrorMessage(error);

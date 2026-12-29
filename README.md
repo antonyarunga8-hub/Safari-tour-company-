@@ -5,7 +5,7 @@
 [![JavaScript](https://img.shields.io/badge/JavaScript-ES6+-F7DF1E?style=flat&logo=javascript&logoColor=black)](https://developer.mozilla.org/en-US/docs/Web/JavaScript)
 [![HTML5/CSS3](https://img.shields.io/badge/Frontend-HTML5%20%2F%20CSS3-E34F26?style=flat&logo=html5&logoColor=white)](https://developer.mozilla.org/en-US/)
 
-A modern, premium safari tour booking platform powered by a serverless Firebase backend and a lightweight vanilla HTML/CSS/JS frontend.
+A modern, premium safari tour website and operating system: bookings, customers, WhatsApp care, suppliers, content, marketing and team tasks. Powered by a serverless Firebase backend and a lightweight vanilla HTML/CSS/JS frontend.
 
 ---
 
@@ -86,7 +86,10 @@ Local work uses emulators and a demo project. It never touches live data.
 | `npm run test:e2e` | Browser, workflow and accessibility tests |
 | `npm run lint` | Checks the functions code |
 | `npm run layout` | Copies the shared navigation and footer into every page |
+| `npm run snapshots` | Takes JPEG pictures of every screen into `docs/snapshots` |
 | `npm run build` | Builds the staff portal into `public/admin` |
+
+Business areas and what is still blocked: [docs/BUSINESS_OPERATIONS_AUDIT.md](docs/BUSINESS_OPERATIONS_AUDIT.md).
 
 Stop `npm run dev` before running the tests that start emulators.
 
@@ -98,7 +101,7 @@ Stop `npm run dev` before running the tests that start emulators.
 ├── functions/          # Cloud Functions
 ├── scripts/            # Demo data, first administrator, shared page layout
 ├── tests/              # Unit, emulator and browser tests
-├── docs/               # Audits, decisions, deployment and operations
+├── docs/               # Audits, decisions, operations, and pictures of every screen in docs/snapshots
 ├── firestore.rules     # Database access rules
 └── storage.rules       # File access rules
 ```

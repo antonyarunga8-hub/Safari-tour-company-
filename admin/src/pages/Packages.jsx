@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Edit, ExternalLink, Plus, Trash2 } from 'lucide-react';
+import { useAuth } from '../hooks/useAuth';
 import { useData } from '../hooks/useData';
 import { deleteRecord, updatePackage } from '../lib/api';
 import { money } from '../lib/format';
@@ -7,6 +8,7 @@ import PackageModal from '../components/PackageModal';
 import { Button, FilterTabs, IconButton, Panel, Results, SearchBox, useFeedback, usePaged } from '../components/ui';
 
 export default function Packages() {
+  const { isAdmin } = useAuth();
   const { packages, bookings } = useData();
   const { run, confirm, busy } = useFeedback();
   const [search, setSearch] = useState('');
@@ -54,7 +56,7 @@ export default function Packages() {
                     <td className="px-4 py-3.5"><span className="flex">
                       <a href={`/package-detail.html?slug=${encodeURIComponent(p.slug || p.id.replace(/^package-/, ''))}`} target="_blank" rel="noopener noreferrer" aria-label={`View ${p.title} on the website`} className="p-2 rounded-lg text-stone-600 hover:bg-stone-100"><ExternalLink className="w-4 h-4" /></a>
                       <IconButton label={`Edit ${p.title}`} onClick={() => setEditing(p)}><Edit className="w-4 h-4" /></IconButton>
-                      <IconButton label={`Delete ${p.title}`} onClick={() => remove(p)}><Trash2 className="w-4 h-4" /></IconButton>
+                      {isAdmin && <IconButton label={`Delete ${p.title}`} onClick={() => remove(p)}><Trash2 className="w-4 h-4" /></IconButton>}
                     </span></td>
                   </tr>
                 ))}

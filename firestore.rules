@@ -7,6 +7,17 @@ service cloud.firestore {
     function isAdmin() {
       return isSignedIn() && request.auth.token.get('admin', false) == true;
     }
+    // Roles come from the signed token. Administrators can do everything.
+    function can(role) {
+      return isAdmin() || (isSignedIn() && role in request.auth.token.get('roles', []));
+    }
+    function isMarketing() {
+      return can('marketing') || can('marketing_lead');
+    }
+    function isStaff() {
+      return isAdmin() || (isSignedIn()
+        && request.auth.token.get('roles', []).hasAny(['sales', 'suppliers', 'content', 'marketing', 'marketing_lead']));
+    }
     function isText(value, min, max) {
       return value is string && value.size() >= min && value.size() <= max;
     }
@@ -32,15 +43,15 @@ service cloud.firestore {
       }
       allow read: if true;
       // rating and reviewCount are calculated from approved reviews only.
-      allow create: if isAdmin() && isAttributed() && isValidPackage()
+      allow create: if can('content') && isAttributed() && isValidPackage()
         && !request.resource.data.keys().hasAny(['rating', 'reviewCount']);
-      allow update: if isAdmin() && isAttributed() && isValidPackage()
+      allow update: if can('content') && isAttributed() && isValidPackage()
         && !changed().hasAny(['rating', 'reviewCount']);
     }
 
     match /gallery/{id} {
       allow read: if true;
-      allow create, update: if isAdmin() && isAttributed()
+      allow create, update: if can('content') && isAttributed()
         && isText(request.resource.data.imageUrl, 1, 2000)
         && isText(request.resource.data.caption, 1, 300);
     }
@@ -58,12 +69,12 @@ service cloud.firestore {
           && d.status == 'pending'
           && d.createdAt == request.time;
       }
-      allow read: if resource.data.status == 'approved' || isAdmin();
+      allow read: if resource.data.status == 'approved' || can('content');
       // The id makes it one review per person per safari.
       allow create: if isSignedIn()
         && id == request.auth.uid + '_' + request.resource.data.packageId
         && isValidReview();
-      allow update: if isAdmin() && isAttributed()
+      allow update: if can('content') && isAttributed()
         && changed().hasOnly(['status', 'moderatedAt', 'updatedAt', 'updatedBy'])
         && request.resource.data.status in ['pending', 'approved', 'rejected'];
     }
@@ -71,20 +82,20 @@ service cloud.firestore {
     // Created by createBooking and changed by updateBooking, which validate,
     // price, rate-limit and audit. No client can write here directly.
     match /bookings/{id} {
-      allow read: if isAdmin()
+      allow read: if can('sales')
         || (isSignedIn() && resource.data.userId == request.auth.uid);
       allow write: if false;
     }
 
     // Staff notes. Kept apart because customers can read their own booking.
     match /bookingNotes/{id} {
-      allow read: if isAdmin();
+      allow read: if can('sales');
       allow write: if false;
     }
 
     match /inquiries/{id} {
-      allow read: if isAdmin();
-      allow update: if isAdmin() && isAttributed()
+      allow read: if can('sales');
+      allow update: if can('sales') && isAttributed()
         && changed().hasOnly(['status', 'updatedAt', 'updatedBy'])
         && request.resource.data.status in ['new', 'responded', 'closed'];
       allow create, delete: if false;
@@ -121,8 +132,45 @@ service cloud.firestore {
     }
 
     match /newsletterSubscribers/{id} {
-      allow read: if isAdmin();
+      allow read: if isMarketing();
       allow write: if false;
+    }
+
+    // ---- Business operations. Read here; every change goes through saveRecord and
+    // the other callables, which check the role, validate, and write the activity log.
+
+    match /staff/{id} { allow read: if isStaff(); }
+    match /tasks/{id} {
+      // Administrators list every task without a filter, so their check cannot depend on the record.
+      allow read: if isAdmin() || (isStaff() && (resource.data.area == 'general'
+        || (resource.data.area == 'marketing' ? isMarketing() : can(resource.data.area))));
+    }
+    match /customers/{id} { allow read: if can('sales'); }
+    match /leads/{id} { allow read: if can('sales'); }
+    match /interactions/{id} { allow read: if can('sales'); }
+    match /messageTemplates/{id} { allow read: if can('sales') || can('suppliers'); }
+    match /conversations/{id} {
+      allow read: if can('sales');
+      match /messages/{messageId} { allow read: if can('sales'); }
+    }
+    match /suppliers/{id} { allow read: if can('suppliers') || can('sales'); }
+    match /bookingServices/{id} { allow read: if can('suppliers') || can('sales'); }
+    match /campaigns/{id} { allow read: if isMarketing(); }
+    match /contentItems/{id} { allow read: if isMarketing(); }
+    match /contentRevisions/{id} { allow read: if can('content'); }
+    match /automationRuns/{id} { allow read: if isAdmin(); }
+    match /settings/automation { allow read: if isStaff(); }
+    match /system/integrations { allow read: if isStaff(); }
+
+    // Website content. Visitors see only what is published.
+    match /settings/site { allow read: if true; }
+    match /destinations/{id} {
+      allow get: if resource == null || resource.data.status == 'published' || can('content');
+      allow list: if resource.data.status == 'published' || can('content');
+    }
+    match /pages/{id} {
+      allow get: if resource == null || resource.data.status == 'published' || can('content');
+      allow list: if resource.data.status == 'published' || can('content');
     }
 
     // rateLimits, submissionLocks and anything else: no client access.
