@@ -45,7 +45,7 @@ const createMissing = async (collection, docs) => {
 const seedDemo = async () => {
   const users = [
     { uid: 'demo-admin', email: 'admin@example.test', displayName: 'Demo Admin', admin: true },
-    ...['sales', 'suppliers', 'content', 'marketing', 'marketing_lead'].map((role) => ({ uid: `demo-${role}`, email: `${role}@example.test`, displayName: `Demo ${role.replace('_', ' ')}`, roles: [role] })),
+    ...['sales', 'suppliers', 'content', 'marketing', 'marketing_lead', 'operations', 'manager'].map((role) => ({ uid: `demo-${role}`, email: `${role}@example.test`, displayName: `Demo ${role.replace('_', ' ')}`, roles: [role] })),
     { uid: 'demo-customer', email: 'customer@example.test', displayName: 'Demo Customer' },
   ];
   for (const { admin: isAdmin, roles, ...user } of users) {

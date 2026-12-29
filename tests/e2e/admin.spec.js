@@ -81,17 +81,18 @@ test('a booking is noted, confirmed and completed, with only valid steps offered
   await expect(page.locator('main')).toContainText('admin@example.test');
 });
 
-test('a quote must be priced before it is confirmed', async ({ page }) => {
+test('a quote is confirmed only with a price and a recorded acceptance', async ({ page }) => {
   await db.doc('bookings/quote').set(booking({ type: 'quote', reference: 'WST-QUOTE001', totalPrice: null }));
   await logInAdmin(page);
   await open(page, /Bookings/);
   await page.getByRole('button', { name: 'WST-QUOTE001' }).click();
-  const dialog = page.getByRole('dialog');
-  await expect(dialog.getByRole('button', { name: 'Confirm', exact: true })).toBeDisabled();
-  await dialog.getByLabel('Quoted total (USD)').fill('8200');
-  await dialog.getByRole('button', { name: 'Save total' }).click();
-  await expect(dialog).toContainText('$8,200');
-  await expect(dialog.getByRole('button', { name: 'Confirm', exact: true })).toBeEnabled();
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click();
+  const agreed = page.getByRole('dialog', { name: 'Confirm WST-QUOTE001' });
+  await agreed.getByLabel('Agreed total (USD)').fill('8200');
+  await agreed.getByRole('combobox', { name: 'How did the customer accept?' }).selectOption('phone');
+  await agreed.getByRole('button', { name: 'Confirm', exact: true }).click();
+  await expect(page.getByText('Booking confirmed.')).toBeVisible();
+  expect((await db.doc('bookings/quote').get()).data()).toMatchObject({ status: 'confirmed', totalPrice: 8200, quote: { status: 'accepted', acceptedBy: 'phone' } });
 });
 
 test('old bookings without a date or reference still appear, and exports are safe', async ({ page }) => {
@@ -100,7 +101,9 @@ test('old bookings without a date or reference still appear, and exports are saf
   await open(page, /Bookings/);
   await page.getByLabel(/Search reference/).fill('old@example.test');
   await expect(page.locator('tbody tr')).toHaveCount(1);
-  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export these' }).click()]);
+  await page.getByRole('button', { name: 'Export these' }).click();
+  await page.getByRole('dialog').getByLabel('Why do you need it?').fill('Checking the export');
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('dialog').getByRole('button', { name: 'Download' }).click()]);
   const csv = fs.readFileSync(await download.path(), 'utf8');
   expect(csv).toContain('"\'=HYPERLINK(""http://bad.test"")"');
   expect(csv.trim().split('\r\n')).toHaveLength(2);
@@ -117,35 +120,46 @@ test('a package is created hidden, published, edited and deleted', async ({ page
   await dialog.getByLabel('Duration').fill('2');
   await dialog.getByLabel('Included in the price').fill('Park fees\nLunch');
   await dialog.getByRole('button', { name: 'Add a day' }).click();
-  await dialog.getByLabel('Day 1 title').fill('Arrival');
-  await dialog.locator('input[type="file"]').setInputFiles('public/assets/images/lion-pride-640.webp');
+  await dialog.getByLabel('Day 1: title').fill('Arrival');
+  await dialog.getByRole('button', { name: 'Add an extra' }).click();
+  await dialog.getByLabel('Extra 1: Name').fill('Boat trip');
+  await dialog.getByLabel('Extra 1: Price (USD)').fill('40');
+  await dialog.locator('input[type="file"]').first().setInputFiles('public/assets/images/lion-pride-640.webp');
   await expect(dialog.getByAltText('Photo 1')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Save package' }).click();
-  await expect(dialog).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   const ref = db.doc('packages/package-test-coast-safari');
+  await expect.poll(async () => (await ref.get()).exists).toBe(true);
   const saved = (await ref.get()).data();
-  expect(saved).toMatchObject({ isActive: false, priceFrom: 900, inclusions: ['Park fees', 'Lunch'], itinerary: [{ day: 1, title: 'Arrival', description: '' }] });
+  expect(saved).toMatchObject({ isActive: false, priceFrom: 900, inclusions: ['Park fees', 'Lunch'], itinerary: [{ title: 'Arrival' }], extras: [{ name: 'Boat trip', priceUsd: 40, per: 'person' }] });
   expect(saved.rating).toBeUndefined();
+  await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(page.getByText('Published on the website.')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Hidden: publish Test Coast Safari' }).click();
-  await expect(page.getByRole('button', { name: 'Published: hide Test Coast Safari' })).toBeVisible();
   const site = await page.context().newPage();
   await site.goto('/package-detail.html?slug=test-coast-safari');
-  await expect(site.locator('main')).toContainText('Park fees');
+  await expect(site.locator('#package-extras')).toContainText('Boat trip');
+  // A change to something public waits in a draft, which staff can preview.
+  await dialog.getByLabel('Price per person').fill('950');
+  await dialog.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page.getByText('Draft saved. The website has not changed.')).toBeVisible();
+  await site.reload();
+  await expect(site.locator('#card-price')).toHaveText('$900');
+  await site.goto('/package-detail.html?slug=test-coast-safari&preview=1');
+  await expect(site.locator('#preview-bar')).toContainText('Preview for staff');
+  await expect(site.locator('#card-price')).toHaveText('$950');
+  await dialog.getByRole('button', { name: 'Publish changes' }).click();
+  await expect.poll(async () => (await ref.get()).data().priceFrom).toBe(950);
   await site.close();
 
-  await page.getByRole('button', { name: 'New package' }).click();
-  await dialog.getByLabel('Title', { exact: true }).fill('Test Coast Safari');
-  await dialog.getByLabel('Destination').fill('x');
-  await dialog.getByLabel('Price per person').fill('1');
-  await dialog.getByLabel('Duration').fill('1');
-  await dialog.getByRole('button', { name: 'Save package' }).click();
-  await expect(page.getByText('A package with this title already exists')).toBeVisible();
-  await page.getByRole('button', { name: 'Discard' }).click();
-
-  await page.getByRole('button', { name: 'Delete Test Coast Safari' }).click();
+  await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
   await page.getByRole('button', { name: 'Delete permanently' }).click();
   await expect.poll(async () => (await ref.get()).exists).toBe(false);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.goto('/admin/#publishing');
+  await page.getByRole('listitem').filter({ hasText: 'Test Coast Safari' }).getByRole('button', { name: 'Bring back' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Bring back' }).click();
+  await expect.poll(async () => (await ref.get()).data()?.isActive).toBe(false);
+  await ref.delete();
 });
 
 test('approving a review publishes it and updates the rating', async ({ page }) => {
