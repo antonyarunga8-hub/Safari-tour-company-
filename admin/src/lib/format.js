@@ -88,5 +88,3 @@ export const phoneDigits = (value) => {
 
 /** Only secure web addresses and files on this site may be used as images. */
 export const isImageUrl = (url) => /^https:\/\/[^\s"'<>]+$/.test(url) || /^\/(?!\/)[^\s"'<>]+$/.test(url);
-
-export const slugify = (title) => title.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 100);

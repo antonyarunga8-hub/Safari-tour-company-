@@ -4,7 +4,7 @@ import { RecordModal, RecordTable, Section, options, useStaffNames } from '../co
 import { Alert, Button, Panel, Results, StatusBadge, useFeedback } from '../components/ui';
 import { useSorted } from '../hooks/useData';
 import { campaignReport, saveRecord } from '../lib/api';
-import { downloadCsv, errorMessage, formatDay, money, today } from '../lib/format';
+import { downloadCsv, errorMessage, formatDay, millis, money, today } from '../lib/format';
 import { CAMPAIGN_STATUS, CHANNELS, METRICS, OBJECTIVES, STEPS } from '../lib/options';
 
 const FIELDS = [
@@ -29,7 +29,8 @@ export default function Campaigns({ openId, onOpen }) {
   const { run, busy } = useFeedback();
   const [report, setReport] = useState(null);
   const [error, setError] = useState('');
-  useEffect(() => { campaignReport().then((r) => setReport(r.report), (e) => setError(errorMessage(e))); }, []);
+  const [channels, setChannels] = useState({});
+  useEffect(() => { campaignReport().then((r) => { setReport(r.report); setChannels(r.channels); }, (e) => setError(errorMessage(e))); }, []);
 
   const totals = (c) => {
     const own = items.data.filter((i) => i.campaignId === c.id && i.status !== 'cancelled');
@@ -42,6 +43,13 @@ export default function Campaigns({ openId, onOpen }) {
     };
   };
   const rows = campaigns.data.map((c) => ({ ...c, t: totals(c) }));
+  const byChannel = options(CHANNELS).map(([id, name]) => {
+    const own = items.data.filter((i) => i.channel === id && i.status !== 'cancelled');
+    const done = own.filter((i) => i.status === 'published');
+    const sum = (key) => done.reduce((n, i) => n + (i.metrics?.[key] || 0), 0);
+    const onTime = done.filter((i) => new Date(millis(i.publishedAt) + 3 * 3600000).toISOString().slice(0, 10) <= i.scheduledDate).length;
+    return { id, name, planned: own.length, published: done.length, onTime, reach: sum('reach'), engagements: sum('engagements'), clicks: sum('clicks'), leads: 0, won: 0, wonUsd: 0, ...channels[id] };
+  }).filter((c) => c.planned || c.leads);
   const leadText = (t) => (report ? t.leads : '...');
   const current = rows.find((c) => c.id === openId);
 
@@ -63,6 +71,13 @@ export default function Campaigns({ openId, onOpen }) {
           ['Website leads', (c) => <>{leadText(c.t)}{c.targetLeads ? ` of ${c.targetLeads}` : ''}</>], ['Won', (c) => (report ? `${c.t.won} (${money(c.t.wonUsd)})` : '...')],
         ]} />
       </Results>
+      <Panel className="p-5 space-y-3">
+        <h2 className="font-bold">Results by channel</h2>
+        <RecordTable label="Channels" rows={byChannel} columns={[
+          ['Channel', (c) => c.name], ['Published', (c) => `${c.published} of ${c.planned}`], ['On time', (c) => (c.published ? `${Math.round((c.onTime / c.published) * 100)}%` : 'Nothing published')], ['Reach', (c) => c.reach], ['Engagements', (c) => c.engagements], ['Clicks', (c) => c.clicks],
+          ['Website leads', (c) => (report ? c.leads : '...')], ['Won', (c) => (report ? `${c.won} (${money(c.wonUsd)})` : '...')],
+        ]} />
+      </Panel>
       {(openId === 'new' || current) && (
         <RecordModal key={openId} type="campaigns" title={current ? current.name : 'New campaign'} subtitle={current && <StatusBadge status={current.status} label={CAMPAIGN_STATUS[current.status]} />} size="max-w-3xl" record={current} fields={FIELDS}
           onClose={() => onOpen(null)} onSaved={current ? undefined : onOpen} remove={{ name: current?.name }}

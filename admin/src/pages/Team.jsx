@@ -6,11 +6,11 @@ import { useAuth } from '../hooks/useAuth';
 import { useData } from '../hooks/useData';
 import { setStaffAccess } from '../lib/api';
 import { today } from '../lib/format';
-import { ROLES } from '../lib/options';
+import { FUNCTIONS, ROLES } from '../lib/options';
 
 function AccessModal({ person, onClose }) {
   const { run, busy } = useFeedback();
-  const [form, setForm] = useState({ email: person?.email || '', name: person?.name || '', title: person?.title || '', responsibilities: person?.responsibilities || '', roles: person?.roles || [], admin: person?.admin || false, active: person ? person.active : true });
+  const [form, setForm] = useState({ functions: person?.functions || [], email: person?.email || '', name: person?.name || '', title: person?.title || '', responsibilities: person?.responsibilities || '', roles: person?.roles || [], admin: person?.admin || false, active: person ? person.active : true });
   const submit = async (e) => {
     e.preventDefault();
     if (await run(() => setStaffAccess(form), 'Access saved. It applies when they next sign in, or within an hour.')) onClose();
@@ -24,6 +24,7 @@ function AccessModal({ person, onClose }) {
           { name: 'name', label: 'Name', maxLength: 100 },
           { name: 'title', label: 'Job title', maxLength: 100, wide: true },
           { name: 'roles', label: 'Roles', type: 'checks', options: options(ROLES).map(([id, [name]]) => [id, name]) },
+          { name: 'functions', label: 'Marketing functions', type: 'checks', options: options(FUNCTIONS).map(([id, [name]]) => [id, name]) },
           { name: 'admin', label: 'Administrator', type: 'checkbox', wide: true, hint: 'Can see and change everything, delete records and manage access.' },
           { name: 'responsibilities', label: 'Responsibilities', type: 'textarea', maxLength: 2000 },
           { name: 'active', label: 'Has access', type: 'checkbox', wide: true, hint: 'Untick to remove all access but keep their name on past work.' },
@@ -51,6 +52,7 @@ export default function Team() {
               <Panel key={p.id} className="p-5 space-y-3">
                 <div className="flex justify-between gap-2"><div className="min-w-0"><h2 className="font-bold">{p.name}</h2><p className="text-xs text-stone-600 break-words">{p.title || 'No job title'} · {p.email}</p></div>{!p.active && <StatusBadge status="off" label="No access" />}</div>
                 <p className="text-sm font-semibold">{p.admin ? 'Administrator' : (p.roles || []).map((r) => ROLES[r]?.[0]).join(', ') || 'No role'}</p>
+                {p.functions?.length > 0 && <p className="text-xs text-stone-700">{p.functions.map((f) => FUNCTIONS[f]?.[0]).join(', ')}</p>}
                 {p.responsibilities && <p className="text-sm whitespace-pre-line">{p.responsibilities}</p>}
                 <p className="text-xs text-stone-700">{work.length} open task{work.length === 1 ? '' : 's'}{late > 0 && <strong className="text-rose-800">, {late} late</strong>}{!isAdmin && ' that you can see'}</p>
                 {isAdmin && <Button onClick={() => setEditing(p.id)}>Change access</Button>}

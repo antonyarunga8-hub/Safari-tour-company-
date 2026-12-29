@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import { History, LogContact } from '../components/CustomerModal';
+import ExportButton from '../components/ExportButton';
 import TaskModal from '../components/TaskModal';
 import { AskModal, Due, OpenLink, RecordModal, Section, options, useStaffNames } from '../components/records';
 import { Button, FilterTabs, Panel, Results, SearchBox, inputClass, useFeedback } from '../components/ui';
 import { useAuth } from '../hooks/useAuth';
 import { useData, useSorted } from '../hooks/useData';
 import { saveRecord } from '../lib/api';
-import { downloadCsv, money, today } from '../lib/format';
+import { money, today } from '../lib/format';
 import { LEAD_SOURCES, LEAD_STAGES } from '../lib/options';
 
 const LOST = [{ name: 'lostReason', label: 'Why was this lead lost?', type: 'textarea', required: true, maxLength: 500 }];
@@ -83,7 +84,7 @@ export default function Leads({ openId, onOpen }) {
       <Panel className="p-4 space-y-3">
         <div className="flex flex-wrap gap-3">
           <SearchBox label="Search leads" value={search} onChange={setSearch} />
-          <Button disabled={!shown.length} onClick={() => downloadCsv('leads', ['Title', 'Customer', 'Stage', 'Value USD', 'Travel date', 'Owner', 'Source', 'Campaign', 'Reason lost'], shown.map((l) => [l.title, l.customerName, LEAD_STAGES[l.stage], l.valueUsd, l.travelDate, nameOf(l.ownerUid), LEAD_SOURCES[l.source], l.campaign, l.lostReason]))}>Download</Button>
+          <ExportButton kind="leads" name="leads" headers={['Title', 'Customer', 'Stage', 'Source', 'Value USD', 'Travel date', 'Travellers', 'Next follow-up', 'Campaign', 'Created']} ids={shown.map((l) => l.id)} />
           <Button variant="primary" onClick={() => onOpen('new')}><Plus className="w-4 h-4" aria-hidden="true" /> New lead</Button>
         </div>
         <FilterTabs label="Show" value={view} onChange={setView} options={[['all', 'All', leads.data.length], ['mine', 'Mine', leads.data.filter(VIEWS.mine).length], ['due', 'Follow-up due', leads.data.filter(VIEWS.due).length], ['unassigned', 'Not assigned', leads.data.filter(VIEWS.unassigned).length]]} />

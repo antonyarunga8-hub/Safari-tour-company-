@@ -8,6 +8,11 @@ export const ROLES = {
   marketing_lead: ['Marketing lead', 'Everything in Marketing, and approves or returns content before it is published.'],
   operations: ['Operations', 'Prepares confirmed trips: traveller details, trip information and supplier services.'],
 };
+/** What each role opens; the same table as functions/lib/access.js. */
+export const ROLE_AREAS = {
+  sales: ['sales'], suppliers: ['suppliers'], content: ['content'], marketing: ['marketing'], marketing_lead: ['marketing', 'marketing_lead'], operations: ['operations'],
+  manager: ['manager', 'sales', 'suppliers', 'content', 'marketing', 'marketing_lead', 'operations'],
+};
 export const AREAS = { general: 'General', sales: 'Sales and care', suppliers: 'Suppliers', content: 'Website', marketing: 'Marketing', operations: 'Operations' };
 export const LEAD_STAGES = { new: 'New', contacted: 'Contacted', qualified: 'Qualified', proposal: 'Quote sent', won: 'Won', lost: 'Lost' };
 export const LEAD_SOURCES = { website_inquiry: 'Website message', website_booking: 'Website booking', whatsapp: 'WhatsApp', phone: 'Phone', email: 'Email', referral: 'Referral', social: 'Social media', walk_in: 'Walk-in', agent: 'Travel agent', other: 'Other' };

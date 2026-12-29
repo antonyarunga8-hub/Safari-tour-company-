@@ -4,7 +4,7 @@ import { useAuth } from '../hooks/useAuth';
 
 export const RELATED = {
   customers: ['customers', 'customer'], leads: ['leads', 'lead'], bookings: ['bookings', 'booking'], conversations: ['care', 'conversation'],
-  suppliers: ['suppliers', 'supplier'], campaigns: ['campaigns', 'campaign'], contentItems: ['calendar', 'content item'],
+  suppliers: ['suppliers', 'supplier'], campaigns: ['campaigns', 'campaign'], contentItems: ['calendar', 'content item'], contentDrafts: ['publishing', 'draft'],
 };
 export const RelatedLink = ({ task }) => {
   const [page, name] = RELATED[task.relatedType] || [];

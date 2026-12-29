@@ -1,33 +1,36 @@
 import { useEffect, useMemo, useState } from 'react';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../firebase';
-import { Fields, useRecordForm } from '../components/records';
+import { Fields, options, useRecordForm } from '../components/records';
 import { Alert, Button, Panel, Results, useFeedback } from '../components/ui';
 import { useSorted } from '../hooks/useData';
 import { integrationStatus, runAutomation, syncCrm } from '../lib/api';
 import { errorMessage, formatDateTime } from '../lib/format';
+import { RULES } from '../lib/options';
 
-const RULES = {
-  lead_follow_up: 'Lead follow-ups due', quiet_lead: 'Leads without activity', quote_follow_up: 'Quotes without an answer', trips: 'Departures and finished trips', waiting_conversation: 'Customers waiting for a reply',
-  conversation_follow_up: 'Conversation follow-ups', supplier_documents: 'Supplier documents expiring', content: 'Content to approve or publish',
-};
+const ruleName = (key) => RULES[key]?.[0] || key;
 const days = (name, label, min, max) => ({ name, label, type: 'number', required: true, min, max, step: 1 });
 const FIELDS = [
-  { name: 'enabled', label: 'Run every day at 06:00 Nairobi time', type: 'checkbox', wide: true, hint: 'Checks the rules below, creates tasks and emails each person their due tasks.' },
+  { name: 'enabled', label: 'Run every day', type: 'checkbox', wide: true, hint: 'Checks the rules below, creates tasks and emails each person their due tasks. If something fails it is tried again in the next two hours.' },
+  { ...days('runHour', 'Hour of the daily run (Nairobi time)', 0, 23), hint: '6 means 06:00.' },
   days('firstReplyDays', 'Days to answer a new request', 0, 14), days('quietLeadDays', 'Days before a quiet lead gets a task', 1, 60),
   days('quoteFollowUpDays', 'Days before following up a quote', 1, 30), days('preTripDays', 'Days before departure to prepare', 1, 90),
   days('expiryWarningDays', 'Days of warning before documents expire', 1, 180), days('contentLeadDays', 'Days before publishing that content must be approved', 1, 30),
-  { name: 'salesUid', label: 'New sales work goes to', type: 'staff', area: 'sales' }, { name: 'suppliersUid', label: 'New supplier work goes to', type: 'staff', area: 'suppliers' }, { name: 'marketingUid', label: 'New marketing work goes to', type: 'staff', area: 'marketing' },
+  days('escalateDays', 'Days a customer may wait before a manager is told', 1, 14), { name: 'retentionMonths', label: 'Months before inactive customers are reviewed', type: 'number', min: 1, max: 120, step: 1, hint: 'Leave empty for no review. Agree the period with your legal adviser.' },
+  { name: 'salesUid', label: 'New sales work goes to', type: 'staff', area: 'sales' }, { name: 'suppliersUid', label: 'New supplier work goes to', type: 'staff', area: 'suppliers' }, { name: 'marketingUid', label: 'New marketing work goes to', type: 'staff', area: 'marketing' }, { name: 'managerUid', label: 'Escalations go to', type: 'staff', area: 'manager' },
+  { name: 'contentApproval', label: 'Website changes need a manager\'s approval', type: 'checkbox', wide: true, hint: 'Website editors then send drafts for review. Managers and administrators can always publish.' },
+  { name: 'dailySummaryEmail', label: 'Email the daily summary to managers and administrators', type: 'checkbox', wide: true, hint: 'Totals only, without customer details.' },
   { name: 'reviewRequestEmail', label: 'Email customers for a review after a completed trip', type: 'checkbox', wide: true, hint: 'One email per booking, sent 2 to 30 days after the trip ends.' },
+  { name: 'pausedRules', label: 'Paused (tick to pause)', type: 'checks', options: options(RULES).map(([id, [name]]) => [id, name]) },
 ];
 // The same values the server uses until these settings are saved.
-const DEFAULTS = { enabled: true, firstReplyDays: 1, quietLeadDays: 5, quoteFollowUpDays: 3, preTripDays: 14, expiryWarningDays: 30, contentLeadDays: 3, reviewRequestEmail: false };
+const DEFAULTS = { enabled: true, runHour: 6, escalateDays: 2, pausedRules: [], contentApproval: false, dailySummaryEmail: false, firstReplyDays: 1, quietLeadDays: 5, quoteFollowUpDays: 3, preTripDays: 14, expiryWarningDays: 30, contentLeadDays: 3, reviewRequestEmail: false };
 
 function Rules({ saved }) {
   const { run, busy } = useFeedback();
   const { form, set, save } = useRecordForm('automationSettings', FIELDS, undefined, { ...DEFAULTS, ...saved });
   return (
-    <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); run(() => save(Object.fromEntries(['salesUid', 'suppliersUid', 'marketingUid'].filter((k) => !form[k]).map((k) => [k, null]))), 'Automation settings saved.'); }}>
+    <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); run(() => save(Object.fromEntries(['salesUid', 'suppliersUid', 'marketingUid', 'managerUid', 'retentionMonths'].filter((k) => !form[k]).map((k) => [k, null]))), 'Automation settings saved.'); }}>
       <Fields fields={FIELDS} form={form} set={set} />
       <Button type="submit" variant="primary" disabled={busy}>Save settings</Button>
     </form>
@@ -67,16 +70,18 @@ export default function Automation() {
   useEffect(() => onSnapshot(source, (snap) => setSaved(snap.data() || {}), console.error), [source]);
   return (
     <div className="grid lg:grid-cols-2 gap-6 items-start">
-      <Panel className="p-5 space-y-4"><h2 className="font-bold">Rules</h2>{saved ? <Rules key={JSON.stringify(saved)} saved={saved} /> : <p>Loading...</p>}</Panel>
+      <Panel className="p-5 space-y-4"><h2 className="font-bold">Settings</h2>{saved ? <Rules key={JSON.stringify(saved)} saved={saved} /> : <p>Loading...</p>}</Panel>
       <div className="space-y-6">
         <Panel className="p-5 space-y-3"><h2 className="font-bold">Connections</h2><Connections /></Panel>
+        <Panel className="p-5 space-y-3"><h2 className="font-bold">What each rule does</h2><dl className="space-y-3 text-sm">{options(RULES).map(([id, [name, text]]) => <div key={id}><dt className="font-semibold">{name}{saved?.pausedRules?.includes(id) && ' (paused)'}</dt><dd className="text-stone-700">{text}</dd></div>)}</dl></Panel>
         <Panel className="p-5 space-y-3">
           <div className="flex justify-between gap-3 items-center"><h2 className="font-bold">Recent runs</h2><Button disabled={busy} onClick={() => run(runAutomation, 'Rules checked. See the result below.')}>Run now</Button></div>
           <Results state={runs} count={runs.data.length} empty="It has not run yet.">
             <ul className="space-y-3 text-sm">{runs.data.slice(0, 7).map((r) => (
               <li key={r.id} className="border-t border-stone-200 pt-3"><p className="font-semibold">{formatDateTime(r.createdAt)}: {r.tasksCreated} new task{r.tasksCreated === 1 ? '' : 's'}{r.trigger === 'manual' && ' (run by hand)'}</p>
-                <p className="text-xs text-stone-700">{Object.entries(r.rules || {}).filter(([, n]) => n > 0).map(([k, n]) => `${RULES[k] || k}: ${n}`).join(', ') || 'Nothing new.'}</p>
-                {r.failedRules?.length > 0 && <p className="text-xs font-bold text-rose-800">Failed: {r.failedRules.map((k) => RULES[k] || k).join(', ')}</p>}</li>
+                <p className="text-xs text-stone-700">{Object.entries(r.rules || {}).filter(([, n]) => n > 0).map(([k, n]) => `${ruleName(k)}: ${n}`).join(', ') || 'Nothing new.'}</p>
+                {r.failedRules?.length > 0 && <p className="text-xs font-bold text-rose-800">Failed: {r.failedRules.map(ruleName).join(', ')}{r.attempts > 0 && ` (attempt ${r.attempts} of 3)`}</p>}
+                {r.pausedRules?.length > 0 && <p className="text-xs text-stone-700">Paused: {r.pausedRules.map(ruleName).join(', ')}</p>}</li>
             ))}</ul>
           </Results>
         </Panel>

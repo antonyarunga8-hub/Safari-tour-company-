@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { collection, query, where } from 'firebase/firestore';
 import { db } from '../firebase';
 import { useData, useLive } from '../hooks/useData';
-import { logInteraction } from '../lib/api';
+import { useAuth } from '../hooks/useAuth';
+import { eraseCustomer, logInteraction } from '../lib/api';
 import { formatDateTime, millis, money, phoneDigits } from '../lib/format';
 import { CONTACT_CHANNELS, LEAD_SOURCES, LEAD_STAGES } from '../lib/options';
 import { AskModal, OpenLink, RecordModal, Section, options, useStaffNames } from './records';
@@ -54,12 +55,15 @@ export function LogContact({ customerId, leadId, onClose }) {
   );
 }
 
-export default function CustomerModal({ customer, leads, onClose, onSaved }) {
+export default function CustomerModal({ customer, leads, others = [], onClose, onSaved, onMerge }) {
   const { bookings } = useData();
+  const { can, isAdmin } = useAuth();
+  const [dialog, setDialog] = useState(null);
   const [logging, setLogging] = useState(false);
   if (!customer) return <RecordModal type="customers" title="New customer" fields={CUSTOMER_FIELDS} defaults={{ source: 'phone' }} onClose={onClose} onSaved={onSaved} success="Customer saved." />;
   const digits = phoneDigits(customer.phone);
-  const trips = bookings.data.filter((b) => (customer.email && b.email.toLowerCase() === customer.email) || (!b.email && digits && phoneDigits(b.phone) === digits));
+  // Bookings carry the customer's id. Older ones are matched by address or phone.
+  const trips = bookings.data.filter((b) => (b.customerId ? b.customerId === customer.id : ((customer.email && b.email.toLowerCase() === customer.email) || (!b.email && digits && phoneDigits(b.phone) === digits))));
   const theirs = leads.filter((l) => l.customerId === customer.id);
   return (
     <>
@@ -72,8 +76,24 @@ export default function CustomerModal({ customer, leads, onClose, onSaved }) {
         <Section title={`Bookings and quotes (${trips.length})`}>
           <ul className="space-y-2">{trips.map((b) => <li key={b.id} className="flex items-center justify-between gap-3"><span><OpenLink href={`#bookings/${b.id}`}>{b.reference}</OpenLink> {b.title}, {b.dates}{b.totalPrice ? `, ${money(b.totalPrice)}` : ''}</span><StatusBadge status={b.status} /></li>)}</ul>
         </Section>
+        {(customer.otherEmails?.length > 0 || customer.otherPhones?.length > 0) && <Section title="Also known by"><p>{[...(customer.otherEmails || []), ...(customer.otherPhones || []).map((p) => `+${p}`)].join(', ')}</p></Section>}
         <Section title="Contact history" action={<Button onClick={() => setLogging(true)}>Record a contact</Button>}><History customerId={customer.id} /></Section>
+        {can('manager') && (
+          <Section title="Data">
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={() => setDialog('merge')}>Merge with another profile</Button>
+              {isAdmin && <Button onClick={() => setDialog('erase')}>Erase on request</Button>}
+            </div>
+          </Section>
+        )}
       </RecordModal>
+      {dialog === 'merge' && <AskModal title="Choose the other profile" button="Compare" success="Compare the two profiles." onClose={() => setDialog(null)}
+        fields={[{ name: 'other', label: 'Customer', type: 'select', required: true, wide: true, options: others.filter((c) => c.id !== customer.id).map((c) => [c.id, `${c.name} (${c.email || c.phone})`]) }]}
+        onSubmit={async (v) => onMerge(others.find((c) => c.id === v.other))} />}
+      {dialog === 'erase' && <AskModal title="Erase this person" button="Erase permanently" variant="danger" success="The person was erased." onClose={() => setDialog(null)}
+        message="Use this when someone asks you to delete their data. The profile, leads, messages, notes and newsletter address are removed for good. Finished and cancelled bookings stay for your accounts, without a name or contact details. Open bookings have to be finished or cancelled first. A website account has to be deleted by the person or in the Firebase console."
+        fields={[{ name: 'confirmName', label: `Type "${customer.name}" to confirm`, required: true, wide: true }]}
+        onSubmit={async (v) => { await eraseCustomer({ ...v, customerId: customer.id }); onClose(); }} />}
       {logging && <LogContact customerId={customer.id} onClose={() => setLogging(false)} />}
     </>
   );
