@@ -1,0 +1,28 @@
+# Integration register
+
+"Tested" means tested by us in the emulators. No live account has been used, so nothing here is proven in production.
+
+| Service | Purpose | State | Settings (names only) | Cost |
+|---|---|---|---|---|
+| Firebase Authentication | Customer and staff sign-in | Works in emulator. Live providers not checked | Web configuration in `public/assets/js/firebase-config.js` (not secret) | Free tier |
+| Firestore | All records | Works in emulator | `firestore.rules`, `firestore.indexes.json` | Free tier, then per use |
+| Storage | Photos and private papers | Works in emulator | `storage.rules` | Needs the Blaze plan on new projects |
+| Cloud Functions and Scheduler | Business rules and hourly work | Work in emulator. The schedule itself has never fired | `functions/.env.example` | Needs the Blaze plan. One scheduled job |
+| SendGrid | Customer, team and supplier email | Built, not connected. Every send reports `not_configured` | `SENDGRID_API_KEY`, `ADMIN_EMAIL`, `MAIL_FROM` | Owner's SendGrid plan |
+| WhatsApp links | Staff write in the WhatsApp app and record it | Works, manual | Number in portal settings | Free |
+| WhatsApp Business Platform | Receive and send from the portal | Built, not connected. Tested only with signed sample events | `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` | Meta charges by message type |
+| Analytics | Visitor statistics | Not installed. Campaign links are counted by our own requests | None | None |
+| Social publishing | Posting to social networks | Not built. Staff post, then record the address | None | None |
+| Payments | Card or mobile money | Not built and disabled. See [PAYMENTS-ARCHITECTURE.md](PAYMENTS-ARCHITECTURE.md) | None | Provider fees |
+| App Check | Stops scripts calling public endpoints | Supported, off | `ENFORCE_APP_CHECK` | Free tier |
+| Google Fonts | Typefaces | Works | None | Free |
+
+## Turning a service on
+
+**SendGrid.** Verify the sender domain, add the three settings to `functions/.env.safari-tour-701eb`, deploy functions, send yourself a contact message, then check "Last success" on the Automation page.
+
+**WhatsApp Business Platform.** Follow [WHATSAPP-SETUP.md](WHATSAPP-SETUP.md). Do not call it working until a real message has gone each way.
+
+**App Check.** Register the site in the Firebase console, add the web provider key to the site, watch the metrics, then set `ENFORCE_APP_CHECK=true`.
+
+Secrets belong in the untracked environment file or Secret Manager. Never paste them into source files, chat or screenshots.
