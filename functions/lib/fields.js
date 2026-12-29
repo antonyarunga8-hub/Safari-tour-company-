@@ -5,7 +5,9 @@ const PHONE_RE = /^\+?[0-9][0-9 ()-]{5,18}[0-9]$/;
 const isDate = (value) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
   && !isNaN(Date.parse(`${value}T00:00:00Z`)) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
 const isWebUrl = (value) => /^https:\/\/[^\s"'<>]+$/.test(value) && value.length <= 2000;
-const isImageUrl = (value) => isWebUrl(value) || /^\/(?!\/)[^\s"'<>]+$/.test(value);
+// Uploads to the local storage emulator have no https address. The variable exists only inside the emulator.
+const isEmulatorUpload = (value) => process.env.FUNCTIONS_EMULATOR === 'true' && /^http:\/\/127\.0\.0\.1:9399\/[^\s"'<>]+$/.test(value);
+const isImageUrl = (value) => isWebUrl(value) || /^\/(?!\/)[^\s"'<>]+$/.test(value) || isEmulatorUpload(value);
 const empty = (value) => value === undefined || value === null || value === '';
 
 /** One comparable form per number: "0702 398 699", "+254702398699" and "254702398699" are the same phone. */

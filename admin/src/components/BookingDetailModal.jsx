@@ -120,7 +120,10 @@ export default function BookingDetailModal({ id, onClose }) {
         { name: 'guests', label: 'Travellers', type: 'number', min: 1, max: 50, step: 1, initial: asked?.status === 'open' && asked.guests ? asked.guests : booking.guests },
         { name: 'roomType', label: 'Accommodation', type: 'select', required: true, options: options(ROOMS), initial: booking.roomType },
         ...((pkg?.extras || []).length || (booking.extras || []).length ? [{ name: 'extras', label: 'Optional extras', type: 'checks', options: [...new Set([...(pkg?.extras || []), ...(booking.extras || [])].map((e) => e.name))].map((n) => [n, n]), initial: (booking.extras || []).map((e) => e.name) }] : []),
-        ...(isQuote ? [] : [{ name: 'totalPrice', label: 'New total (USD)', type: 'number', min: 1, step: '0.01', hint: 'Leave empty to calculate it from the price per person and the extras.' }]),
+        ...(isQuote
+          // A quoted total cannot be recalculated, so staff check it. Before confirmation a new quote sets it.
+          ? (booking.status === 'confirmed' ? [{ name: 'totalPrice', label: 'New total (USD)', type: 'number', min: 1, step: '0.01', required: true, initial: booking.totalPrice, hint: 'This was a custom quote, so the total does not change by itself. Correct it if the price is different.' }] : [])
+          : [{ name: 'totalPrice', label: 'New total (USD)', type: 'number', min: 1, step: '0.01', hint: 'Leave empty to calculate it from the price per person and the extras.' }]),
         { name: 'reason', label: 'What changed', type: 'textarea', required: true, maxLength: 500, hint: VISIBLE },
       ],
       onSubmit: (v) => amendBooking({ ...Object.fromEntries(Object.entries(v).filter(([, x]) => x !== null)), bookingId: id }),
