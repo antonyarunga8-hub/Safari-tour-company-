@@ -51,6 +51,7 @@ const initDetail = async () => {
   if (!place) {
     showProblem('We could not find this destination.');
     document.title = 'Destination not found | Wild Safari Tours';
+    document.body.classList.remove('has-hero'); // No photo behind the menu here, so it needs its plain style.
     return;
   }
   byId('page-status').remove();

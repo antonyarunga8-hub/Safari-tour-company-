@@ -156,6 +156,7 @@ const initDetail = async () => {
   if (!pkg) {
     byId('detail-error').classList.remove('hidden');
     document.title = `Safari not found | ${SITE.name}`;
+    document.body.classList.remove('has-hero'); // No photo behind the menu here, so it needs its plain style.
     return;
   }
 

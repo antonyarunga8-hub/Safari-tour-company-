@@ -14,6 +14,7 @@ const init = async () => {
   if (!page || page.builtIn) {
     byId('page-status').textContent = 'We could not find this page.';
     document.title = 'Page not found | Wild Safari Tours';
+    document.body.classList.remove('has-hero'); // No photo behind the menu here, so it needs its plain style.
     return;
   }
   byId('page-status').remove();
