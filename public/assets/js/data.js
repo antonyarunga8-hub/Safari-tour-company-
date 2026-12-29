@@ -1,6 +1,7 @@
 /** Reads public content from Firestore and converts it to the shape the pages use. */
 import { db } from './firebase-config.js';
 import { collection, doc, getDoc, getDocs, limit, orderBy, query, where } from 'firebase/firestore';
+import { previewRecords } from './preview.js';
 import { staticPackages } from './catalog-data.js';
 import { safeImageUrl } from './ui.js';
 
@@ -33,6 +34,11 @@ export const toPackage = (id, data) => {
     reviews: Number(data.reviewCount) || 0,
     seoTitle: data.seoTitle || '',
     seoDescription: data.seoDescription || '',
+    socialTitle: data.socialTitle || '',
+    socialDescription: data.socialDescription || '',
+    socialImage: usable(data.socialImage),
+    extras: data.extras || [],
+    unavailable: data.unavailable || [],
     description: data.description || known?.description || '',
     highlights: data.highlights || [],
     inclusions: data.inclusions || [],
@@ -48,10 +54,12 @@ export const toPackage = (id, data) => {
 let packagesPromise;
 /** Live packages, or the static catalogue when there are none or Firestore cannot be reached. */
 export const fetchPackages = () => {
-  packagesPromise ??= withTimeout(getDocs(collection(db, 'packages')))
-    .then((snap) => {
+  packagesPromise ??= previewRecords('packages')
+    .then(async (drafts) => {
+      if (drafts) return drafts.map((d) => toPackage(d.id, d));
+      const snap = await withTimeout(getDocs(collection(db, 'packages')));
       if (snap.empty) return staticPackages.map((p) => toPackage(p.id, p));
-      return snap.docs.filter((d) => d.data().isActive !== false).map((d) => toPackage(d.id, d.data()));
+      return snap.docs.filter((d) => d.data().isActive !== false).map((d) => ({ ...toPackage(d.id, d.data()), shareable: true }));
     })
     .catch((error) => {
       console.warn('Showing the static catalogue:', error.message);
@@ -69,9 +77,10 @@ export const fetchReviews = async ({ packageId, max = 50 } = {}) => {
 };
 
 export const fetchGallery = async () => {
-  const snap = await withTimeout(getDocs(query(collection(db, 'gallery'), orderBy('order', 'asc'), limit(100))));
-  return snap.docs.map((d) => d.data())
-    .map((g) => ({ url: usable(g.imageUrl), caption: g.caption || '', tags: Array.isArray(g.tags) ? g.tags : [] }))
+  const drafts = await previewRecords('gallery');
+  const photos = drafts ? drafts.sort((a, b) => (a.order || 0) - (b.order || 0))
+    : (await withTimeout(getDocs(query(collection(db, 'gallery'), orderBy('order', 'asc'), limit(200))))).docs.map((d) => d.data()).filter((g) => g.hidden !== true).slice(0, 100);
+  return photos.map((g) => ({ url: usable(g.imageUrl), caption: g.caption || '', alt: g.alt || g.caption || '', credit: g.credit || '', tags: Array.isArray(g.tags) ? g.tags : [] }))
     .filter((g) => g.url);
 };
 

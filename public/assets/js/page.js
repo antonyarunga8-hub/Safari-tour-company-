@@ -1,4 +1,5 @@
 /** Shows a page written in the staff portal. */
+import { showShare } from './share.js';
 import { fetchPublished, heroImage, richText, setMeta } from './cms.js';
 
 const byId = (id) => document.getElementById(id);
@@ -21,6 +22,7 @@ const init = async () => {
   byId('hero-title').textContent = page.heroTitle || page.title;
   byId('hero-text').textContent = page.heroText || '';
   byId('page-body').innerHTML = richText(page.body);
-  setMeta({ title: page.seoTitle || page.title, description: page.seoDescription || page.heroText, image: page.heroImage, path: `/page.html?slug=${encodeURIComponent(page.id)}` });
+  setMeta({ title: page.seoTitle || page.title, description: page.seoDescription || page.heroText, image: page.socialImage || page.heroImage, socialTitle: page.socialTitle, socialDescription: page.socialDescription, path: `/page.html?slug=${encodeURIComponent(page.id)}` });
+  if (page.status === 'published') showShare(byId('share'), 'page', page.id, page.title);
 };
 init();

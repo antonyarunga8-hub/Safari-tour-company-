@@ -1,6 +1,7 @@
 import { escapeHtml, formatCurrency, formatDate, imageAttrs, renderStars } from './ui.js';
 import { fetchKesRate, fetchPackages, fetchReviews } from './data.js';
 import { setMeta } from './cms.js';
+import { showShare } from './share.js';
 import { SITE, whatsappLink } from './site-config.js';
 
 const params = new URLSearchParams(window.location.search);
@@ -111,7 +112,7 @@ const describePage = (pkg) => {
   const path = `/package-detail.html?slug=${encodeURIComponent(pkg.slug)}`;
   const url = SITE.url + path;
   const image = new URL(pkg.image, SITE.url).href;
-  setMeta({ title: pkg.seoTitle || `${pkg.title} (${pkg.duration} days)`, description: pkg.seoDescription || pkg.description, image: pkg.image, path });
+  setMeta({ title: pkg.seoTitle || `${pkg.title} (${pkg.duration} days)`, description: pkg.seoDescription || pkg.description, image: pkg.socialImage || pkg.image, socialTitle: pkg.socialTitle, socialDescription: pkg.socialDescription, path });
 
   const data = document.createElement('script');
   data.type = 'application/ld+json';
@@ -180,6 +181,9 @@ const initDetail = async () => {
   byId('package-gallery').innerHTML = pkg.images.map((img, i) => `
     <img ${imageAttrs(img, '(min-width: 768px) 400px, 100vw')} alt="${escapeHtml(pkg.title)}, photo ${i + 1}" loading="lazy">`).join('');
 
+  byId('extras-card').classList.toggle('hidden', !pkg.extras.length);
+  byId('package-extras').innerHTML = pkg.extras.map((e) => `<li><span aria-hidden="true">＋</span> <span><strong>${escapeHtml(e.name)}</strong>, ${formatCurrency(e.priceUsd)} ${e.per === 'group' ? 'for the group' : 'per person'}${e.description ? `<br>${escapeHtml(e.description)}` : ''}</span></li>`).join('');
+  if (pkg.shareable) showShare(byId('share'), 'safari', pkg.slug, pkg.title);
   byId('card-price').textContent = formatCurrency(pkg.price);
   byId('card-price-kes').innerHTML = kesHtml(pkg.price, rate);
   byId('card-duration').textContent = `${pkg.duration} days`;

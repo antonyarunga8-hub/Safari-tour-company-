@@ -7,7 +7,7 @@ export const SITE = {
   // Digits only, with country code.
   whatsapp: '254702398699',
   // Add the full profile address to show an icon in the footer. Empty ones stay hidden.
-  social: { facebook: '', instagram: '', x: '', tiktok: '', youtube: '' },
+  social: { facebook: '', instagram: '', linkedin: '', x: '', tiktok: '', youtube: '' },
 };
 
 export const whatsappLink = (message) => `https://wa.me/${SITE.whatsapp}?text=${encodeURIComponent(message)}`;
