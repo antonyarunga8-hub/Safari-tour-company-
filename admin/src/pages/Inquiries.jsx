@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useAuth } from '../hooks/useAuth';
 import { useData } from '../hooks/useData';
 import { deleteRecord, setInquiryStatus } from '../lib/api';
 import { formatDateTime } from '../lib/format';
@@ -11,6 +12,7 @@ const statusOf = (i) => (NEXT[i.status] ? i.status : 'new');
 const subjectOf = (i) => SUBJECTS[i.subject] || i.subject || 'No subject';
 
 export default function Inquiries() {
+  const { isAdmin } = useAuth();
   const { inquiries } = useData();
   const { run, confirm, busy } = useFeedback();
   const [filter, setFilter] = useState('all');
@@ -39,7 +41,7 @@ export default function Inquiries() {
               <div className="flex flex-wrap gap-2">
                 <a className="inline-flex items-center px-4 py-2.5 rounded-xl text-xs font-bold bg-safari-800 hover:bg-safari-900 text-white" href={`mailto:${encodeURIComponent(i.email || '')}?subject=${encodeURIComponent(`Re: ${subjectOf(i)} - Wild Safari Tours`)}`}>Reply by email</a>
                 {NEXT[statusOf(i)].map((s) => <Button key={s} disabled={busy} onClick={() => run(() => setInquiryStatus(i.id, s), 'Message updated.')}>{LABELS[s]}</Button>)}
-                <Button onClick={() => confirm({ title: 'Delete this message?', message: `The message from ${i.name || 'this visitor'} will be removed permanently.`, button: 'Delete permanently', success: 'Message deleted.', action: () => deleteRecord('inquiries', i.id) })}>Delete</Button>
+                {isAdmin && <Button onClick={() => confirm({ title: 'Delete this message?', message: `The message from ${i.name || 'this visitor'} will be removed permanently.`, button: 'Delete permanently', success: 'Message deleted.', action: () => deleteRecord('inquiries', i.id) })}>Delete</Button>}
               </div>
             </Panel>
           ))}

@@ -1,8 +1,8 @@
 export const errorMessage = (error) => {
   const code = String(error?.code || '').replace(/^(functions|firestore|storage)\//, '');
-  if (['invalid-argument', 'failed-precondition', 'not-found'].includes(code) && error.message) return error.message;
+  if (['invalid-argument', 'failed-precondition', 'not-found', 'unavailable'].includes(code) && error.message) return error.message;
   if (['permission-denied', 'unauthenticated', 'unauthorized'].includes(code)) {
-    return 'The server refused this. Your account may no longer have administrator access.';
+    return 'The server refused this. Your role may not include this, or your access has changed.';
   }
   return 'This did not work and nothing was changed. Check your connection and try again.';
 };
@@ -61,12 +61,29 @@ const csvCell = (value) => {
 export const toCsv = (headers, rows) => [headers, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n');
 
 export const downloadCsv = (name, headers, rows) => {
-  const url = URL.createObjectURL(new Blob(['\ufeff', toCsv(headers, rows)], { type: 'text/csv;charset=utf-8' }));
+  saveFile(new Blob(['\ufeff', toCsv(headers, rows)], { type: 'text/csv;charset=utf-8' }), `wild-safari-${name}-${new Date().toISOString().slice(0, 10)}.csv`);
+};
+export function saveFile(blob, name) {
+  const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `wild-safari-${name}-${new Date().toISOString().slice(0, 10)}.csv`;
+  link.download = name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** Dates without a time, as 2027-01-04. The business day is Nairobi time. */
+export const today = () => new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10);
+export const addDays = (date, days) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
+export const mondayOf = (date) => addDays(date, -((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7));
+export const formatDay = (date) => (date ? day(date) : '');
+
+/** One form per phone number, the same as the server uses. */
+export const phoneDigits = (value) => {
+  let digits = String(value || '').replace(/\D/g, '');
+  if (digits.startsWith('00')) digits = digits.slice(2);
+  else if (/^0\d{9}$/.test(digits)) digits = `254${digits.slice(1)}`;
+  return digits;
 };
 
 /** Only secure web addresses and files on this site may be used as images. */

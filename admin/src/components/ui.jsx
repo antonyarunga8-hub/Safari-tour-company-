@@ -40,9 +40,26 @@ const STATUS_COLORS = {
   responded: 'bg-blue-100 text-blue-900 border-blue-300',
   cancelled: 'bg-rose-100 text-rose-900 border-rose-300',
   rejected: 'bg-rose-100 text-rose-900 border-rose-300',
+  won: 'bg-emerald-100 text-emerald-900 border-emerald-300',
+  active: 'bg-emerald-100 text-emerald-900 border-emerald-300',
+  published: 'bg-emerald-100 text-emerald-900 border-emerald-300',
+  done: 'bg-emerald-100 text-emerald-900 border-emerald-300',
+  verified: 'bg-blue-100 text-blue-900 border-blue-300',
+  contacted: 'bg-blue-100 text-blue-900 border-blue-300',
+  in_review: 'bg-blue-100 text-blue-900 border-blue-300',
+  in_progress: 'bg-blue-100 text-blue-900 border-blue-300',
+  under_review: 'bg-blue-100 text-blue-900 border-blue-300',
+  applied: 'bg-amber-100 text-amber-900 border-amber-300',
+  requested: 'bg-amber-100 text-amber-900 border-amber-300',
+  high: 'bg-amber-100 text-amber-900 border-amber-300',
+  waiting_staff: 'bg-amber-100 text-amber-900 border-amber-300',
+  changes_requested: 'bg-amber-100 text-amber-900 border-amber-300',
+  lost: 'bg-rose-100 text-rose-900 border-rose-300',
+  declined: 'bg-rose-100 text-rose-900 border-rose-300',
+  suspended: 'bg-rose-100 text-rose-900 border-rose-300',
 };
-export function StatusBadge({ status }) {
-  return <span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold capitalize border ${STATUS_COLORS[status] || 'bg-stone-100 text-stone-800 border-stone-300'}`}>{status}</span>;
+export function StatusBadge({ status, label }) {
+  return <span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold ${label ? '' : 'capitalize'} border whitespace-nowrap ${STATUS_COLORS[status] || 'bg-stone-100 text-stone-800 border-stone-300'}`}>{label || String(status).replace(/_/g, ' ')}</span>;
 }
 
 export function Panel({ className = '', ...props }) {

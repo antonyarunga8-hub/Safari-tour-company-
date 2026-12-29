@@ -1,34 +1,46 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { collection, onSnapshot } from 'firebase/firestore';
+import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '../firebase';
+import { useAuth } from './useAuth';
 import { millis, toBooking } from '../lib/format';
 
 const byNewest = (a, b) => millis(b.createdAt) - millis(a.createdAt);
+const byName = (a, b) => String(a.name || '').localeCompare(String(b.name || ''));
 const COLLECTIONS = {
   packages: (a, b) => String(a.title || '').localeCompare(String(b.title || '')),
   bookings: byNewest,
   reviews: byNewest,
   inquiries: byNewest,
+  customers: byName, suppliers: byName, destinations: byName, messageTemplates: byName, staff: byName,
+  leads: byNewest, campaigns: byNewest, automationRuns: byNewest, contentRevisions: byNewest,
+  pages: (a, b) => String(a.title || '').localeCompare(String(b.title || '')),
+  conversations: (a, b) => millis(b.lastMessageAt) - millis(a.lastMessageAt),
+  contentItems: (a, b) => `${a.scheduledDate}${a.scheduledTime}`.localeCompare(`${b.scheduledDate}${b.scheduledTime}`),
+  bookingServices: (a, b) => String(a.startDate).localeCompare(String(b.startDate)),
+  tasks: (a, b) => String(a.dueDate || '9999').localeCompare(String(b.dueDate || '9999')),
   gallery: (a, b) => (Number(a.order) || 0) - (Number(b.order) || 0),
 };
 
-/** Live view of a query. `source` must be stable between renders. */
+const NOTHING = { data: [], loading: false, error: null };
+
+/** Live view of a query. `source` must be stable between renders; null means no subscription. */
 export function useLive(source) {
   const [state, setState] = useState({ data: [], loading: true, error: null });
-  useEffect(() => onSnapshot(
+  useEffect(() => (source ? onSnapshot(
     source,
     (snap) => setState({ data: snap.docs.map((d) => ({ ...d.data({ serverTimestamps: 'estimate' }), id: d.id })), loading: false, error: null }),
     (error) => {
       console.error('Live data stopped', error);
       setState({ data: [], loading: false, error });
     },
-  ), [source]);
-  return state;
+  ) : undefined), [source]);
+  return source ? state : NOTHING;
 }
 
 // Sorted here rather than in the query: Firestore leaves out records that lack the sort field.
-function useSorted(name) {
-  const source = useMemo(() => collection(db, name), [name]);
+/** Live, sorted records. Pass false for a collection this person's role cannot read. */
+export function useSorted(name, allowed = true) {
+  const source = useMemo(() => (allowed ? collection(db, name) : null), [name, allowed]);
   const live = useLive(source);
   return useMemo(() => ({
     ...live,
@@ -40,12 +52,20 @@ const DataContext = createContext(null);
 
 /** One subscription per collection, shared by every page. */
 export function DataProvider({ children }) {
+  const { isAdmin, can } = useAuth();
   const packages = useSorted('packages');
-  const bookings = useSorted('bookings');
-  const reviews = useSorted('reviews');
-  const inquiries = useSorted('inquiries');
+  const bookings = useSorted('bookings', can('sales'));
+  const reviews = useSorted('reviews', can('content'));
+  const inquiries = useSorted('inquiries', can('sales'));
   const gallery = useSorted('gallery');
-  return <DataContext.Provider value={{ packages, bookings, reviews, inquiries, gallery }}>{children}</DataContext.Provider>;
+  const staff = useSorted('staff');
+  const conversations = useSorted('conversations', can('sales'));
+  // Rules only allow a query that stays inside the person's own teams.
+  const areas = ['general', 'sales', 'suppliers', 'content', 'marketing'].filter((area) => area === 'general' || can(area)).join();
+  const taskSource = useMemo(() => (isAdmin ? collection(db, 'tasks') : query(collection(db, 'tasks'), where('area', 'in', areas.split(',')))), [isAdmin, areas]);
+  const liveTasks = useLive(taskSource);
+  const tasks = useMemo(() => ({ ...liveTasks, data: [...liveTasks.data].sort(COLLECTIONS.tasks) }), [liveTasks]);
+  return <DataContext.Provider value={{ packages, bookings, reviews, inquiries, gallery, staff, conversations, tasks }}>{children}</DataContext.Provider>;
 }
 
 export const useData = () => useContext(DataContext);

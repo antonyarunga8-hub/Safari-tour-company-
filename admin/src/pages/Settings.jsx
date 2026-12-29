@@ -4,7 +4,25 @@ import { db } from '../firebase';
 import { useAuth } from '../hooks/useAuth';
 import { saveKesRate, setAdminRole } from '../lib/api';
 import { downloadCsv, formatDateTime, millis } from '../lib/format';
+import { Fields, useRecordForm } from '../components/records';
 import { Button, Field, Panel, useFeedback } from '../components/ui';
+
+const CONTACT = [
+  { name: 'phoneDisplay', label: 'Phone number', type: 'tel', maxLength: 20 }, { name: 'whatsapp', label: 'WhatsApp number', type: 'tel', maxLength: 20, hint: 'With country code.' },
+  { name: 'email', label: 'Email address', type: 'email', maxLength: 254 }, { name: 'address', label: 'Office address', type: 'textarea', rows: 2, maxLength: 300 },
+  ...['Facebook', 'Instagram', 'X', 'TikTok', 'YouTube'].map((label) => ({ name: label.toLowerCase(), label: `${label} page`, type: 'url', maxLength: 300, hint: 'Full address. Leave empty to hide the icon.' })),
+  { name: 'announcement', label: 'Announcement at the top of every page', maxLength: 200, wide: true, hint: 'Leave empty to show nothing.' },
+];
+function ContactDetails({ saved }) {
+  const { run, busy } = useFeedback();
+  const { form, set, save, changed } = useRecordForm('siteSettings', CONTACT, { id: 'site', ...saved });
+  return (
+    <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); run(() => save(), 'Contact details saved. The website shows them now.'); }}>
+      <Fields fields={CONTACT} form={form} set={set} />
+      <Button type="submit" variant="primary" disabled={busy || !changed}>Save contact details</Button>
+    </form>
+  );
+}
 
 export default function Settings() {
   const { user } = useAuth();
@@ -12,6 +30,8 @@ export default function Settings() {
   const [settings, setSettings] = useState(null);
   const [rate, setRate] = useState('');
   const [email, setEmail] = useState('');
+  const [site, setSite] = useState(null);
+  useEffect(() => onSnapshot(doc(db, 'settings', 'site'), (snap) => setSite(snap.data() || {}), console.error), []);
 
   useEffect(() => onSnapshot(doc(db, 'settings', 'public'), (snap) => {
     setSettings(snap.data() || {});
@@ -33,6 +53,11 @@ export default function Settings() {
 
   return (
     <div className="grid lg:grid-cols-2 gap-6 items-start">
+      <Panel className="p-5 space-y-4 lg:col-span-2">
+        <h2 className="font-bold">Contact details on the website</h2>
+        <p className="text-sm text-stone-700">Empty fields keep what the website shows now.</p>
+        {site ? <ContactDetails key={JSON.stringify(site)} saved={site} /> : <p>Loading...</p>}
+      </Panel>
       <Panel className="p-5 space-y-4">
         <h2 className="font-bold">Kenya shilling estimate</h2>
         <p className="text-sm text-stone-700">When set, safari pages show an approximate price in KES beside the US dollar price. Leave it empty to show dollars only.</p>
@@ -44,7 +69,7 @@ export default function Settings() {
       </Panel>
       <Panel className="p-5 space-y-4">
         <h2 className="font-bold">Administrators</h2>
-        <p className="text-sm text-stone-700">The person needs an account on the website with a verified email address. You cannot remove your own access.</p>
+        <p className="text-sm text-stone-700">The person needs an account on the website with a verified email address. You cannot remove your own access. To give someone only part of the portal, use the <a className="underline text-safari-800" href="#team">Team page</a>.</p>
         <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); access(true); }}>
           <Field label="Email address">{(p) => <input {...p} type="email" required value={email} onChange={(e) => setEmail(e.target.value.trim().toLowerCase())} />}</Field>
           <div className="flex gap-2">

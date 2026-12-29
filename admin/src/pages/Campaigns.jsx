@@ -1,0 +1,75 @@
+import { useEffect, useState } from 'react';
+import { Plus } from 'lucide-react';
+import { RecordModal, RecordTable, Section, options, useStaffNames } from '../components/records';
+import { Alert, Button, Panel, Results, StatusBadge, useFeedback } from '../components/ui';
+import { useSorted } from '../hooks/useData';
+import { campaignReport, saveRecord } from '../lib/api';
+import { downloadCsv, errorMessage, formatDay, money, today } from '../lib/format';
+import { CAMPAIGN_STATUS, CHANNELS, METRICS, OBJECTIVES, STEPS } from '../lib/options';
+
+const FIELDS = [
+  { name: 'name', label: 'Name', required: true, maxLength: 120, wide: true },
+  { name: 'objective', label: 'Objective', type: 'select', required: true, options: options(OBJECTIVES) },
+  { name: 'ownerUid', label: 'Campaign owner', type: 'staff', area: 'marketing' },
+  { name: 'startDate', label: 'Start date', type: 'date', required: true },
+  { name: 'endDate', label: 'End date', type: 'date', required: true },
+  { name: 'budgetUsd', label: 'Budget (USD)', type: 'number', min: 0, step: '0.01' },
+  { name: 'targetLeads', label: 'Lead target', type: 'number', min: 0, step: 1 },
+  { name: 'channels', label: 'Channels', type: 'checks', options: options(CHANNELS) },
+  { name: 'audience', label: 'Audience', type: 'textarea', rows: 2, maxLength: 500 },
+  { name: 'goal', label: 'Goal', type: 'textarea', rows: 2, maxLength: 500 },
+  { name: 'results', label: 'Results and lessons', type: 'textarea', maxLength: 5000 },
+];
+const LABELS = { active: 'Start', completed: 'Complete', cancelled: 'Cancel campaign', planned: 'Plan again' };
+
+export default function Campaigns({ openId, onOpen }) {
+  const campaigns = useSorted('campaigns');
+  const items = useSorted('contentItems');
+  const nameOf = useStaffNames();
+  const { run, busy } = useFeedback();
+  const [report, setReport] = useState(null);
+  const [error, setError] = useState('');
+  useEffect(() => { campaignReport().then((r) => setReport(r.report), (e) => setError(errorMessage(e))); }, []);
+
+  const totals = (c) => {
+    const own = items.data.filter((i) => i.campaignId === c.id && i.status !== 'cancelled');
+    const sum = (key) => own.reduce((n, i) => n + (i.metrics?.[key] || 0), 0);
+    return {
+      planned: own.length, published: own.filter((i) => i.status === 'published').length,
+      late: own.filter((i) => i.scheduledDate < today() && i.status !== 'published').length,
+      ...Object.fromEntries(Object.keys(METRICS).map((key) => [key, sum(key)])),
+      ...(report ? { leads: 0, won: 0, wonUsd: 0, ...report[c.id] } : {}),
+    };
+  };
+  const rows = campaigns.data.map((c) => ({ ...c, t: totals(c) }));
+  const leadText = (t) => (report ? t.leads : '...');
+  const current = rows.find((c) => c.id === openId);
+
+  return (
+    <div className="space-y-6">
+      <Panel className="p-4 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-stone-700 max-w-2xl">Reach, clicks and spend are entered by hand on each content item. Leads and won bookings are counted by this website from campaign links.</p>
+        <span className="flex flex-wrap gap-2">
+          <Button disabled={!rows.length || !report} onClick={() => downloadCsv('campaign-report', ['Campaign', 'Status', 'Start', 'End', 'Owner', 'Planned', 'Published', 'Late', ...Object.values(METRICS), 'Budget USD', 'Lead target', 'Website leads', 'Won', 'Won value USD'], rows.map((c) => [c.name, CAMPAIGN_STATUS[c.status], c.startDate, c.endDate, nameOf(c.ownerUid), c.t.planned, c.t.published, c.t.late, ...Object.keys(METRICS).map((k) => c.t[k]), c.budgetUsd, c.targetLeads, c.t.leads, c.t.won, c.t.wonUsd]))}>Download report</Button>
+          <Button variant="primary" onClick={() => onOpen('new')}><Plus className="w-4 h-4" aria-hidden="true" /> New campaign</Button>
+        </span>
+      </Panel>
+      {error && <Alert>{error}</Alert>}
+      <Results state={campaigns} count={rows.length} empty="No campaigns yet.">
+        <RecordTable label="Campaigns" rows={rows} onOpen={onOpen} columns={[
+          ['Campaign', (c) => c.name], ['Status', (c) => <StatusBadge status={c.status} label={CAMPAIGN_STATUS[c.status]} />], ['Dates', (c) => `${formatDay(c.startDate)} to ${formatDay(c.endDate)}`], ['Owner', (c) => nameOf(c.ownerUid)],
+          ['Published', (c) => <>{c.t.published} of {c.t.planned}{c.t.late > 0 && <strong className="block text-rose-800">{c.t.late} late</strong>}</>],
+          ['Reach', (c) => c.t.reach], ['Clicks', (c) => c.t.clicks], ['Spend', (c) => `${money(c.t.spendUsd)}${c.budgetUsd ? ` of ${money(c.budgetUsd)}` : ''}`],
+          ['Website leads', (c) => <>{leadText(c.t)}{c.targetLeads ? ` of ${c.targetLeads}` : ''}</>], ['Won', (c) => (report ? `${c.t.won} (${money(c.t.wonUsd)})` : '...')],
+        ]} />
+      </Results>
+      {(openId === 'new' || current) && (
+        <RecordModal key={openId} type="campaigns" title={current ? current.name : 'New campaign'} subtitle={current && <StatusBadge status={current.status} label={CAMPAIGN_STATUS[current.status]} />} size="max-w-3xl" record={current} fields={FIELDS}
+          onClose={() => onOpen(null)} onSaved={current ? undefined : onOpen} remove={{ name: current?.name }}
+          actions={({ changed }) => current && STEPS.campaigns[current.status].map((s) => <Button key={s} disabled={busy || changed} variant={s === 'cancelled' ? 'danger' : 'success'} onClick={() => run(() => saveRecord('campaigns', { status: s }, current.id), `Campaign is now ${CAMPAIGN_STATUS[s].toLowerCase()}.`)}>{LABELS[s]}</Button>)}>
+          {current && current.t.reach > 0 && current.t.spendUsd > 0 && current.t.leads > 0 && <Section title="Cost per lead"><p>{money(current.t.spendUsd / current.t.leads)}</p></Section>}
+        </RecordModal>
+      )}
+    </div>
+  );
+}

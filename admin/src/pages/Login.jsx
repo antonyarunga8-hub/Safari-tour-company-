@@ -70,7 +70,7 @@ export function NoAccess() {
   const { user, logout, recheck } = useAuth();
   return (
     <Screen title="Access not granted">
-      <p className="text-sm text-stone-700">You are signed in as <strong className="break-all">{user.email}</strong>, but this account is not an administrator. Ask an existing administrator to add you under Settings.</p>
+      <p className="text-sm text-stone-700">You are signed in as <strong className="break-all">{user.email}</strong>, but this account has no staff role. Ask an administrator to add you on the Team page.</p>
       <div className="flex flex-wrap gap-3"><Button variant="primary" onClick={recheck}>Check again</Button><Button onClick={logout}>Sign out</Button></div>
     </Screen>
   );
