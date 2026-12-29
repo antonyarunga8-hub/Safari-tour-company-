@@ -29,11 +29,22 @@ Not a finding: the Firebase web `apiKey` in client code is a public identifier, 
 |---|---|---|
 | S16 | Staff notes were first stored on the booking, which its customer can read. Never deployed. | Moved to the administrator-only `bookingNotes`. Rules and functions tests. |
 | S17 | Local scripts used the default emulator ports and could write into another project's emulator. | Own ports, and seeding checks which emulator it is talking to. |
+| S18 | A supplier document could be replaced after upload in the emulator. Never deployed. | Rules now refuse to overwrite. Rules test. |
+
+## Controls for the business records
+
+- Every new collection refuses direct writes, for administrators too. `saveRecord` checks the role before and after the change, so a record cannot be moved into another team's area.
+- Marketing staff see campaign totals, never customer details. Supplier staff cannot read customers.
+- Customer names stay out of the activity log.
+- The WhatsApp webhook accepts only calls signed with the Meta app secret, and answers 503 until it is configured.
+- Partner applications are rate-limited, and the reply does not reveal whether an email already applied.
+- Access tokens stay in function settings. The portal learns only whether they exist.
 
 ## Accepted or open
+
 
 - App Check is not connected, so a determined attacker can still script submissions within the rate limits.
 - The content security policy does not limit script sources; the import maps and external fonts and SDK need work first.
 - Customers' names on approved reviews are public by design. The review document also exposes their internal account ID.
-- One administrator role, no two-factor sign-in.
+- No two-factor sign-in.
 - Known vulnerabilities in dependencies: see [TESTING_AND_QA_STRATEGY.md](TESTING_AND_QA_STRATEGY.md).

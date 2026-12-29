@@ -17,4 +17,6 @@
 
 Added as well: quote pricing, private staff notes, upcoming departures, package description and inclusions, photo editing, KES rate, newsletter export, password reset, keyboard-operable dialogs, support for bookings saved in older formats.
 
-Limits: whole collections are loaded and paged on screen; there is one administrator role; a removed administrator keeps access for up to an hour; deleting a record does not delete its uploaded photo.
+Business screens were added later; see [BUSINESS_OPERATIONS_AUDIT.md](BUSINESS_OPERATIONS_AUDIT.md).
+
+Limits: whole collections are loaded and paged on screen; a removed person keeps access for up to an hour; deleting a record does not delete its uploaded photo.

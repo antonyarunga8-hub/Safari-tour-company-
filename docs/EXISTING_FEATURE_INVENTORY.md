@@ -28,4 +28,14 @@ In the "Now" column, **V** means verified on local emulators, not on the live pr
 | Image resizing | U | Code present; no upload UI exists to trigger it. | **V** pages do not use the smaller copies yet |
 | Algolia search sync | S | Logs a TODO. | **M** not needed at this size |
 | Payments | M | None. No payment UI claims otherwise. | **M** |
+| Customers, leads, follow-ups, contact history | M | None. | **V** |
+| Destinations, page text, versions, search text | M | Fixed in HTML files. | **V** |
+| Supplier applications, onboarding, documents, trip services | M | None. | **V** |
+| WhatsApp conversations and templates, by hand | M | A chat link only. | **V** |
+| WhatsApp sending and receiving through Meta | M | None. | **B** written and tested against a stand-in for Meta; needs Meta credentials |
+| Marketing calendar, approvals, campaign report | M | None. | **V** |
+| Posting to social networks | M | None. | **M** staff post by hand |
+| Team roles, responsibilities, tasks | M | One administrator role. | **V** |
+| Daily reminders | M | None. | **V** run by hand on emulators; the 06:00 schedule needs deployment |
+| Task, supplier and review-request emails | M | None. | **B** needs SendGrid |
 | Privacy policy, terms | M | Links go to `#`, yet sign-up requires agreeing to them. | **U** pages exist; legal review needed |
