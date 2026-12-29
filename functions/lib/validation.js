@@ -86,6 +86,17 @@ const requireObject = (data) => {
   if (data.website) throw new ValidationError('form', 'The request could not be accepted.');
 };
 
+/** Campaign tags from the link the visitor arrived on. Anything unexpected is dropped, never refused. */
+const attribution = (data) => {
+  const raw = data.attribution;
+  if (!raw || typeof raw !== 'object') return {};
+  const tags = {};
+  for (const key of ['source', 'medium', 'campaign', 'content']) {
+    if (typeof raw[key] === 'string' && /^[A-Za-z0-9_.-]{1,80}$/.test(raw[key])) tags[key] = raw[key].toLowerCase();
+  }
+  return Object.keys(tags).length ? { attribution: tags } : {};
+};
+
 const validateBooking = (data, now = new Date()) => {
   requireObject(data);
   const type = oneOf(data, 'type', BOOKING_TYPES, 'Request type');
@@ -111,6 +122,7 @@ const validateBooking = (data, now = new Date()) => {
       phone: phone(data, true),
     },
     specialRequests: text(data, 'specialRequests', { max: 2000, label: 'Special requests', multiline: true }),
+    ...attribution(data),
   };
 };
 
@@ -122,6 +134,7 @@ const validateInquiry = (data) => {
     phone: phone(data, false),
     subject: oneOf(data, 'subject', INQUIRY_SUBJECTS, 'Subject'),
     message: text(data, 'message', { min: 10, max: 5000, label: 'Message', multiline: true }),
+    ...attribution(data),
   };
 };
 

@@ -4,6 +4,9 @@ service firebase.storage {
     function isAdmin() {
       return request.auth != null && request.auth.token.get('admin', false) == true;
     }
+    function can(role) {
+      return isAdmin() || (request.auth != null && role in request.auth.token.get('roles', []));
+    }
     // SVG is excluded on purpose: it can carry scripts.
     function isSafeImage() {
       return request.resource.size < 10 * 1024 * 1024
@@ -12,17 +15,37 @@ service firebase.storage {
 
     match /packages/{allPaths=**} {
       allow read: if true;
-      allow create, update: if isAdmin() && isSafeImage();
-      allow delete: if isAdmin();
+      allow create, update: if can('content') && isSafeImage();
+      allow delete: if can('content');
     }
     match /gallery/{allPaths=**} {
       allow read: if true;
-      allow create, update: if isAdmin() && isSafeImage();
-      allow delete: if isAdmin();
+      allow create, update: if can('content') && isSafeImage();
+      allow delete: if can('content');
     }
     match /hero/{allPaths=**} {
       allow read: if true;
-      allow create, update: if isAdmin() && isSafeImage();
+      allow create, update: if can('content') && isSafeImage();
+      allow delete: if can('content');
+    }
+    match /content/{allPaths=**} {
+      allow read: if true;
+      allow create, update: if can('content') && isSafeImage();
+      allow delete: if can('content');
+    }
+    match /marketing/{allPaths=**} {
+      allow read: if true;
+      allow create, update: if (can('marketing') || can('marketing_lead')) && isSafeImage();
+      allow delete: if isAdmin();
+    }
+
+    // Licences, insurance and agreements. Never public. A file cannot be replaced, only added,
+    // so what was checked stays on record.
+    match /supplier-docs/{supplierId}/{file} {
+      allow read: if can('suppliers');
+      allow create: if can('suppliers') && resource == null
+        && request.resource.size < 10 * 1024 * 1024
+        && request.resource.contentType in ['application/pdf', 'image/jpeg', 'image/png'];
       allow delete: if isAdmin();
     }
   }
