@@ -1,4 +1,5 @@
 import { callFunction, functionErrorMessage } from './firebase-config.js';
+import { getAttribution } from './attribution.js';
 import { setFieldError, showToast, validateFields } from './ui.js';
 
 const form = document.getElementById('contact-form');
@@ -14,7 +15,7 @@ form.addEventListener('submit', async (e) => {
   button.disabled = true;
   button.textContent = 'Sending...';
   try {
-    await callFunction('sendContactInquiry', Object.fromEntries(new FormData(form)));
+    await callFunction('sendContactInquiry', { ...Object.fromEntries(new FormData(form)), attribution: getAttribution() });
     showToast('Message received. Our team will reply by email.', 'success');
     form.reset();
   } catch (error) {

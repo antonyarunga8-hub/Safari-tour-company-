@@ -1622,3 +1622,9 @@ main section[style*="color: white"] p { color: #fff; }
 @media (min-width: 769px) { .footer-bottom { padding-right: 4rem; } }
 @media (max-width: 768px) { .footer-bottom { padding-bottom: 4rem; } }
 @media (max-width: 400px) { .footer-bottom-links { flex-wrap: wrap; } }
+
+/* Announcement set in the staff portal, and pages loaded from it */
+.announcement { background: var(--color-primary-dark); color: #fff; text-align: center; padding: 8px 16px; font-size: 0.9rem; margin: calc(var(--spacing-md) * -1) 0 var(--spacing-md); }
+.page-status { padding-top: 140px; min-height: 50vh; }
+.steps-list { list-style: decimal; padding-left: 1.25rem; }
+.steps-list li { margin-bottom: 12px; }

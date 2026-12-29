@@ -1,5 +1,6 @@
 import { escapeHtml, formatCurrency, formatDate, imageAttrs, renderStars } from './ui.js';
 import { fetchKesRate, fetchPackages, fetchReviews } from './data.js';
+import { setMeta } from './cms.js';
 import { SITE, whatsappLink } from './site-config.js';
 
 const params = new URLSearchParams(window.location.search);
@@ -106,16 +107,11 @@ const initFeatured = async () => {
   document.getElementById('featured-packages').innerHTML = packages.slice(0, 6).map((p) => createCard(p, rate)).join('');
 };
 
-const setMeta = (pkg) => {
-  const url = `${SITE.url}/package-detail.html?slug=${encodeURIComponent(pkg.slug)}`;
+const describePage = (pkg) => {
+  const path = `/package-detail.html?slug=${encodeURIComponent(pkg.slug)}`;
+  const url = SITE.url + path;
   const image = new URL(pkg.image, SITE.url).href;
-  document.title = `${pkg.title} (${pkg.duration} days) | ${SITE.name}`;
-  const values = {
-    'meta[name="description"]': pkg.description, 'meta[property="og:title"]': pkg.title,
-    'meta[property="og:description"]': pkg.description, 'meta[property="og:url"]': url, 'meta[property="og:image"]': image,
-  };
-  Object.entries(values).forEach(([selector, value]) => document.querySelector(selector)?.setAttribute('content', value));
-  document.querySelector('link[rel="canonical"]')?.setAttribute('href', url);
+  setMeta({ title: pkg.seoTitle || `${pkg.title} (${pkg.duration} days)`, description: pkg.seoDescription || pkg.description, image: pkg.image, path });
 
   const data = document.createElement('script');
   data.type = 'application/ld+json';
@@ -163,7 +159,7 @@ const initDetail = async () => {
   }
 
   byId('page-content').classList.remove('hidden');
-  setMeta(pkg);
+  describePage(pkg);
   byId('hero-title').textContent = pkg.title;
   byId('hero-location').textContent = pkg.destination;
   byId('hero-rating').innerHTML = ratingHtml(pkg);

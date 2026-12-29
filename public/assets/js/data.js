@@ -31,6 +31,8 @@ export const toPackage = (id, data) => {
     maxGuests: Number(data.maxGuests) || 20,
     rating: Number(data.rating) || 0,
     reviews: Number(data.reviewCount) || 0,
+    seoTitle: data.seoTitle || '',
+    seoDescription: data.seoDescription || '',
     description: data.description || known?.description || '',
     highlights: data.highlights || [],
     inclusions: data.inclusions || [],

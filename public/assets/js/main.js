@@ -2,6 +2,8 @@ import { initAuthUI } from './auth.js';
 import { showToast, throttle, validateFields } from './ui.js';
 import { callFunction, functionErrorMessage } from './firebase-config.js';
 import { SITE, whatsappLink } from './site-config.js';
+import { applyCms } from './cms.js';
+import './attribution.js';
 
 export { debounce, throttle, formatCurrency, formatDate, truncateText, showToast } from './ui.js';
 
@@ -244,7 +246,7 @@ const initContactLinks = () => {
 // One failing feature must not take the rest of the page down with it.
 const initMain = () => {
   [initNav, initDarkMode, initScrollAnimations, initCounters, initLazyLoading, initBackToTop,
-    initContactLinks, initAuthUI, initSearchWidget, initNewsletter].forEach((init) => {
+    initContactLinks, initAuthUI, initSearchWidget, initNewsletter, applyCms].forEach((init) => {
     try {
       init();
     } catch (error) {
