@@ -9,7 +9,7 @@ import { Button, Field, Panel, useFeedback } from '../components/ui';
 
 const CONTACT = [
   { name: 'phoneDisplay', label: 'Phone number', type: 'tel', maxLength: 20 }, { name: 'whatsapp', label: 'WhatsApp number', type: 'tel', maxLength: 20, hint: 'With country code.' },
-  { name: 'email', label: 'Email address', type: 'email', maxLength: 254 }, { name: 'address', label: 'Office address', type: 'textarea', rows: 2, maxLength: 300 },
+  { name: 'email', label: 'Public email address', type: 'email', maxLength: 254 }, { name: 'address', label: 'Office address', type: 'textarea', rows: 2, maxLength: 300 },
   ...['Facebook', 'Instagram', 'X', 'TikTok', 'YouTube'].map((label) => ({ name: label.toLowerCase(), label: `${label} page`, type: 'url', maxLength: 300, hint: 'Full address. Leave empty to hide the icon.' })),
   { name: 'announcement', label: 'Announcement at the top of every page', maxLength: 200, wide: true, hint: 'Leave empty to show nothing.' },
 ];

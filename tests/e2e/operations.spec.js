@@ -75,7 +75,7 @@ test('care: a WhatsApp conversation is recorded honestly, assigned and resolved'
   await expect(page.getByRole('group', { name: 'Messages' })).toContainText('Recorded by staff');
   await page.getByLabel('Assigned to').selectOption({ label: 'Demo sales' });
   await expect.poll(async () => (await db.doc('conversations/wa_254700333444').get()).data().assigneeUid).toBe('demo-sales');
-  await page.getByLabel('Status', { exact: true }).selectOption('resolved');
+  await page.getByRole('combobox', { name: 'Status', exact: true }).selectOption('resolved');
   await expect.poll(async () => (await db.doc('conversations/wa_254700333444').get()).data().status).toBe('resolved');
 });
 

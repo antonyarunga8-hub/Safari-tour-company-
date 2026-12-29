@@ -77,6 +77,7 @@ for (const viewport of [{ width: 1366, height: 850 }, { width: 375, height: 812 
       await page.goto(`/admin/#${id}`);
       await expect(page.getByText('Loading...')).toHaveCount(0);
       await page.waitForTimeout(400);
+      await expect.soft(page.getByText(/could not be loaded|Unavailable/), `${id} loads`).toHaveCount(0);
       expect.soft(await scan(page), id).toEqual([]);
       expect.soft(await fits(page), `${id} scrolls sideways`).toBe(true);
     }

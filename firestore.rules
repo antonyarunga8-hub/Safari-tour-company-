@@ -141,8 +141,9 @@ service cloud.firestore {
 
     match /staff/{id} { allow read: if isStaff(); }
     match /tasks/{id} {
-      allow read: if isStaff() && (resource.data.area == 'general'
-        || (resource.data.area == 'marketing' ? isMarketing() : can(resource.data.area)));
+      // Administrators list every task without a filter, so their check cannot depend on the record.
+      allow read: if isAdmin() || (isStaff() && (resource.data.area == 'general'
+        || (resource.data.area == 'marketing' ? isMarketing() : can(resource.data.area))));
     }
     match /customers/{id} { allow read: if can('sales'); }
     match /leads/{id} { allow read: if can('sales'); }

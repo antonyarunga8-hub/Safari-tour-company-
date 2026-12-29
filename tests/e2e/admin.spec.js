@@ -175,11 +175,11 @@ test('the exchange rate appears on safari pages, and inquiries can be answered',
 test('access is granted only to verified accounts and never removed from yourself', async ({ page }) => {
   await logInAdmin(page);
   await open(page, /Settings/);
-  await page.getByLabel('Email address').fill('nobody@example.test');
+  await page.getByLabel('Email address', { exact: true }).fill('nobody@example.test');
   await page.getByRole('button', { name: 'Give access' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Give access' }).click();
   await expect(page.getByText('No account uses that email')).toBeVisible();
-  await page.getByLabel('Email address').fill('admin@example.test');
+  await page.getByLabel('Email address', { exact: true }).fill('admin@example.test');
   await expect(page.getByRole('button', { name: 'Remove access' })).toBeDisabled();
 });
 

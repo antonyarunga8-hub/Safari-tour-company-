@@ -210,6 +210,13 @@ test('tasks are visible to their own team, and general tasks to all staff', asyn
   await assertFails(getDocs(query(collection(alice, 'tasks'), where('area', '==', 'general'))));
 });
 
+test('an administrator can list every collection the portal shows', async () => {
+  for (const name of ['packages', 'bookings', 'reviews', 'inquiries', 'gallery', 'staff', 'tasks', 'customers', 'leads', 'interactions', 'conversations', 'messageTemplates',
+    'suppliers', 'bookingServices', 'destinations', 'pages', 'contentRevisions', 'campaigns', 'contentItems', 'automationRuns', 'auditLogs']) {
+    await assertSucceeds(getDocs(collection(boss, name)));
+  }
+});
+
 test('visitors see published pages and destinations only', async () => {
   await env.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();
