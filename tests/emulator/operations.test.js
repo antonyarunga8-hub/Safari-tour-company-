@@ -212,9 +212,9 @@ test('starter content is added once and never overwrites', async () => {
   await refused(call('importStarter', { kind: 'marketing', startDate: '2099-01-05' }, 'sales'), 'PERMISSION_DENIED');
   await refused(call('importStarter', { kind: 'marketing', startDate: '2099-01-06' }, 'writer'), 'INVALID_ARGUMENT', /Monday/);
   await refused(call('importStarter', { kind: 'marketing', startDate: '2020-01-06' }, 'writer'), 'INVALID_ARGUMENT');
-  assert.deepEqual(await call('importStarter', { kind: 'marketing', startDate: '2099-01-05' }, 'writer'), { added: 42, skipped: 0 });
+  assert.deepEqual(await call('importStarter', { kind: 'marketing', startDate: '2099-01-05' }, 'writer'), { added: 66, skipped: 0 });
   await ok(save('writer', 'contentItems', { title: 'Mine now' }, 'plan-2099-01-05-w1-instagram'));
-  assert.deepEqual(await call('importStarter', { kind: 'marketing', startDate: '2099-01-05' }, 'writer'), { added: 0, skipped: 42 });
+  assert.deepEqual(await call('importStarter', { kind: 'marketing', startDate: '2099-01-05' }, 'writer'), { added: 0, skipped: 66 });
   assert.equal((await read('contentItems/plan-2099-01-05-w1-instagram')).title, 'Mine now');
   assert.equal((await ok(call('importStarter', { kind: 'templates' }, 'sales'))).added, 11);
 });
@@ -332,7 +332,9 @@ test('the daily run creates each reminder once', async () => {
 
   const first = await runDaily(db, { trigger: 'schedule' });
   assert.deepEqual(first.failedRules, []);
-  assert.equal(first.tasksCreated, 8, JSON.stringify(first.rules));
+  assert.equal(first.tasksCreated, 9, JSON.stringify(first.rules));
+  assert.equal(first.rules.escalate_conversation, 1);
+  assert.equal(first.summary.waitingConversations, 1);
   assert.equal((await read(`tasks/follow_up_due_${date}`)).assigneeUid, 'sales');
   assert.equal((await runDaily(db, { trigger: 'schedule' })).tasksCreated, 0);
   assert.equal(first.digestEmails.not_configured, 1, 'recorded as not sent');

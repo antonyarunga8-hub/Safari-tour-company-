@@ -4,6 +4,7 @@ const { phoneDigits } = require('./fields');
 const { customerId } = require('./records');
 const { today, addDays } = require('./dates');
 const { AUTOMATION_DEFAULTS } = require('./defaults');
+const { notify } = require('./notify');
 
 const now = () => FieldValue.serverTimestamp();
 const ALREADY_EXISTS = 6;
@@ -24,9 +25,11 @@ const upsertCustomer = async (db, { name, email = '', phone = '', source }) => {
   const digits = phoneDigits(phone);
   const customers = db.collection('customers');
   let found = null;
-  if (email) found = (await customers.where('email', '==', email).limit(1).get()).docs[0];
+  // Addresses and phones kept from merged duplicates still belong to the same person.
+  const first = async (...queries) => { for (const q of queries) { const doc = (await q.limit(1).get()).docs[0]; if (doc) return doc; } return null; };
+  if (email) found = await first(customers.where('email', '==', email), customers.where('otherEmails', 'array-contains', email));
   if (!found && digits) {
-    const byPhone = (await customers.where('phoneDigits', '==', digits).limit(1).get()).docs[0];
+    const byPhone = await first(customers.where('phoneDigits', '==', digits), customers.where('otherPhones', 'array-contains', digits));
     // A shared phone with a different email is a different person.
     if (byPhone && (!email || !byPhone.data().email)) found = byPhone;
   }
@@ -53,15 +56,19 @@ const addInteraction = (db, id, data) => createOnce(id ? db.collection('interact
 });
 
 /** The id names the reason, so a rule that runs twice adds one task. */
-const addTask = (db, id, data) => createOnce(db.collection('tasks').doc(id), {
-  title: '', details: '', priority: 'normal', status: 'open', dueDate: today(), assigneeUid: null,
-  relatedType: null, relatedId: null, completedAt: null, origin: 'automation', ...data,
-  createdAt: now(), updatedAt: now(), updatedBy: null,
-});
+const addTask = async (db, id, data) => {
+  const created = await createOnce(db.collection('tasks').doc(id), {
+    title: '', details: '', priority: 'normal', status: 'open', dueDate: today(), assigneeUid: null,
+    relatedType: null, relatedId: null, completedAt: null, origin: 'automation', ...data,
+    createdAt: now(), updatedAt: now(), updatedBy: null,
+  });
+  if (created) await notify(db, `task_${id}`, { uid: data.assigneeUid || null, area: data.area, title: data.title, link: `#tasks/${encodeURIComponent(id)}` });
+  return created;
+};
 
 const newLead = (customer, data) => ({
   customerId: customer.id, customerName: customer.name, stage: 'new', valueUsd: null, packageId: null, travelDate: null, guests: null,
-  nextFollowUp: null, lostReason: '', notes: '', inquiryId: null, bookingId: null, campaign: null, closedAt: null,
+  nextFollowUp: null, lostReason: '', notes: '', inquiryId: null, bookingId: null, campaign: null, channel: null, closedAt: null,
   stageChangedAt: now(), createdAt: now(), updatedAt: now(), updatedBy: null, ...data,
 });
 const openLeadOf = async (db, id) => (await db.collection('leads').where('customerId', '==', id).get()).docs
@@ -71,14 +78,14 @@ const openLeadOf = async (db, id) => (await db.collection('leads').where('custom
 const intakeInquiry = async (db, inquiryId, inquiry, { quiet = false } = {}) => {
   if (!inquiry.email && !inquiry.phone) return null;
   const settings = await automationSettings(db);
-  const campaign = (inquiry.attribution && inquiry.attribution.campaign) || null;
+  const { campaign = null, source: channel = null } = inquiry.attribution || {};
   const customer = await upsertCustomer(db, { ...inquiry, source: 'website_inquiry' });
   const leadId = `inquiry_${inquiryId}`;
   const ownerUid = customer.ownerUid || settings.salesUid || null;
   const answered = ['responded', 'closed'].includes(inquiry.status);
   await createOnce(db.collection('leads').doc(leadId), newLead(customer, {
     title: { booking: 'Booking question', custom: 'Custom safari', support: 'Support request' }[inquiry.subject] || 'Website message',
-    source: 'website_inquiry', inquiryId, ownerUid, campaign, stage: answered ? 'contacted' : 'new',
+    source: 'website_inquiry', inquiryId, ownerUid, campaign, channel, stage: answered ? 'contacted' : 'new',
   }));
   await addInteraction(db, `inquiry_${inquiryId}`, {
     customerId: customer.id, leadId, channel: 'website', direction: 'in', summary: String(inquiry.message || '').slice(0, 2000),
@@ -100,6 +107,10 @@ const intakeBooking = async (db, bookingId, booking, { quiet = false } = {}) => 
   const settings = await automationSettings(db);
   const customer = await upsertCustomer(db, { ...contact, email: String(contact.email || '').toLowerCase(), source: 'website_booking' });
   const ownerUid = customer.ownerUid || settings.salesUid || null;
+  // The booking keeps the link, so one customer's trips stay together even after a merge.
+  const ref = db.collection('bookings').doc(bookingId);
+  const current = (await ref.get()).data();
+  if (current && (!current.customerId || (!current.ownerUid && ownerUid))) await ref.update({ customerId: current.customerId || customer.id, ownerUid: current.ownerUid || ownerUid });
   const facts = {
     bookingId, packageId: booking.packageId || null, valueUsd: Number(booking.totalPrice) || null,
     travelDate: booking.startDate || null, guests: Number(booking.guests) || null,
@@ -117,7 +128,7 @@ const intakeBooking = async (db, bookingId, booking, { quiet = false } = {}) => 
       await createOnce(db.collection('leads').doc(leadId), newLead(customer, {
         ...facts, title: booking.packageTitle || 'Safari request', source: 'website_booking', ownerUid, stage,
         lostReason: stage === 'lost' ? 'Booking cancelled' : '', closedAt: stage === 'new' ? null : now(),
-        campaign: (booking.attribution && booking.attribution.campaign) || null,
+        campaign: (booking.attribution && booking.attribution.campaign) || null, channel: (booking.attribution && booking.attribution.source) || null,
       }));
     }
   }
@@ -135,6 +146,21 @@ const intakeBooking = async (db, bookingId, booking, { quiet = false } = {}) => 
   return customer.id;
 };
 
+/** The request is answered: move the lead on, keep it in the history, close the first-reply task. */
+const quoteSent = async (db, bookingId, booking, by) => {
+  const lead = (await db.collection('leads').where('bookingId', '==', bookingId).limit(1).get()).docs[0];
+  if (lead && !['won', 'lost'].includes(lead.data().stage)) {
+    await lead.ref.update({ stage: 'proposal', valueUsd: booking.totalPrice, updatedAt: now(), ...(lead.data().stage === 'proposal' ? {} : { stageChangedAt: now() }) });
+  }
+  if (booking.customerId) {
+    await addInteraction(db, null, {
+      customerId: booking.customerId, leadId: lead ? lead.id : null, bookingId, channel: 'website', direction: 'out', by,
+      summary: `Quote ${booking.quote.version} for ${booking.reference || bookingId}: USD ${booking.totalPrice.toLocaleString('en-US')}, open until ${booking.quote.validUntil}.`,
+    });
+  }
+  await closeTask(db, `answer_booking_${bookingId}`);
+};
+
 const TASK_PREFIXES = ['answer_booking_', 'quote_follow_up_'];
 /** Moves the lead with the booking and closes work the decision has settled. */
 const followBookingStatus = async (db, bookingId, booking) => {
@@ -149,6 +175,8 @@ const followBookingStatus = async (db, bookingId, booking) => {
     });
   }
   for (const prefix of TASK_PREFIXES) await closeTask(db, `${prefix}${bookingId}`);
+  if (booking.quote) for (const prefix of ['quote_answer_', 'quote_expired_']) await closeTask(db, `${prefix}${bookingId}_${booking.quote.version || 1}`);
+  if (booking.changeRequest) await closeTask(db, `trip_request_${bookingId}_${booking.changeRequest.number || 1}`);
 };
 
 const closeTask = async (db, id) => {
@@ -158,5 +186,5 @@ const closeTask = async (db, id) => {
 };
 
 module.exports = {
-  automationSettings, upsertCustomer, addInteraction, addTask, closeTask, newLead, openLeadOf, intakeInquiry, intakeBooking, followBookingStatus,
+  automationSettings, upsertCustomer, addInteraction, addTask, closeTask, newLead, openLeadOf, quoteSent, intakeInquiry, intakeBooking, followBookingStatus,
 };

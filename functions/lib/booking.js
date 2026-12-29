@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const { Timestamp } = require('firebase-admin/firestore');
 const { DAY_MS, DEFAULT_MAX_GUESTS } = require('./validation');
 
 const TRANSITIONS = {
@@ -35,7 +36,30 @@ const hash = (value) => crypto.createHash('sha256').update(value).digest('hex');
 // so a repeat never reveals somebody else's booking.
 const fingerprint = (request, userId) => hash(JSON.stringify([
   request.type, request.packageId, request.guests, request.startDate, request.roomType,
-  request.customer.name, request.customer.email, request.customer.phone, request.specialRequests, userId || '',
+  request.customer.name, request.customer.email, request.customer.phone, request.specialRequests, userId || '', ...(request.extras.length ? [request.extras] : []),
 ]));
 
-module.exports = { TRANSITIONS, canTransition, endDateFor, maxGuestsFor, newReference, hash, fingerprint };
+/** Prices come from the package, never from the browser. */
+const priceExtras = (pkg, names, guests) => names.map((name) => {
+  const extra = (pkg.extras || []).find((e) => e.name === name);
+  if (!extra) return null;
+  const { priceUsd, per } = extra;
+  return { name, priceUsd, per, totalUsd: per === 'group' ? priceUsd : priceUsd * guests };
+});
+const extrasTotal = (extras) => (extras || []).reduce((sum, e) => sum + (Number(e.totalUsd) || 0), 0);
+
+/** Why these dates cannot be offered, or null. `confirmed` holds the confirmed trips on the same safari. */
+const dateProblem = (pkg, { startDate, endDate, guests }, confirmed = []) => {
+  const closed = (pkg.unavailable || []).find((p) => p.from <= endDate && p.to >= startDate);
+  if (closed) return `This safari is not offered from ${closed.from} to ${closed.to}. Please choose other dates.`;
+  const capacity = Number(pkg.capacity);
+  if (!capacity) return null;
+  const taken = confirmed.filter((b) => b.startDate && b.startDate <= endDate && (b.endDate || b.startDate) >= startDate).reduce((sum, b) => sum + (Number(b.guests) || 0), 0);
+  return taken + guests > capacity ? `This safari is full on these dates (${Math.max(0, capacity - taken)} places left). Please choose other dates.` : null;
+};
+
+/** One line of the booking's history. Customers can read it, so it never names a staff member. */
+const event = (type, by, extra = {}) => ({ type, by, at: Timestamp.now(), ...extra });
+
+module.exports = {
+  priceExtras, extrasTotal, dateProblem, event, TRANSITIONS, canTransition, endDateFor, maxGuestsFor, newReference, hash, fingerprint };

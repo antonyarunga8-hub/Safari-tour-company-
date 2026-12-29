@@ -7,6 +7,11 @@
  *   steps      allowed status changes
  *   guard      checks on the merged record: ({ before, next, changes, actor, creating })
  *   derive     extra fields set by the server
+ *   publish    the field and value that make a record public. Editors work on a draft copy of a
+ *              public record (functions/content.js), and approval can be required
+ *   revisions  keep the replaced version: true for every change, or a list of fields that matter
+ *   log        a history entry written in the same transaction
+ *   after      notices sent once the change is saved
  */
 const { HttpsError } = require('firebase-functions/v2/https');
 const { FieldValue } = require('firebase-admin/firestore');
@@ -21,18 +26,37 @@ const ordered = (next, from, to) => { if (next[from] && next[to] && next[to] < n
 
 const LEAD_STAGES = ['new', 'contacted', 'qualified', 'proposal', 'won', 'lost'];
 const LEAD_SOURCES = ['website_inquiry', 'website_booking', 'whatsapp', 'phone', 'email', 'referral', 'social', 'walk_in', 'agent', 'other'];
-const SUPPLIER_TYPES = ['accommodation', 'guide', 'transport', 'activity', 'other'];
-const CHANNELS = ['instagram', 'facebook', 'tiktok', 'youtube', 'x', 'whatsapp', 'email', 'website'];
+const SUPPLIER_TYPES = ['accommodation', 'camp', 'guide', 'driver', 'transport', 'activity', 'tour_operator', 'other'];
+/** One person or vehicle cannot serve two groups on the same day. */
+const SINGLE_USE = ['guide', 'driver', 'transport'];
+const CHANNELS = ['instagram', 'facebook', 'linkedin', 'tiktok', 'youtube', 'x', 'whatsapp', 'email', 'website'];
+/** Marketing department functions. A person can hold several; an empty one is shown as not filled. */
+const FUNCTIONS = ['marketing_manager', 'content_strategist', 'copywriter', 'graphic_designer', 'photographer', 'social_manager', 'community_manager', 'analyst'];
+const AUTOMATION_RULES = [
+  'lead_follow_up', 'quiet_lead', 'quote_follow_up', 'quote_expired', 'trips', 'waiting_conversation', 'escalate_conversation', 'conversation_follow_up',
+  'supplier_documents', 'supplier_information', 'content', 'data_retention', 'scheduled_content', 'review_emails', 'task_digest', 'daily_summary',
+];
 const METRICS = ['reach', 'impressions', 'engagements', 'clicks', 'spendUsd'];
 const CHECKS = ['registration', 'licence', 'insurance', 'references', 'siteVisit', 'agreement', 'ratesAgreed'];
 /** Pages whose files ship with the site. Their text can be changed but not removed. */
-const BUILT_IN_PAGES = ['home', 'packages', 'destinations', 'gallery', 'reviews', 'about', 'contact', 'partners', 'privacy', 'terms'];
+const BUILT_IN_PAGES = ['home', 'packages', 'destinations', 'gallery', 'reviews', 'about', 'contact', 'faq', 'partners', 'privacy', 'terms'];
 
-const verificationChecks = (type) => ['registration', 'licence', 'insurance', 'references', ...(type === 'accommodation' ? ['siteVisit'] : [])];
+const verificationChecks = (type) => ['registration', 'licence', 'insurance', 'references', ...(['accommodation', 'camp'].includes(type) ? ['siteVisit'] : [])];
 
 const publishing = {
   draft: ['published'],
   published: ['draft'],
+};
+const byStatus = { field: 'status', on: 'published', off: 'draft' };
+const isLive = ({ publish }, record) => Boolean(record) && (record[publish.field] === undefined ? Boolean(publish.missing) : record[publish.field] === publish.on);
+const STATUS = F.choice('Status', { of: ['draft', 'published'], initial: 'draft' });
+/** How the page looks in search results and when shared. */
+const SEO = {
+  seoTitle: F.text('Search title', { max: 70 }),
+  seoDescription: F.text('Search description', { max: 170 }),
+  socialTitle: F.text('Sharing title', { max: 90 }),
+  socialDescription: F.text('Sharing description', { max: 200 }),
+  socialImage: F.image('Sharing photo'),
 };
 
 const RECORDS = {
@@ -88,12 +112,12 @@ const RECORDS = {
     fields: {
       title: F.text('Title', { required: true, max: 200 }),
       details: F.text('Details', { max: 3000, multiline: true }),
-      area: F.choice('Team', { required: true, of: ['general', 'sales', 'suppliers', 'content', 'marketing'] }),
+      area: F.choice('Team', { required: true, of: ['general', 'sales', 'suppliers', 'content', 'marketing', 'operations'] }),
       priority: F.choice('Priority', { of: ['low', 'normal', 'high'], initial: 'normal' }),
       status: F.choice('Status', { of: ['open', 'in_progress', 'done', 'cancelled'], initial: 'open' }),
       dueDate: F.date('Due date'),
       assigneeUid: F.staff('Assigned to', { area: (next) => next.area }),
-      relatedType: F.choice('Related record', { of: ['customers', 'leads', 'bookings', 'conversations', 'suppliers', 'campaigns', 'contentItems'] }),
+      relatedType: F.choice('Related record', { of: ['customers', 'leads', 'bookings', 'conversations', 'suppliers', 'campaigns', 'contentItems', 'contentDrafts'] }),
       relatedId: F.ref('Related record'),
     },
     derive: ({ before, next }) => (!before || before.status !== next.status
@@ -110,7 +134,17 @@ const RECORDS = {
       status: F.choice('Status', { required: true, of: ['waiting_staff', 'waiting_customer', 'resolved'] }),
       assigneeUid: F.staff('Assigned to', { area: 'sales' }),
       followUpDate: F.date('Follow up on'),
+      priority: F.choice('Priority', { of: ['normal', 'urgent'], initial: 'normal' }),
+      escalated: F.flag('With a manager'),
+      escalationNote: F.text('Why a manager is needed', { max: 1000, multiline: true }),
     },
+    guard: ({ next, changes }) => { if (changes.escalated && !next.escalationNote) invalid('escalationNote', 'Say what the manager needs to decide.'); },
+    derive: ({ before, changes, actor }) => (changes.escalated !== undefined && changes.escalated !== Boolean(before.escalated)
+      ? { escalatedAt: changes.escalated ? FieldValue.serverTimestamp() : null, escalatedBy: changes.escalated ? actor.actorUid : null } : {}),
+    after: ({ id, before, next, actor }) => [
+      ...(next.escalated && !(before && before.escalated) ? [[`escalated_${id}_${Date.now()}`, { area: 'manager', except: actor.actorUid, title: 'A conversation needs a manager', link: `#care/${id}` }]] : []),
+      ...(next.assigneeUid && next.assigneeUid !== before.assigneeUid && next.assigneeUid !== actor.actorUid ? [[`care_${id}_${Date.now()}`, { uid: next.assigneeUid, title: 'A conversation was assigned to you', link: `#care/${id}` }]] : []),
+    ],
     label: (r) => r.channel,
   },
 
@@ -122,7 +156,15 @@ const RECORDS = {
       category: F.choice('Category', { required: true, of: ['greeting', 'quote', 'booking', 'follow_up', 'pre_travel', 'after_travel', 'support', 'supplier'] }),
       body: F.text('Message', { required: true, max: 2000, multiline: true }),
       isActive: F.flag('In use', { initial: true }),
+      approved: F.flag('Approved'),
     },
+    // Approval covers the exact words, so new words need a new approval.
+    adjust: ({ before, changes }) => { if (before && changes.body !== undefined && changes.body !== before.body && changes.approved === undefined) changes.approved = false; },
+    guard: ({ before, next, changes, actor }) => {
+      if (next.approved && (!before || changes.approved) && !actor.can('manager')) throw new HttpsError('permission-denied', 'Only a manager can approve a template.');
+    },
+    derive: ({ before, next, actor }) => (Boolean(before && before.approved) !== Boolean(next.approved)
+      ? { approvedBy: next.approved ? actor.actorUid : null, approvedAt: next.approved ? FieldValue.serverTimestamp() : null } : {}),
     label: (r) => r.name,
   },
 
@@ -137,6 +179,8 @@ const RECORDS = {
       phone: F.phone('Phone number'),
       country: F.text('Country', { max: 80 }),
       location: F.text('Location', { max: 200 }),
+      operatingAreas: F.list('Operating areas', { max: 30, itemMax: 80 }),
+      unavailable: F.periods('Dates not available'),
       website: F.url('Website'),
       services: F.text('Services', { max: 3000, multiline: true }),
       capacity: F.number('Capacity', { max: 10000, whole: true }),
@@ -190,11 +234,14 @@ const RECORDS = {
       }
       return { checkLog: log };
     },
+    log: ({ id, before, next, changes, actor }) => (!before || before.status !== next.status ? ['supplierEvents', {
+      supplierId: id, kind: 'status', from: before ? before.status : null, to: next.status, body: changes.decisionNote || '', channel: null, direction: 'internal', by: actor.actorUid,
+    }] : null),
     label: (r) => r.name,
   },
 
   bookingServices: {
-    areas: ['sales', 'suppliers'],
+    areas: ['sales', 'suppliers', 'operations'],
     fields: {
       bookingId: F.ref('Booking', { required: true, collection: 'bookings' }),
       supplierId: F.ref('Supplier', { required: true, collection: 'suppliers' }),
@@ -213,14 +260,23 @@ const RECORDS = {
         if (refs.supplierId.status !== 'active') refuse('Only active suppliers can be used. Finish onboarding first.');
         if (['cancelled', 'completed'].includes(refs.bookingId.status)) refuse(`This booking is ${refs.bookingId.status}.`);
       }
-      // A person or vehicle can only be in one place; lodges and activities can host several groups.
-      if (next.status === 'confirmed' && ['guide', 'transport'].includes(refs.supplierId.type)) {
-        const clash = siblings.find((s) => s.status === 'confirmed' && s.startDate <= next.endDate && s.endDate >= next.startDate);
-        if (clash) refuse(`${refs.supplierId.name} is already confirmed from ${clash.startDate} to ${clash.endDate}.`);
+      if (!['requested', 'confirmed'].includes(next.status) || !(creating || changes.status || changes.startDate || changes.endDate)) return;
+      const supplier = refs.supplierId;
+      const closed = (supplier.unavailable || []).find((p) => p.from <= next.endDate && p.to >= next.startDate);
+      if (closed) refuse(`${supplier.name} is not available from ${closed.from} to ${closed.to}.`);
+      if (next.status !== 'confirmed') return;
+      const overlapping = siblings.filter((s) => s.status === 'confirmed' && s.startDate <= next.endDate && s.endDate >= next.startDate);
+      // Lodges and activities can host several groups, up to their capacity.
+      if (SINGLE_USE.includes(supplier.type)) {
+        if (overlapping.length) refuse(`${supplier.name} is already confirmed from ${overlapping[0].startDate} to ${overlapping[0].endDate}.`);
+      } else if (supplier.capacity) {
+        const taken = overlapping.reduce((sum, s) => sum + (Number(s.guests) || 0), 0);
+        const guests = Number(refs.bookingId.guests) || 0;
+        if (taken + guests > supplier.capacity) refuse(`${supplier.name} has room for ${supplier.capacity}. ${taken} are already confirmed on these dates and this trip has ${guests}.`);
       }
     },
     siblings: (next) => ['supplierId', next.supplierId],
-    derive: ({ refs }) => ({ supplierName: refs.supplierId.name, supplierType: refs.supplierId.type, bookingReference: refs.bookingId.reference || null }),
+    derive: ({ refs }) => ({ supplierName: refs.supplierId.name, supplierType: refs.supplierId.type, bookingReference: refs.bookingId.reference || null, guests: Number(refs.bookingId.guests) || null }),
     label: (r) => `${r.supplierName || ''} ${r.bookingReference || ''}`.trim(),
   },
 
@@ -236,12 +292,12 @@ const RECORDS = {
       highlights: F.list('Highlights', { max: 20 }),
       heroImage: F.image('Main photo'),
       searchTerm: F.text('Package search word', { max: 80 }),
-      seoTitle: F.text('Search title', { max: 70 }),
-      seoDescription: F.text('Search description', { max: 170 }),
+      ...SEO,
       order: F.number('Position', { max: 1000, initial: 0 }),
-      status: F.choice('Status', { of: ['draft', 'published'], initial: 'draft' }),
+      status: STATUS,
     },
     steps: publishing,
+    publish: byStatus,
     newId: (data) => slugify(data.name),
     duplicate: 'A destination with this name already exists.',
     guard: ({ next }) => {
@@ -261,12 +317,12 @@ const RECORDS = {
       heroText: F.text('Introduction', { max: 400 }),
       heroImage: F.image('Main photo'),
       body: F.text('Text', { max: 50000, multiline: true }),
-      seoTitle: F.text('Search title', { max: 70 }),
-      seoDescription: F.text('Search description', { max: 170 }),
+      ...SEO,
       showInFooter: F.flag('Link in the footer'),
-      status: F.choice('Status', { of: ['draft', 'published'], initial: 'draft' }),
+      status: STATUS,
     },
     steps: publishing,
+    publish: byStatus,
     allowId: (id) => BUILT_IN_PAGES.includes(id),
     newId: (data) => slugify(data.title),
     duplicate: 'A page with this title already exists.',
@@ -276,6 +332,146 @@ const RECORDS = {
     },
     derive: ({ id }) => ({ builtIn: BUILT_IN_PAGES.includes(id) }),
     label: (r) => r.title,
+  },
+
+  packages: {
+    areas: ['content'],
+    revisions: true,
+    fields: {
+      title: F.text('Title', { required: true, max: 200 }),
+      location: F.text('Destination', { required: true, max: 200 }),
+      description: F.text('Description', { max: 5000, multiline: true }),
+      priceFrom: F.number('Price per person', { required: true, min: 1, max: 1000000 }),
+      durationDays: F.number('Duration', { required: true, min: 1, max: 60, whole: true }),
+      maxGuests: F.number('Largest group', { min: 1, max: 50, whole: true }),
+      capacity: F.number('Travellers at the same time', { min: 1, max: 1000, whole: true }),
+      unavailable: F.periods('Closed dates'),
+      highlights: F.list('Highlights', { max: 30 }),
+      inclusions: F.list('Included', { max: 40 }),
+      exclusions: F.list('Not included', { max: 40 }),
+      extras: F.items('Optional extras', { max: 20, of: {
+        name: F.text('Name of the extra', { required: true, max: 120 }),
+        description: F.text('Description of the extra', { max: 400 }),
+        priceUsd: F.number('Price of the extra', { required: true, max: 100000 }),
+        per: F.choice('Priced per', { of: ['person', 'group'], initial: 'person' }),
+      } }),
+      itinerary: F.items('Itinerary', { max: 60, of: { title: F.text('Day title', { max: 200 }), description: F.text('Day description', { max: 2000, multiline: true }) } }),
+      images: F.images('Photos'),
+      ...SEO,
+      isActive: F.flag('Published'),
+    },
+    // Packages saved before this switch existed are public.
+    publish: { field: 'isActive', on: true, off: false, missing: true },
+    newId: (data) => { const slug = slugify(data.title); return slug && `package-${slug}`; },
+    duplicate: 'A package with this title already exists. Choose a different title.',
+    guard: ({ next }) => {
+      if ((next.itinerary || []).length > next.durationDays) invalid('itinerary', `The itinerary has ${next.itinerary.length} days but the safari lasts ${next.durationDays}.`);
+      const names = (next.extras || []).map((e) => e.name.toLowerCase());
+      if (new Set(names).size !== names.length) invalid('extras', 'Two optional extras have the same name.');
+      if (next.isActive !== false && !(next.images || []).length && !next.heroImage) invalid('images', 'Add at least one photo before publishing.');
+    },
+    derive: ({ before, next, changes }) => ({ ...(before ? {} : { slug: slugify(next.title) }), ...(changes.images ? { heroImage: changes.images[0] || '' } : {}) }),
+    label: (r) => r.title,
+  },
+
+  gallery: {
+    areas: ['content'],
+    revisions: true,
+    fields: {
+      imageUrl: F.image('Photo', { required: true }),
+      caption: F.text('Caption', { required: true, max: 300 }),
+      alt: F.text('Description for people who cannot see it', { max: 300 }),
+      credit: F.text('Photographer or source', { max: 150 }),
+      tags: F.list('Categories', { max: 15, itemMax: 40 }),
+      order: F.number('Position', { max: 100000, initial: 0 }),
+      hidden: F.flag('Hidden from the website'),
+    },
+    publish: { field: 'hidden', on: false, off: true, missing: true },
+    label: (r) => r.caption,
+  },
+
+  faqs: {
+    areas: ['content'],
+    revisions: true,
+    fields: {
+      question: F.text('Question', { required: true, max: 200 }),
+      answer: F.text('Answer', { max: 3000, multiline: true }),
+      topic: F.choice('Topic', { of: ['booking', 'travel', 'safari', 'payment', 'other'], initial: 'other' }),
+      order: F.number('Position', { max: 1000, initial: 0 }),
+      status: STATUS,
+    },
+    steps: publishing,
+    publish: byStatus,
+    guard: ({ next }) => { if (next.status === 'published' && !next.answer) invalid('answer', 'Write the answer before publishing.'); },
+    label: (r) => r.question,
+  },
+
+  teamProfiles: {
+    areas: ['content'],
+    revisions: true,
+    fields: {
+      name: F.text('Name', { required: true, max: 100 }),
+      jobTitle: F.text('Role', { max: 100 }),
+      kind: F.choice('Shown as', { of: ['team', 'guide'], initial: 'team' }),
+      bio: F.text('About them', { max: 1500, multiline: true }),
+      photo: F.image('Photo'),
+      languages: F.list('Languages', { max: 15, itemMax: 40 }),
+      specialities: F.list('Knows best', { max: 15, itemMax: 80 }),
+      consent: F.flag('Agreed to be shown'),
+      order: F.number('Position', { max: 1000, initial: 0 }),
+      status: STATUS,
+    },
+    steps: publishing,
+    publish: byStatus,
+    guard: ({ next }) => {
+      if (next.status !== 'published') return;
+      if (!next.consent) invalid('consent', 'This person has to agree before their profile is public.');
+      if (!next.jobTitle) invalid('jobTitle', 'Enter their role before publishing.');
+    },
+    label: (r) => r.name,
+  },
+
+  offers: {
+    areas: ['content'],
+    revisions: true,
+    fields: {
+      title: F.text('Title', { required: true, max: 120 }),
+      summary: F.text('Summary', { max: 300 }),
+      terms: F.text('Conditions', { max: 2000, multiline: true }),
+      packageId: F.ref('Safari', { collection: 'packages' }),
+      startDate: F.date('First day'),
+      endDate: F.date('Last day'),
+      image: F.image('Photo'),
+      order: F.number('Position', { max: 1000, initial: 0 }),
+      status: STATUS,
+    },
+    steps: publishing,
+    publish: byStatus,
+    guard: ({ next }) => {
+      ordered(next, 'startDate', 'endDate');
+      if (next.status !== 'published') return;
+      if (!next.summary) invalid('summary', 'Write a summary before publishing.');
+      if (!next.terms) invalid('terms', 'Write the conditions, so customers know exactly what is offered.');
+      if (!next.endDate) invalid('endDate', 'Set the last day of the offer.');
+    },
+    derive: ({ refs, next }) => ({ packageTitle: next.packageId ? (refs.packageId || {}).title || null : null, packageSlug: next.packageId ? (refs.packageId || {}).slug || null : null }),
+    label: (r) => r.title,
+  },
+
+  media: {
+    areas: ['content', 'marketing'],
+    fields: {
+      url: F.image('Photo', { required: true }),
+      alt: F.text('Description', { max: 300 }),
+      credit: F.text('Photographer or source', { max: 150 }),
+      licence: F.choice('Right to use it', { of: ['own', 'licensed', 'permission', 'unknown'], initial: 'unknown' }),
+      peopleConsent: F.choice('People in the photo', { of: ['none', 'agreed', 'not_asked'], initial: 'none' }),
+      tags: F.list('Tags', { max: 15, itemMax: 40 }),
+    },
+    newId: (data) => mediaId(data.url),
+    allowId: (id) => /^m_[a-f0-9]{30}$/.test(id),
+    guard: ({ id, next }) => { if (id !== mediaId(next.url)) invalid('url', 'The photo cannot be changed. Upload the other photo instead.'); },
+    label: () => 'Photo details',
   },
 
   siteSettings: {
@@ -289,6 +485,7 @@ const RECORDS = {
       address: F.text('Office address', { max: 300, multiline: true }),
       facebook: F.url('Facebook'),
       instagram: F.url('Instagram'),
+      linkedin: F.url('LinkedIn'),
       x: F.url('X'),
       tiktok: F.url('TikTok'),
       youtube: F.url('YouTube'),
@@ -313,6 +510,13 @@ const RECORDS = {
       salesUid: F.staff('Default sales person', { area: 'sales' }),
       suppliersUid: F.staff('Default supplier manager', { area: 'suppliers' }),
       marketingUid: F.staff('Default marketer', { area: 'marketing' }),
+      managerUid: F.staff('Manager for escalations', { area: 'manager' }),
+      runHour: F.number('Hour of the daily run', { min: 0, max: 23, whole: true, initial: 6 }),
+      pausedRules: F.list('Paused rules', { of: AUTOMATION_RULES }),
+      escalateDays: F.number('Escalation', { min: 1, max: 14, whole: true, initial: 2 }),
+      dailySummaryEmail: F.flag('Daily summary email'),
+      contentApproval: F.flag('Website changes need approval'),
+      retentionMonths: F.number('Keep inactive enquiries', { min: 1, max: 120, whole: true }),
     },
     label: () => 'Automation',
   },
@@ -348,11 +552,22 @@ const RECORDS = {
 
   contentItems: {
     areas: ['marketing'],
+    // Only wording and pictures are worth keeping, not every status change.
+    revisions: ['title', 'brief', 'caption', 'hashtags', 'creative', 'imageUrl', 'linkPath'],
     fields: {
       title: F.text('Title', { required: true, max: 200 }),
       campaignId: F.ref('Campaign', { required: true, collection: 'campaigns' }),
       channel: F.choice('Channel', { required: true, of: CHANNELS }),
       format: F.text('Format', { max: 60 }),
+      theme: F.text('Weekly theme', { max: 120 }),
+      audience: F.text('Target audience', { max: 300 }),
+      callToAction: F.text('Call to action', { max: 200 }),
+      reviewerUid: F.staff('Reviewer', { area: 'marketing_lead' }),
+      copyUid: F.staff('Copywriter', { area: 'marketing' }),
+      visualUid: F.staff('Designer or photographer', { area: 'marketing' }),
+      copyDue: F.date('Text due'),
+      visualDue: F.date('Photo or video due'),
+      dependsOnId: F.ref('Has to follow', { collection: 'contentItems' }),
       scheduledDate: F.date('Publishing date', { required: true }),
       scheduledTime: F.text('Publishing time', { max: 5 }),
       ownerUid: F.staff('Owner', { area: 'marketing' }),
@@ -384,7 +599,9 @@ const RECORDS = {
       if (edited && ['approved', 'in_review'].includes(before.status) && !changes.status) changes.status = 'draft';
       else if (edited && ['approved', 'published'].includes(changes.status)) refuse('Save the new text first, then send it for review again.');
     },
-    guard: ({ before, next, changes, actor }) => {
+    guard: ({ id, before, next, changes, actor, refs }) => {
+      if (next.dependsOnId === id) invalid('dependsOnId', 'An item cannot wait for itself.');
+      if (changes.status === 'published' && refs.dependsOnId && refs.dependsOnId.status && refs.dependsOnId.status !== 'published') refuse(`"${refs.dependsOnId.title}" has to be published first.`);
       if (next.scheduledTime && !/^([01]\d|2[0-3]):[0-5]\d$/.test(next.scheduledTime)) invalid('scheduledTime', 'Use a time such as 18:30.');
       if (next.linkPath && !/^\/(?!\/)[^\s"'<>]*$/.test(next.linkPath)) invalid('linkPath', 'Use a page on this website, starting with /.');
       const moved = before && changes.status && changes.status !== before.status ? changes.status : null;
@@ -414,13 +631,21 @@ const RECORDS = {
         ...(before && changes.metrics ? { metricsBy: actor.actorUid, metricsAt: now } : {}),
       };
     },
+    after: ({ id, before, next, actor }) => {
+      const moved = before && before.status !== next.status ? next.status : null;
+      const link = `#calendar/${id}`;
+      if (moved === 'in_review') return [[`review_${id}_${Date.now()}`, { ...(next.reviewerUid ? { uid: next.reviewerUid } : { area: 'marketing_lead' }), except: actor.actorUid, title: `Ready for review: ${next.title}`, link }]];
+      if (['approved', 'changes_requested'].includes(moved)) return [[`${moved}_${id}_${Date.now()}`, { uid: next.ownerUid || before.submittedBy, except: actor.actorUid, title: `${moved === 'approved' ? 'Approved' : 'Changes requested'}: ${next.title}`, link }]];
+      return [];
+    },
     label: (r) => r.title,
   },
 };
 
+const mediaId = (url) => `m_${hash(String(url)).slice(0, 30)}`;
 /** The same person always gets the same id, so two simultaneous requests cannot create two customers. */
 const customerId = ({ email, phone }) => `c_${hash(email ? `email:${email}` : `phone:${phoneDigits(phone)}`).slice(0, 32)}`;
 
 module.exports = {
-  RECORDS, BUILT_IN_PAGES, LEAD_STAGES, LEAD_SOURCES, SUPPLIER_TYPES, CHANNELS, METRICS, CHECKS, verificationChecks, customerId,
+  RECORDS, BUILT_IN_PAGES, LEAD_STAGES, LEAD_SOURCES, SUPPLIER_TYPES, CHANNELS, METRICS, CHECKS, FUNCTIONS, AUTOMATION_RULES, isLive, mediaId, verificationChecks, customerId,
 };

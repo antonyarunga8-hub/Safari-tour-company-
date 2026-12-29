@@ -9,14 +9,18 @@ service cloud.firestore {
     }
     // Roles come from the signed token. Administrators can do everything.
     function can(role) {
-      return isAdmin() || (isSignedIn() && role in request.auth.token.get('roles', []));
+      return isAdmin() || (isSignedIn() && request.auth.token.get('roles', []).hasAny([role, 'manager']));
+    }
+    // Managers run every team but do not see access, settings or the activity log.
+    function isManager() {
+      return can('manager');
     }
     function isMarketing() {
       return can('marketing') || can('marketing_lead');
     }
     function isStaff() {
       return isAdmin() || (isSignedIn()
-        && request.auth.token.get('roles', []).hasAny(['sales', 'suppliers', 'content', 'marketing', 'marketing_lead']));
+        && request.auth.token.get('roles', []).hasAny(['sales', 'suppliers', 'content', 'marketing', 'marketing_lead', 'operations', 'manager']));
     }
     function isText(value, min, max) {
       return value is string && value.size() >= min && value.size() <= max;
@@ -32,29 +36,10 @@ service cloud.firestore {
 
     // Deletes in every collection go through the audited deleteRecord function.
 
-    match /packages/{id} {
-      function isValidPackage() {
-        let d = request.resource.data;
-        return isText(d.title, 1, 200)
-          && d.priceFrom is number && d.priceFrom > 0
-          && d.durationDays is number && d.durationDays >= 1
-          && (!('images' in d) || (d.images is list && d.images.size() <= 30))
-          && (!('itinerary' in d) || (d.itinerary is list && d.itinerary.size() <= 60));
-      }
-      allow read: if true;
-      // rating and reviewCount are calculated from approved reviews only.
-      allow create: if can('content') && isAttributed() && isValidPackage()
-        && !request.resource.data.keys().hasAny(['rating', 'reviewCount']);
-      allow update: if can('content') && isAttributed() && isValidPackage()
-        && !changed().hasAny(['rating', 'reviewCount']);
-    }
-
-    match /gallery/{id} {
-      allow read: if true;
-      allow create, update: if can('content') && isAttributed()
-        && isText(request.resource.data.imageUrl, 1, 2000)
-        && isText(request.resource.data.caption, 1, 300);
-    }
+    // Prices, itineraries and photos are saved by saveRecord and contentAction, which validate them,
+    // keep the replaced version and write the activity log.
+    match /packages/{id} { allow read: if true; allow write: if false; }
+    match /gallery/{id} { allow read: if true; allow write: if false; }
 
     match /reviews/{id} {
       function isValidReview() {
@@ -82,14 +67,20 @@ service cloud.firestore {
     // Created by createBooking and changed by updateBooking, which validate,
     // price, rate-limit and audit. No client can write here directly.
     match /bookings/{id} {
-      allow read: if can('sales')
+      allow read: if can('sales') || can('operations')
         || (isSignedIn() && resource.data.userId == request.auth.uid);
       allow write: if false;
     }
 
     // Staff notes. Kept apart because customers can read their own booking.
     match /bookingNotes/{id} {
-      allow read: if can('sales');
+      allow read: if can('sales') || can('operations');
+      allow write: if false;
+    }
+
+    // Names, health and diet needs. Customers read and write theirs through getTrip and updateTrip.
+    match /bookingTravellers/{id} {
+      allow read: if can('sales') || can('operations');
       allow write: if false;
     }
 
@@ -153,12 +144,24 @@ service cloud.firestore {
       allow read: if can('sales');
       match /messages/{messageId} { allow read: if can('sales'); }
     }
-    match /suppliers/{id} { allow read: if can('suppliers') || can('sales'); }
-    match /bookingServices/{id} { allow read: if can('suppliers') || can('sales'); }
+    match /suppliers/{id} { allow read: if can('suppliers') || can('sales') || can('operations'); }
+    match /bookingServices/{id} { allow read: if can('suppliers') || can('sales') || can('operations'); }
+    match /supplierEvents/{id} { allow read: if can('suppliers'); }
+    match /supplierDocuments/{id} { allow read: if can('suppliers'); }
     match /campaigns/{id} { allow read: if isMarketing(); }
     match /contentItems/{id} { allow read: if isMarketing(); }
-    match /contentRevisions/{id} { allow read: if can('content'); }
-    match /automationRuns/{id} { allow read: if isAdmin(); }
+    match /contentRevisions/{id} {
+      allow read: if can('content') || (isMarketing() && resource.data.collection == 'contentItems');
+    }
+    match /contentDrafts/{id} { allow read: if can('content'); }
+    match /media/{id} { allow read: if can('content') || isMarketing(); }
+    match /automationRuns/{id} { allow read: if isManager(); }
+    match /customerMerges/{id} { allow read: if isAdmin(); }
+    match /notifications/{id} {
+      allow read: if isStaff() && resource.data.uid == request.auth.uid;
+      allow update: if isStaff() && resource.data.uid == request.auth.uid
+        && changed().hasOnly(['readAt']) && request.resource.data.readAt == request.time;
+    }
     match /settings/automation { allow read: if isStaff(); }
     match /system/integrations { allow read: if isStaff(); }
 
@@ -172,7 +175,10 @@ service cloud.firestore {
       allow get: if resource == null || resource.data.status == 'published' || can('content');
       allow list: if resource.data.status == 'published' || can('content');
     }
+    match /faqs/{id} { allow read: if resource.data.status == 'published' || can('content'); }
+    match /teamProfiles/{id} { allow read: if resource.data.status == 'published' || can('content'); }
+    match /offers/{id} { allow read: if resource.data.status == 'published' || can('content'); }
 
-    // rateLimits, submissionLocks and anything else: no client access.
+    // accessKeys, rateLimits, submissionLocks and anything else: no client access.
   }
 }

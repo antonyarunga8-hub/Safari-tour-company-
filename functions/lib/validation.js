@@ -97,6 +97,14 @@ const attribution = (data) => {
   return Object.keys(tags).length ? { attribution: tags } : {};
 };
 
+const extraNames = (data) => {
+  if (data.extras === undefined || data.extras === null) return [];
+  if (!Array.isArray(data.extras) || data.extras.length > 20 || data.extras.some((name) => typeof name !== 'string' || name.length > 120)) {
+    throw new ValidationError('extras', 'The optional extras are not valid.');
+  }
+  return [...new Set(data.extras)];
+};
+
 const validateBooking = (data, now = new Date()) => {
   requireObject(data);
   const type = oneOf(data, 'type', BOOKING_TYPES, 'Request type');
@@ -122,6 +130,7 @@ const validateBooking = (data, now = new Date()) => {
       phone: phone(data, true),
     },
     specialRequests: text(data, 'specialRequests', { max: 2000, label: 'Special requests', multiline: true }),
+    extras: extraNames(data),
     ...attribution(data),
   };
 };
@@ -148,6 +157,10 @@ module.exports = {
   DOC_ID_RE,
   DEFAULT_MAX_GUESTS,
   DAY_MS,
+  startDate,
+  oneOf,
+  ROOM_TYPES,
+  extraNames,
   validateBooking,
   validateInquiry,
   validateSubscription,

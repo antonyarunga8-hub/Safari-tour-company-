@@ -5,7 +5,10 @@ service firebase.storage {
       return request.auth != null && request.auth.token.get('admin', false) == true;
     }
     function can(role) {
-      return isAdmin() || (request.auth != null && role in request.auth.token.get('roles', []));
+      return isAdmin() || (request.auth != null && request.auth.token.get('roles', []).hasAny([role, 'manager']));
+    }
+    function isEditor() {
+      return can('content') || can('marketing') || can('marketing_lead');
     }
     // SVG is excluded on purpose: it can carry scripts.
     function isSafeImage() {
@@ -14,27 +17,33 @@ service firebase.storage {
     }
 
     match /packages/{allPaths=**} {
-      allow read: if true;
+      // Visitors open single photos. Only the media library may list a folder.
+      allow get: if true;
+      allow list: if isEditor();
       allow create, update: if can('content') && isSafeImage();
       allow delete: if can('content');
     }
     match /gallery/{allPaths=**} {
-      allow read: if true;
+      allow get: if true;
+      allow list: if isEditor();
       allow create, update: if can('content') && isSafeImage();
       allow delete: if can('content');
     }
     match /hero/{allPaths=**} {
-      allow read: if true;
+      allow get: if true;
+      allow list: if isEditor();
       allow create, update: if can('content') && isSafeImage();
       allow delete: if can('content');
     }
     match /content/{allPaths=**} {
-      allow read: if true;
+      allow get: if true;
+      allow list: if isEditor();
       allow create, update: if can('content') && isSafeImage();
       allow delete: if can('content');
     }
     match /marketing/{allPaths=**} {
-      allow read: if true;
+      allow get: if true;
+      allow list: if isEditor();
       allow create, update: if (can('marketing') || can('marketing_lead')) && isSafeImage();
       allow delete: if isAdmin();
     }

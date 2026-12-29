@@ -19,4 +19,7 @@ const changedFields = (before, after) => {
     .sort();
 };
 
-module.exports = { entry, changedFields };
+/** Work done by the schedule. It acts for the person who approved it. */
+const systemActor = (uid = null) => ({ actorUid: uid, actorEmail: null, isAdmin: true, isStaff: true, can: () => true });
+
+module.exports = { entry, changedFields, systemActor };

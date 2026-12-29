@@ -5,7 +5,7 @@ const { initializeTestEnvironment, assertFails, assertSucceeds } = require('@fir
 const {
   doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, collection, getDocs, query, where, serverTimestamp,
 } = require('firebase/firestore');
-const { ref, uploadBytes, getBytes } = require('firebase/storage');
+const { ref, uploadBytes, getBytes, listAll } = require('firebase/storage');
 
 const root = path.join(__dirname, '..', '..');
 const PKG = 'package-kenya-big-five';
@@ -102,17 +102,15 @@ test('reviews: only approved ones are public, only admins moderate', async () =>
   await assertFails(updateDoc(doc(boss, 'reviews/r-ok'), { comment: 'put words in their mouth', ...stamp('boss') }));
 });
 
-test('packages: public read, attributed admin writes, server-owned rating', async () => {
+test('packages and gallery: public read, and nobody writes past the server', async () => {
   const pkg = { title: 'New', priceFrom: 100, durationDays: 2 };
   await assertSucceeds(getDocs(collection(guest, 'packages')));
-  await assertFails(setDoc(doc(alice, 'packages/p2'), { ...pkg, ...stamp('alice') }));
-  await assertSucceeds(setDoc(doc(boss, 'packages/p2'), { ...pkg, ...stamp('boss') }));
-  await assertFails(setDoc(doc(boss, 'packages/p3'), { ...pkg, rating: 4.8, ...stamp('boss') }));
-  await assertFails(setDoc(doc(boss, 'packages/p3'), { ...pkg, priceFrom: 0, ...stamp('boss') }));
-  await assertFails(setDoc(doc(boss, 'packages/p3'), { ...pkg, ...stamp('alice') }));
-  await assertFails(updateDoc(doc(boss, 'packages', PKG), { rating: 1, ...stamp('boss') }));
-  await assertSucceeds(updateDoc(doc(boss, 'packages', PKG), { isActive: false, ...stamp('boss') }));
-  await assertFails(deleteDoc(doc(boss, 'packages', PKG)));
+  await assertSucceeds(getDocs(collection(guest, 'gallery')));
+  for (const db of [guest, alice, boss, as('content').firestore(), as('manager').firestore()]) {
+    await assertFails(setDoc(doc(db, 'packages/p2'), pkg));
+    await assertFails(updateDoc(doc(db, 'packages', PKG), { priceFrom: 1 }));
+    await assertFails(setDoc(doc(db, 'gallery/g'), { imageUrl: '/x.jpg' }));
+  }
 });
 
 test('users: own profile only, and never a role change', async () => {
@@ -167,12 +165,14 @@ test('storage: admins upload images only, everyone can view', async () => {
 
 const STAFF_COLLECTIONS = {
   customers: ['sales'], leads: ['sales'], interactions: ['sales'], conversations: ['sales'], 'conversations/x/messages': ['sales'],
-  bookings: ['sales'], bookingNotes: ['sales'], inquiries: ['sales'], messageTemplates: ['sales', 'suppliers'],
-  suppliers: ['sales', 'suppliers'], bookingServices: ['sales', 'suppliers'],
+  bookings: ['sales', 'operations'], bookingNotes: ['sales', 'operations'], bookingTravellers: ['sales', 'operations'], inquiries: ['sales'], messageTemplates: ['sales', 'suppliers'],
+  suppliers: ['sales', 'suppliers', 'operations'], bookingServices: ['sales', 'suppliers', 'operations'], supplierEvents: ['suppliers'], supplierDocuments: ['suppliers'],
   campaigns: ['marketing', 'marketing_lead'], contentItems: ['marketing', 'marketing_lead'], newsletterSubscribers: ['marketing', 'marketing_lead'],
-  contentRevisions: ['content'], staff: ['sales', 'suppliers', 'content', 'marketing', 'marketing_lead'], auditLogs: [], automationRuns: [], users: [],
+  contentRevisions: ['content'], contentDrafts: ['content'], media: ['content', 'marketing', 'marketing_lead'], faqs: ['content'], teamProfiles: ['content'], offers: ['content'],
+  staff: ['sales', 'suppliers', 'content', 'marketing', 'marketing_lead', 'operations'], automationRuns: [], auditLogs: null, customerMerges: null, users: null,
 };
-const ROLES = ['sales', 'suppliers', 'content', 'marketing', 'marketing_lead'];
+// A manager reads everything the teams read, but nothing marked null.
+const ROLES = ['sales', 'suppliers', 'content', 'marketing', 'marketing_lead', 'operations', 'manager'];
 const contexts = {};
 const as = (role) => {
   if (!contexts[role]) {
@@ -190,7 +190,7 @@ test('staff roles read only their own area, and nobody writes operating records 
   });
   const forged = env.authenticatedContext('mallory', { roles: ['owner'] }).firestore();
   for (const [name, readers] of Object.entries(STAFF_COLLECTIONS)) {
-    for (const role of ROLES) await (readers.includes(role) ? assertSucceeds : assertFails)(getDoc(doc(as(role).firestore(), `${name}/x`)));
+    for (const role of ROLES) await ((role === 'manager' ? readers !== null : (readers || []).includes(role)) ? assertSucceeds : assertFails)(getDoc(doc(as(role).firestore(), `${name}/x`)));
     for (const db of [guest, alice, forged]) await assertFails(getDoc(doc(db, `${name}/x`)));
     await assertSucceeds(getDoc(doc(boss, `${name}/x`)));
     if (['inquiries'].includes(name)) continue;
@@ -212,9 +212,44 @@ test('tasks are visible to their own team, and general tasks to all staff', asyn
 
 test('an administrator can list every collection the portal shows', async () => {
   for (const name of ['packages', 'bookings', 'reviews', 'inquiries', 'gallery', 'staff', 'tasks', 'customers', 'leads', 'interactions', 'conversations', 'messageTemplates',
-    'suppliers', 'bookingServices', 'destinations', 'pages', 'contentRevisions', 'campaigns', 'contentItems', 'automationRuns', 'auditLogs']) {
+    'suppliers', 'bookingServices', 'destinations', 'pages', 'contentRevisions', 'contentDrafts', 'faqs', 'teamProfiles', 'offers', 'media', 'supplierEvents', 'supplierDocuments', 'bookingTravellers', 'customerMerges', 'campaigns', 'contentItems', 'automationRuns', 'auditLogs']) {
     await assertSucceeds(getDocs(collection(boss, name)));
   }
+});
+
+test('a manager can list what the portal shows them', async () => {
+  const manager = as('manager').firestore();
+  for (const name of ['bookings', 'reviews', 'inquiries', 'staff', 'customers', 'leads', 'interactions', 'conversations', 'messageTemplates', 'suppliers', 'bookingServices', 'supplierDocuments',
+    'destinations', 'pages', 'faqs', 'teamProfiles', 'offers', 'media', 'contentDrafts', 'contentRevisions', 'campaigns', 'contentItems', 'newsletterSubscribers', 'automationRuns']) await assertSucceeds(getDocs(collection(manager, name)));
+  await assertSucceeds(getDocs(query(collection(manager, 'tasks'), where('area', 'in', ['general', 'sales', 'suppliers', 'content', 'marketing', 'operations']))));
+  for (const name of ['auditLogs', 'customerMerges', 'users', 'accessKeys']) await assertFails(getDocs(collection(manager, name)));
+});
+
+test('private link keys are closed to everyone', async () => {
+  for (const db of [guest, alice, boss, as('manager').firestore()]) {
+    await assertFails(getDoc(doc(db, 'accessKeys/booking_b1')));
+    await assertFails(setDoc(doc(db, 'accessKeys/booking_b1'), { key: 'mine' }));
+  }
+});
+
+test('notifications: only the person they are for, who can only mark them read', async () => {
+  await env.withSecurityRulesDisabled((context) => setDoc(doc(context.firestore(), 'notifications/n'), { uid: 'sales-person', title: 'T', link: '#tasks', readAt: null }));
+  const mine = doc(as('sales').firestore(), 'notifications/n');
+  await assertSucceeds(getDocs(query(collection(as('sales').firestore(), 'notifications'), where('uid', '==', 'sales-person'))));
+  await assertFails(getDoc(doc(as('manager').firestore(), 'notifications/n')));
+  await assertFails(updateDoc(doc(as('content').firestore(), 'notifications/n'), { readAt: serverTimestamp() }));
+  await assertFails(updateDoc(mine, { title: 'Changed', readAt: serverTimestamp() }));
+  await assertSucceeds(updateDoc(mine, { readAt: serverTimestamp() }));
+});
+
+test('marketing sees earlier versions of its own content only', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    for (const name of ['contentItems', 'pages']) await setDoc(doc(db, `contentRevisions/${name}`), { collection: name });
+  });
+  const writer = as('marketing').firestore();
+  await assertSucceeds(getDocs(query(collection(writer, 'contentRevisions'), where('collection', '==', 'contentItems'))));
+  await assertFails(getDoc(doc(writer, 'contentRevisions/pages')));
 });
 
 test('visitors see published pages and destinations only', async () => {
@@ -234,10 +269,23 @@ test('visitors see published pages and destinations only', async () => {
   }
 });
 
-test('content staff edit packages; other staff cannot', async () => {
-  const pkg = (uid) => ({ title: 'New', priceFrom: 10, durationDays: 2, ...stamp(uid) });
-  await assertSucceeds(setDoc(doc(as('content').firestore(), 'packages/new'), pkg('content-person')));
-  await assertFails(setDoc(doc(as('sales').firestore(), 'packages/new2'), pkg('sales-person')));
+test('visitors see published questions, profiles and offers only', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    for (const name of ['faqs', 'teamProfiles', 'offers']) for (const status of ['draft', 'published']) await setDoc(doc(db, `${name}/${status}`), { status });
+  });
+  for (const name of ['faqs', 'teamProfiles', 'offers']) {
+    await assertSucceeds(getDocs(query(collection(guest, name), where('status', '==', 'published'))));
+    await assertFails(getDoc(doc(guest, `${name}/draft`)));
+    await assertFails(getDocs(collection(guest, name)));
+  }
+});
+
+test('storage: visitors open single photos but cannot list folders', async () => {
+  await assertSucceeds(uploadBytes(ref(as('content').storage(), 'content/a.jpg'), new Uint8Array(4), { contentType: 'image/jpeg' }));
+  await assertSucceeds(getBytes(ref(env.unauthenticatedContext().storage(), 'content/a.jpg')));
+  await assertFails(listAll(ref(env.unauthenticatedContext().storage(), 'content')));
+  await assertSucceeds(listAll(ref(as('marketing').storage(), 'content')));
 });
 
 test('storage: supplier documents are private and cannot be replaced', async () => {

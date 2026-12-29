@@ -68,6 +68,26 @@ const F = {
     }
     return result;
   }, {}),
+  /** Closed dates: [{ from, to, note }] */
+  periods: type((data, name, { label, max = 60 }) => {
+    if (!Array.isArray(data[name]) || data[name].length > max) fail(name, `${label} must be a list of up to ${max} periods.`);
+    return data[name].map((p) => {
+      if (!p || !isDate(p.from) || !isDate(p.to) || p.to < p.from) fail(name, `${label}: each period needs a start date and an end date after it.`);
+      return { from: p.from, to: p.to, note: text(p, 'note', { max: 200, label }) };
+    }).sort((a, b) => a.from.localeCompare(b.from));
+  }, []),
+  /** A list of small records with their own fields. Unknown keys from older documents are dropped. */
+  items: type((data, name, { label, max = 30, of }) => {
+    if (!Array.isArray(data[name]) || data[name].length > max) fail(name, `${label} must be a list of up to ${max} items.`);
+    return data[name].map((item) => {
+      if (!item || typeof item !== 'object') fail(name, `${label} is not valid.`);
+      return clean(of, Object.fromEntries(Object.entries(item).filter(([key]) => of[key])), true);
+    });
+  }, []),
+  images: type((data, name, { label, max = 30 }) => {
+    if (!Array.isArray(data[name]) || data[name].length > max || data[name].some((url) => typeof url !== 'string' || !isImageUrl(url))) fail(name, `${label} must be up to ${max} photos.`);
+    return [...new Set(data[name])];
+  }, []),
   checks: type((data, name, { label, keys }) => {
     const value = data[name];
     if (!value || typeof value !== 'object' || Array.isArray(value)) fail(name, `${label} is not valid.`);

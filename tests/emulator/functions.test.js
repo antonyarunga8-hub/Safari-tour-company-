@@ -158,7 +158,9 @@ test('a quote needs a price before it can be confirmed', async () => {
   await call('createBooking', booking({ type: 'quote' }));
   const [{ id: bookingId, ref }] = await allBookings();
   assert.equal((await call('updateBooking', { bookingId, status: 'confirmed' }, { token: tokens.boss })).error, 'FAILED_PRECONDITION');
-  assert.equal((await call('updateBooking', { bookingId, status: 'confirmed', totalPrice: 2750 }, { token: tokens.boss })).status, 'confirmed');
+  // A price alone is not an agreement: staff record how the customer accepted it.
+  assert.equal((await call('updateBooking', { bookingId, status: 'confirmed', totalPrice: 2750 }, { token: tokens.boss })).error, 'FAILED_PRECONDITION');
+  assert.equal((await call('updateBooking', { bookingId, status: 'confirmed', totalPrice: 2750, acceptedBy: 'phone' }, { token: tokens.boss })).status, 'confirmed');
   assert.equal((await ref.get()).data().totalPrice, 2750);
 });
 
