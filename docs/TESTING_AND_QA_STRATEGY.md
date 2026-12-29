@@ -7,11 +7,11 @@
 | Lint (functions) | `npm run lint` | Pass |
 | Shared header and footer in sync | `npm run layout -- --check` | Pass |
 | Staff portal build | `npm run build` | Pass |
-| Unit tests | `npm run test:unit` | 25 of 25 |
-| Security rules and functions | `npm run test:emulator` | 45 of 45 |
-| Browser tests | `npm run test:e2e` | 41 of 41, in batches |
+| Unit tests | `npm run test:unit` | 30 of 30 |
+| Security rules and functions | `npm run test:emulator` | 65 of 65 |
+| Browser tests | `npm run test:e2e` | 44 of 44, in batches (15 website, 13 portal, 9 workflows, 7 quality) |
 
-**Batches.** The computer ran out of memory when the whole browser suite ran at once beside other projects, so it was run in parts and each part repeated until it had a clean result. After the last rule change, the rules tests and portal screen checks were repeated, not the whole suite. The GitHub check runs everything together.
+**Batches.** The computer ran out of memory when the whole browser suite ran at once beside other projects, so it was run in parts and each part repeated until it had a clean result. After the last style fixes, only the affected tests were repeated, not the whole suite. The GitHub check runs everything together.
 
 **Exit code 2 after a pass.** On this computer the last two commands ended with "An unexpected error has occurred" after every test had passed. The Firebase tool allows 5 seconds to upload its own usage statistics, and the connection was too slow. The line to trust is `Script exited successfully (code 0)`. If this ever fails a GitHub check, look for that line first.
 
@@ -21,6 +21,8 @@
 - **Public site:** search, filters, booking, quotes, contact, newsletter, sign-up, sign-in, account, reviews, gallery keyboard use, unknown pages, database failure.
 - **Staff portal:** refusal of customers, attempts to bypass the interface, script text from visitors, bookings, quotes, packages, reviews, inquiries, settings, access management, failed loads.
 - **Business workflows, start to finish:** website message to won lead; WhatsApp record, assignment and resolution; partner application to a confirmed service on a trip; destination and page publishing seen on the public site; content review by a second person, publishing and results; staff access, tasks and automation. Unauthorized roles are refused for each area.
+- **Customer journey:** quote, private page, acceptance, confirmation, travellers, a change request, staff agreement and trip information; extras, closed dates and full safaris.
+- **Phase 3 controls:** drafts, preview, approval, scheduling, restore after deletion; private supplier page and document checks; merging, exports and erasure; pausing and retrying automation; every role allowed and refused.
 - **Outside services:** WhatsApp and email are tested against stand-ins, including refusals and a wrong webhook signature. No real message was sent.
 - **Quality:** automated WCAG 2 A/AA scan and sideways-scroll check of public pages at 1366, 375 (dark) and 320 px and of the portal at 1366 and 375 px; keyboard focus; security headers.
 
@@ -35,11 +37,14 @@
 
 On phones, package names overlapped in the portal table. That was found by looking at screenshots, not by a test.
 
+- Phase 3: a confirmed trip that began as a quote kept its old total when a traveller was added, and staff had no field to correct it.
+- Found by looking at the pictures: portal dialogs left a bright strip at the top, and the menu was unreadable on "not found" pages.
+
 ## Not tested
 
 - Anything on the live Firebase project, including Google sign-in and all email
 - The GitHub deployment workflow, which has never run
-- WhatsApp and email delivery, and the 06:00 schedule
+- WhatsApp and email delivery, and the hourly schedule
 - Safari, Firefox and real phones
 - Screen readers, and text contrast over photos, which the scanner cannot judge
 - Load, and page speed on slow connections. The Firebase libraries come from Google's servers; on the test connection one took 30 seconds. Browser tests use a local copy.
@@ -48,8 +53,11 @@ On phones, package names overlapped in the portal table. That was found by looki
 
 | Where | Advisories | Decision |
 |---|---|---|
-| Functions | 9 moderate | `sharp` updated to 0.35.6, which cleared the only high one. The rest are open. |
-| Staff portal | 14 when last counted: 2 critical, 5 high, 7 moderate | In the build tool's development server and in Firebase code that runs only in Node, not in the browser. Clearing them needs major version upgrades; do that as separate work. Do not expose `npm run dev` to a network. |
+| Functions | 10: 1 high, 9 moderate | The high one is `node-forge`, which the Firebase library uses only to read service-account key files. The deployed functions do not use such files. `npm update` did not install a fixed version. The others need a major upgrade of `firebase-admin`. |
+| Staff portal | 12: 1 critical, 5 high, 6 moderate | `websocket-driver`, `undici` and `@grpc/grpc-js` run only in Node and are not in the built portal. Clearing them needs Firebase 13. |
+| Developer tools | 37: 1 critical, 11 high, 25 moderate | Mostly inside `firebase-tools`. They run on your computer and in the GitHub check, never on the website. |
+
+Plan these major upgrades as separate work with the whole test suite. Do not expose `npm run dev` to a network.
 
 ## Running locally
 

@@ -17,6 +17,21 @@
 | App Check | Stops scripts calling public endpoints | Supported, off | `ENFORCE_APP_CHECK` | Free tier |
 | Google Fonts | Typefaces | Works | None | Free |
 
+## Accounts, tests and limits
+
+| Service | Account and permission needed | How to test it | Known limits |
+|---|---|---|---|
+| Firebase Authentication | Owner of `safari-tour-701eb`. Email and Google providers on, website domain authorised | Sign up, verify the email, sign in both ways, open `/admin/` with a customer account and be refused | No two-factor sign-in |
+| Firestore | Same project | Send a booking request and find it in the portal | One region, chosen once. Backups are not switched on |
+| Storage | Same project, Blaze | Upload a photo in the portal and see smaller copies appear | Photos under 10 MB |
+| Functions and Scheduler | Same project, Blaze. The deploying account needs functions, rules, indexes and hosting rights | Automation page shows a run dated today, one day after deployment | Hourly at best |
+| SendGrid | Owner's account, a verified sender and a key limited to sending mail | See below | No bulk campaigns. Opens and bounces are not read back |
+| WhatsApp links | A phone with WhatsApp on the business number | Press the WhatsApp button on the website | The system cannot see these messages. Staff record them |
+| WhatsApp Business Platform | Meta business account, registered number, system user with messaging and management permission | [WHATSAPP-SETUP.md](WHATSAPP-SETUP.md), "Prove it works" | Free text only within 24 hours. Meta-approved templates are not built |
+| Analytics, social publishing, payments | None yet | Nothing to test | Not built |
+| App Check | Same project, a reCAPTCHA key | A booking works on the website and a scripted call is refused | Web provider still has to be added to the pages |
+| Google Fonts | None | Pages show the brand typefaces | Visitors' browsers contact Google |
+
 ## Turning a service on
 
 **SendGrid.** Verify the sender domain, add the three settings to `functions/.env.safari-tour-701eb`, deploy functions, send yourself a contact message, then check "Last success" on the Automation page.

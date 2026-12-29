@@ -1,5 +1,7 @@
 # Production readiness assessment
 
+> Written for an earlier phase and kept as history. The current document is [PRODUCTION-READINESS.md](PRODUCTION-READINESS.md).
+
 **Verdict: the code is ready for a supervised first deployment. The live service is not ready until the blocking items are done.** Everything was tested on local emulators; nothing has been deployed.
 
 ## Blocking: only the owner can do these

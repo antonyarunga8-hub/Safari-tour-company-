@@ -1,5 +1,7 @@
 # Business operations: audit and result
 
+> Written for an earlier phase and kept as history. The current document is [FEATURE-COMPLETION-MATRIX.md](FEATURE-COMPLETION-MATRIX.md).
+
 Audit of the merged upgrade (`327d328`) against the seven business areas, and what this branch adds. "Works" means tested on local emulators. **Nothing here has been deployed or tested on the live project.**
 
 ## Summary

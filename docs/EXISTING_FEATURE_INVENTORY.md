@@ -1,5 +1,7 @@
 # Existing feature inventory (baseline `7b6a852`, compared with this branch)
 
+> Written for an earlier phase and kept as history. The current document is [PLATFORM-INVENTORY.md](PLATFORM-INVENTORY.md).
+
 Status key: **V** implemented and verified · **U** implemented, unverified · **P** partial · **S** UI-only or simulated · **M** missing · **B** blocked externally.
 
 In the "Now" column, **V** means verified on local emulators, not on the live project. Test evidence: [TESTING_AND_QA_STRATEGY.md](TESTING_AND_QA_STRATEGY.md).

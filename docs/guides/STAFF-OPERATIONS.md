@@ -1,0 +1,33 @@
+# Staff guide: bookings, customers and WhatsApp
+
+Sign in at `/admin/`. You see only the pages your role includes. The bell shows what changed in your work.
+
+## From request to trip
+
+1. **Request.** A booking or quote request gets a reference, a lead and a task. The customer is told it is not confirmed.
+2. **Look after it.** Open it under Bookings and quotes and choose "Looked after by".
+3. **Quote.** Press **Send quote**, enter the total, the last day it is open, and a message. The customer reads it on a private page. If email is not connected, press **Customer's private link** and send the link yourself.
+4. **Answer.** The customer accepts or declines on that page. You get a task. If they agree by phone, press **Confirm** and record how they accepted.
+5. **Confirm.** First read "Availability on these dates". The portal counts confirmed travellers against the limit set on the safari, but it does not know about lodges or vehicles you have not recorded.
+6. **Prepare.** Request suppliers, then add the meeting point, times and contact under "Trip information". The customer sees it on the same page.
+7. **Travellers.** The customer adds names, needs and an emergency contact.
+8. **After the trip.** Mark it completed. A task reminds you to ask for a review.
+
+**Changes.** The customer can ask for a change or to cancel. Nothing changes until you agree. **Change trip** recalculates the price unless you enter one. A changed quote needs a new quote.
+
+**Cancelling** cannot be undone. The reason is shown to the customer.
+
+## Customers and leads
+
+- Every request joins an existing customer with the same email or phone, so repeats do not create copies.
+- **Possible duplicates** lists people who share a name, phone or email. Compare them. Only managers can merge, and merging cannot be undone.
+- Groups such as "Has travelled with us" are worked out from bookings and leads. Tags are yours to add.
+- Exports ask for a reason and are written to the activity log. Customer lists can be exported only by managers.
+- **Erase on request** (administrators) removes a person's profile, leads, messages and newsletter address. Finished bookings stay without a name. Open bookings must be closed first.
+
+## WhatsApp care
+
+- Until the Business Platform is connected, send messages in WhatsApp yourself, then press **I sent this**.
+- **Save as staff note** is never sent to the customer.
+- **Ask a manager** marks the conversation and notifies managers.
+- Only templates approved by a manager can be chosen.
