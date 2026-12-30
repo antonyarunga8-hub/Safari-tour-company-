@@ -27,6 +27,10 @@ Sign in at `/admin/`. You see only the pages your role includes. The bell shows 
 - Two customers can share a phone number. Their WhatsApp messages stay with the first one. If they are the same person, ask a manager to merge the profiles.
 - **Erase on request** (administrators) removes a person's profile, leads, messages and newsletter address. Finished bookings stay without a name. Open bookings must be closed first.
 
+## Did the email arrive?
+
+A booking or supplier lists the emails we sent. **Handed over** only means the email service took it. **Delivered** means the customer's mail server took it. If an email did not arrive, you get a task: check the address, then call or write another way. Managers see every email under Email delivery.
+
 ## WhatsApp care
 
 - Until the Business Platform is connected, send messages in WhatsApp yourself, then press **I sent this**.

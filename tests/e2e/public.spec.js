@@ -110,6 +110,10 @@ test('a customer signs up and reaches an empty account', async ({ page }) => {
   await page.goto('/account.html');
   await expect(page.locator('#trips')).toContainText('No trips yet');
   await expect(page.locator('#verify-banner')).toBeVisible();
+  await expect(page.locator('#login-methods')).toHaveText('You can log in with your email and password.');
+  await expect(page.getByRole('button', { name: 'Connect Google' })).toBeVisible();
+  await page.getByRole('button', { name: 'Log out on every device' }).click();
+  await expect(page).toHaveURL(/login/);
 });
 
 test('a customer sees only their own trips', async ({ page }) => {

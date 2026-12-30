@@ -8,9 +8,9 @@
 | Firestore | All records | Works in emulator | `firestore.rules`, `firestore.indexes.json` | Free tier, then per use |
 | Storage | Photos and private papers | Works in emulator | `storage.rules` | Needs the Blaze plan on new projects |
 | Cloud Functions and Scheduler | Business rules and hourly work | Work in emulator. The schedule itself has never fired | `functions/.env.example` | Needs the Blaze plan. One scheduled job |
-| SendGrid | Customer, team and supplier email | Built, not connected. Every send reports `not_configured` | `SENDGRID_API_KEY`, `ADMIN_EMAIL`, `MAIL_FROM` | Owner's SendGrid plan |
+| SendGrid | Customer, team and supplier email | Built with delivery reports, retries and a record of each email. Not connected | `SENDGRID_API_KEY`, `ADMIN_EMAIL`, `MAIL_FROM`, `SENDGRID_WEBHOOK_PUBLIC_KEY` | Owner's SendGrid plan |
 | WhatsApp links | Staff write in the WhatsApp app and record it | Works, manual | Number in portal settings | Free |
-| WhatsApp Business Platform | Receive and send from the portal | Built, not connected. Tested only with signed sample events | `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` | Meta charges by message type |
+| WhatsApp Business Platform | Receive and send from the portal | Built, not connected. Tested only with signed sample events and a stand-in for Meta | `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` | Meta charges by message type |
 | Analytics | Visitor statistics | Not installed. Campaign links are counted by our own requests | None | None |
 | Social publishing | Posting to social networks | Not built. Staff post, then record the address | None | None |
 | Payments | Card or mobile money | Not built and disabled. See [PAYMENTS-ARCHITECTURE.md](PAYMENTS-ARCHITECTURE.md) | None | Provider fees |
@@ -25,16 +25,20 @@
 | Firestore | Same project | Send a booking request and find it in the portal | One region, chosen once. Backups are not switched on |
 | Storage | Same project, Blaze | Upload a photo in the portal and see smaller copies appear | Photos under 10 MB |
 | Functions and Scheduler | Same project, Blaze. The deploying account needs functions, rules, indexes and hosting rights | Automation page shows a run dated today, one day after deployment | Hourly at best |
-| SendGrid | Owner's account, a verified sender and a key limited to sending mail | See below | No bulk campaigns. Opens and bounces are not read back |
+| SendGrid | Owner's account, a verified sender and a key limited to sending mail | [EMAIL-SETUP.md](EMAIL-SETUP.md), "Prove it works" | No bulk campaigns. Opens and clicks are not tracked, on purpose |
 | WhatsApp links | A phone with WhatsApp on the business number | Press the WhatsApp button on the website | The system cannot see these messages. Staff record them |
-| WhatsApp Business Platform | Meta business account, registered number, system user with messaging and management permission | [WHATSAPP-SETUP.md](WHATSAPP-SETUP.md), "Prove it works" | Free text only within 24 hours. Meta-approved templates are not built |
+| WhatsApp Business Platform | Meta business account, registered number, system user with messaging and management permission | [WHATSAPP-SETUP.md](WHATSAPP-SETUP.md), "Prove it works" | Free text only within 24 hours, then approved templates |
 | Analytics, social publishing, payments | None yet | Nothing to test | Not built |
 | App Check | Same project, a reCAPTCHA key | A booking works on the website and a scripted call is refused | Web provider still has to be added to the pages |
 | Google Fonts | None | Pages show the brand typefaces | Visitors' browsers contact Google |
 
 ## Turning a service on
 
-**SendGrid.** Verify the sender domain, add the three settings to `functions/.env.safari-tour-701eb`, deploy functions, send yourself a contact message, then check "Last success" on the Automation page.
+**SendGrid.** Follow [EMAIL-SETUP.md](EMAIL-SETUP.md).
+
+**Google sign-in.** Follow [AUTH-SETUP.md](AUTH-SETUP.md).
+
+**Health.** The Automation page lists missing settings and values that cannot be right, by name. **Check now** asks SendGrid and Meta whether they accept the credentials. It sends no message.
 
 **WhatsApp Business Platform.** Follow [WHATSAPP-SETUP.md](WHATSAPP-SETUP.md). Do not call it working until a real message has gone each way.
 

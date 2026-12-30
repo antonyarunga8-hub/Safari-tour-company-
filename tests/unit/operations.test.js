@@ -145,8 +145,8 @@ test('a refused or unreachable WhatsApp request is never reported as sent', asyn
   process.env.WHATSAPP_PHONE_NUMBER_ID = '1';
   const reply = (ok, status, json) => async () => ({ ok, status, json: async () => json });
   assert.deepEqual(await whatsapp.sendText('254700', 'Hi', reply(true, 200, { messages: [{ id: 'wamid.1' }] })), { ok: true, messageId: 'wamid.1' });
-  assert.equal((await whatsapp.sendText('254700', 'Hi', reply(true, 200, {}))).ok, false);
-  assert.deepEqual(await whatsapp.sendText('254700', 'Hi', reply(false, 400, { error: { code: 131047 } })), { ok: false, code: 131047 });
+  assert.equal((await whatsapp.sendText('254700', 'Hi', reply(true, 200, {}))).outcome, 'unknown', 'no id means no clear answer');
+  assert.deepEqual(await whatsapp.sendText('254700', 'Hi', reply(false, 400, { error: { code: 131047 } })), { ok: false, code: 131047, outcome: 'refused' });
   assert.equal((await whatsapp.sendText('254700', 'Hi', async () => { throw new Error('down'); })).ok, false);
   assert.equal(whatsapp.windowOpen(Date.now() - 23 * 3600000), true);
   assert.equal(whatsapp.windowOpen(Date.now() - 25 * 3600000), false);
@@ -156,7 +156,7 @@ test('a refused or unreachable WhatsApp request is never reported as sent', asyn
 test('email needs a key and both addresses', async () => {
   process.env.SENDGRID_API_KEY = 'x';
   assert.equal(mail.configured(), false);
-  assert.equal(await mail.send(mail.taskAssigned({ email: 'a@example.test', name: 'A' }, { title: 'T' })), 'not_configured');
+  assert.equal((await mail.attempt(mail.taskAssigned({ email: 'a@example.test', name: 'A' }, { title: 'T' }))).result, 'not_configured');
 });
 
 test('campaign tags are kept when valid and dropped when not', () => {

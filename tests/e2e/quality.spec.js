@@ -19,12 +19,13 @@ test.beforeAll(async () => {
   await db.doc('tasks/t1').set({ title: 'Quality task', area: 'sales', status: 'open', priority: 'high', dueDate: '2020-01-01', assigneeUid: 'demo-admin', relatedType: 'leads', relatedId: 'l1' });
   await db.doc('conversations/wa_254700000099').set({ customerId: 'c1', customerName: 'Quality Customer', status: 'waiting_staff', channel: 'whatsapp', lastMessage: 'Hello', lastMessageAt: new Date(), assigneeUid: null });
   await db.doc('conversations/wa_254700000099/messages/m1').set({ direction: 'in', body: 'Hello', delivery: 'recorded', sentAt: new Date() });
+  await db.doc('emails/e1').set({ kind: 'quote', area: 'sales', to: 'q@example.test', subject: 'Quality quote', state: 'bounced', reason: 'Unknown mailbox', relatedType: 'bookings', relatedId: 'demo1', createdAt: new Date() });
   await db.doc('suppliers/s1').set({ name: 'Quality Lodge', type: 'accommodation', status: 'under_review', checks: { licence: true }, checkLog: {}, licenceExpiry: '2020-01-01' });
   const monday = new Date(Date.now() + 86400000 * ((8 - new Date().getDay()) % 7 || 7)).toISOString().slice(0, 10);
   for (const [collection, id, data] of build(monday).slice(0, 6)) await db.collection(collection).doc(`q${id}`).set(data);
 });
 test.afterAll(async () => {
-  for (const path of ['destinations/quality-place', 'pages/quality-page', 'customers/c1', 'leads/l1', 'tasks/t1', 'suppliers/s1']) await db.doc(path).delete();
+  for (const path of ['destinations/quality-place', 'pages/quality-page', 'customers/c1', 'leads/l1', 'tasks/t1', 'suppliers/s1', 'emails/e1']) await db.doc(path).delete();
   await db.recursiveDelete(db.doc('conversations/wa_254700000099'));
   for (const name of ['campaigns', 'contentItems']) await db.recursiveDelete(db.collection(name));
 });
@@ -73,7 +74,7 @@ for (const viewport of [{ width: 1366, height: 850 }, { width: 375, height: 812 
     expect.soft(await scan(page), 'sign in').toEqual([]);
     await logInAdmin(page);
     for (const id of ['dashboard', 'tasks', 'tasks/t1', 'bookings', 'bookings/demo1', 'inquiries', 'leads', 'leads/l1', 'customers', 'customers/c1', 'care', 'care/wa_254700000099', 'suppliers', 'suppliers/s1',
-      'packages', 'destinations', 'destinations/quality-place', 'pages', 'pages/about', 'gallery', 'reviews', 'calendar', 'calendar/new', 'campaigns', 'team', 'automation', 'activity', 'settings', 'notifications', 'reports', 'faqs', 'faqs/new', 'people', 'people/new', 'offers', 'offers/new', 'media', 'publishing', 'department']) {
+      'packages', 'destinations', 'destinations/quality-place', 'pages', 'pages/about', 'gallery', 'reviews', 'calendar', 'calendar/new', 'campaigns', 'team', 'automation', 'activity', 'settings', 'notifications', 'reports', 'emails', 'faqs', 'faqs/new', 'people', 'people/new', 'offers', 'offers/new', 'media', 'publishing', 'department']) {
       await page.goto(`/admin/#${id}`);
       await expect(page.getByText('Loading...')).toHaveCount(0);
       await page.waitForTimeout(400);
