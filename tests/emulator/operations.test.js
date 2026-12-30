@@ -267,7 +267,7 @@ test('customer care records messages and never pretends to send', async () => {
   assert.equal((await read(`conversations/${conversationId}`)).status, 'waiting_customer');
   await ok(save('sales', 'conversations', { status: 'resolved', assigneeUid: 'sales2' }, conversationId));
   await refused(save('sales', 'conversations', { status: 'resolved' }), 'FAILED_PRECONDITION');
-  assert.deepEqual(await call('integrationStatus', {}, 'sales'), { email: false, emailTracking: false, whatsappSend: false, whatsappReceive: false });
+  assert.deepEqual(await call('integrationStatus', {}, 'sales'), { facebook: false, email: false, emailTracking: false, whatsappSend: false, whatsappReceive: false });
   assert.equal((await fetch(`http://127.0.0.1:5201/${PROJECT}/us-central1/whatsappWebhook`, { method: 'POST', body: '{}' })).status, 503);
 });
 
