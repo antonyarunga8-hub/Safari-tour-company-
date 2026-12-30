@@ -118,7 +118,7 @@ const MORE = [
     website: ['New question: how old must trekkers be?', 'Gorilla trekkers must be at least 15 years old, need a permit, and should stay home if they are ill.', 'Add as a question. Check the rules with the park authority first.'],
   } },
   { audience: 'People about to travel, and past customers', cta: 'Send us your last questions, or write a review', items: {
-    linkedin: ['What we learned from eight weeks of questions', 'For eight weeks we answered questions about safaris in public. The most common ones were about timing, children and what to pack. We have added the answers to our website.', 'Rewrite with the questions we really received. Do not publish this text unchanged.'],
+    linkedin: ['Three things to settle before you book', 'Before a safari, three things are worth settling early: when you travel, who is coming, and what to pack. Our website has answers on each. Which question would you add?', 'If you want to say what customers asked, use the questions you really received.'],
     youtube: ['Packing for a safari', 'Neutral colours, warm layers, a soft bag. We pack a real bag on camera and explain why each item is in it, and what to leave at home.', 'Top-down table shot. No brand names.'],
     website: ['Check the questions and answers page', 'Read answers about booking, travel and life on safari. If yours is missing, send us a message.', 'Add the questions customers asked during the last eight weeks.'],
   } },
