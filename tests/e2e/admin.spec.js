@@ -205,6 +205,8 @@ test('a removed administrator is refused at the next sign-in', async ({ page }) 
   await expect(page.getByRole('link', { name: /Awaiting confirmation/ })).toBeVisible();
   await auth().setCustomUserClaims('former', { admin: false });
   await page.getByRole('button', { name: 'Sign out' }).click();
+  // Loading the page again at once would interrupt the sign-out.
+  await expect(page.getByLabel('Password')).toBeVisible();
   await logInAdmin(page, 'former@example.test');
   await expect(page.getByRole('heading', { name: 'Access not granted' })).toBeVisible();
 });
