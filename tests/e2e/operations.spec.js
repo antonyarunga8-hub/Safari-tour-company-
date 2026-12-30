@@ -143,7 +143,7 @@ test('suppliers: an application is checked, verified, activated and used for a t
   await page.getByRole('button', { name: 'Export these' }).click();
   await dialog(page).getByLabel('Why do you need it?').fill('Partner contact list');
   const [file] = await Promise.all([page.waitForEvent('download'), dialog(page).getByRole('button', { name: 'Download' }).click()]);
-  expect(file.suggestedFilename()).toMatch(/^suppliers/);
+  expect(file.suggestedFilename()).toMatch(/^wild-safari-suppliers-.*\.csv$/);
 
   await as2(page, 'sales');
   await go(page, 'bookings/demo1');
