@@ -77,7 +77,7 @@ const sendEmail = async (db, message, { id = null, kind, area = 'staff', related
       tx.set(record, { ...base, state: 'dropped', attempts: 0, reason: 'This address refused an earlier email from us.' });
       return { result: 'failed', blocked: base };
     }
-    tx.set(record, { ...base, state: 'sending', reason: '' });
+    tx.set(record, { ...base, state: 'sending', reason: '', claimedAt: at(Date.now()) });
     tx.set(content, { message: JSON.parse(JSON.stringify(message)), createdAt: now() });
     return { attempts };
   });
@@ -92,7 +92,7 @@ const sendAgain = async (db, id, { nowMs = Date.now(), manual = false } = {}) =>
     const [snap, text] = await tx.getAll(record, content);
     const email = snap.data();
     if (!email) return null;
-    const stuck = email.state === 'sending' && email.updatedAt && nowMs - email.updatedAt.toMillis() > STUCK_MS;
+    const stuck = email.state === 'sending' && email.claimedAt && nowMs - email.claimedAt.toMillis() > STUCK_MS;
     const due = email.state === 'retry' && (manual || email.nextAttemptAt.toMillis() <= nowMs);
     if (!due && !stuck && !(manual && email.state === 'failed')) return null;
     if (!text.exists) {
@@ -100,7 +100,7 @@ const sendAgain = async (db, id, { nowMs = Date.now(), manual = false } = {}) =>
       return null;
     }
     const attempts = manual ? 1 : email.attempts + 1;
-    tx.update(record, { state: 'sending', attempts, updatedAt: now() });
+    tx.update(record, { state: 'sending', attempts, claimedAt: at(nowMs), updatedAt: now() });
     return { attempts, message: text.data().message, retry: email.retry };
   });
   return claim ? transmit(db, id, claim.message, claim) : null;
