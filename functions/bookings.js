@@ -13,6 +13,7 @@ const links = require('./lib/links');
 const audit = require('./lib/audit');
 const mail = require('./lib/email');
 const crm = require('./lib/crm');
+const { notify } = require('./lib/notify');
 const { sendMail } = require('./lib/health');
 
 const db = admin.firestore();
@@ -109,7 +110,7 @@ exports.updateBooking = onCall(guarded('updateBooking', async (request) => {
   const actor = requireStaff(request, 'sales', ...(onlyTrip ? ['operations'] : []));
   const ref = bookingRef(data);
 
-  return db.runTransaction(async (tx) => {
+  const { notice, cancelled, ...result } = await db.runTransaction(async (tx) => {
     const booking = (await tx.get(ref)).data();
     if (!booking) throw new HttpsError('not-found', 'This booking no longer exists.');
     const from = booking.status || 'pending';
@@ -120,6 +121,8 @@ exports.updateBooking = onCall(guarded('updateBooking', async (request) => {
       if (booking.type !== 'quote' || from !== 'pending') refuse('Only pending quotes can be priced.');
       if (booking.quote && booking.quote.status === 'accepted' && data.totalPrice !== booking.totalPrice) refuse('The customer has accepted this quote. Send a new quote to change the price.');
       changes.totalPrice = usd(data.totalPrice);
+      // The customer answers the total they were sent, so it only changes with a new quote or an agreement staff record.
+      if (booking.quote && booking.quote.status === 'sent' && changes.totalPrice !== booking.quote.total && !(data.status === 'confirmed' && ACCEPTED_BY.includes(data.acceptedBy))) refuse('The customer is looking at this quote. Send a new quote to change the price.');
     }
     if (data.ownerUid !== undefined && data.ownerUid !== (booking.ownerUid || null)) {
       if (data.ownerUid !== null) {
@@ -168,9 +171,26 @@ exports.updateBooking = onCall(guarded('updateBooking', async (request) => {
     tx.set(db.collection('auditLogs').doc(), logEntry(actor, changes.status ? `booking.${changes.status}` : 'booking.update', ref.id, {
       reference: booking.reference || null, fields, ...(changes.status ? { from, to: changes.status } : {}),
     }));
-    return { status: changes.status || from };
+    return {
+      status: changes.status || from,
+      ...(changes.ownerUid && changes.ownerUid !== actor.actorUid ? { notice: { uid: changes.ownerUid, title: `You now look after ${booking.reference || 'a booking'}`, link: `#bookings/${ref.id}` } } : {}),
+      ...(changes.status === 'cancelled' ? { cancelled: booking.reference || ref.id } : {}),
+    };
   });
+  if (notice) await notify(db, `booking_owner_${ref.id}_${Date.now()}`, notice);
+  if (cancelled) await checkSuppliers(ref.id, `Tell suppliers the trip is cancelled: ${cancelled}`, 'Cancel each supplier request on the booking, so the supplier is free for other trips.', 'release_suppliers');
+  return result;
 }));
+
+const openServices = async (bookingId) => (await db.collection('bookingServices').where('bookingId', '==', bookingId).get()).docs.filter((d) => ['requested', 'confirmed'].includes(d.data().status));
+/** Suppliers were asked for a trip that has changed or will not happen. */
+const checkSuppliers = async (bookingId, title, details, type) => {
+  const services = await openServices(bookingId);
+  if (!services.length) return;
+  await crm.addTask(db, `${type}_${bookingId}_${Date.now()}`, {
+    title, details, area: 'operations', type, priority: 'high', dueDate: addDays(today(), 1), relatedType: 'bookings', relatedId: bookingId,
+  });
+};
 
 /** Prices the request and gives the customer a page where they can accept or decline. */
 exports.sendQuote = onCall(guarded('sendQuote', async (request) => {
@@ -200,11 +220,17 @@ exports.sendQuote = onCall(guarded('sendQuote', async (request) => {
   return { link, email };
 }));
 
-/** The customer's private page, to paste into WhatsApp or an email. */
+/** The customer's private page, to paste into WhatsApp or an email. `replace` ends the old link. */
 exports.tripLink = onCall(guarded('tripLink', async (request) => {
-  requireStaff(request, 'sales');
+  const actor = requireStaff(request, 'sales');
   const ref = bookingRef(request.data);
-  if (!(await ref.get()).exists) throw new HttpsError('not-found', 'This booking no longer exists.');
+  const booking = (await ref.get()).data();
+  if (!booking) throw new HttpsError('not-found', 'This booking no longer exists.');
+  if (request.data.replace === true) {
+    const link = await links.replaceLink(db, 'booking', ref.id);
+    await db.collection('auditLogs').add(logEntry(actor, 'booking.link_replaced', ref.id, { reference: booking.reference || null }));
+    return { link };
+  }
   return { link: await links.linkFor(db, 'booking', ref.id) };
 }));
 
@@ -265,17 +291,14 @@ exports.amendBooking = onCall(guarded('amendBooking', async (request) => {
     const fields = Object.keys(changes);
     tx.update(ref, { ...changes, history: FieldValue.arrayUnion(event('changed', 'staff', { note: reason })), updatedAt: now(), updatedBy: actor.actorUid });
     tx.set(db.collection('auditLogs').doc(), logEntry(actor, 'booking.amend', ref.id, { reference: booking.reference || null, fields }));
-    return { ...next, ...changes };
+    return { ...next, ...changes, moved: Boolean(changes.startDate) };
   });
   const email = amended.customer && amended.customer.email ? await sendMail(mail.bookingChanged(amended, reason, await links.linkFor(db, 'booking', ref.id))) : 'no_address';
-  // Suppliers were asked for the old dates or group.
-  const services = (await db.collection('bookingServices').where('bookingId', '==', ref.id).get()).docs.filter((d) => ['requested', 'confirmed'].includes(d.data().status));
-  if (services.length) {
-    await crm.addTask(db, `recheck_suppliers_${ref.id}_${Date.now()}`, {
-      title: `Check suppliers after a change: ${amended.reference || ref.id}`, details: `${services.length} supplier request${services.length === 1 ? '' : 's'} may no longer fit the trip.`,
-      area: 'operations', type: 'recheck_suppliers', priority: 'high', dueDate: addDays(today(), 1), relatedType: 'bookings', relatedId: ref.id,
-    });
-  }
+  await crm.bookingAmended(db, ref.id, amended);
+  await crm.closeBookingTasks(db, ref.id, [...(amended.changeRequest && amended.changeRequest.status === 'open' ? [] : ['trip_request']), ...(amended.moved ? ['pre_trip'] : [])]);
+  // Places at lodges and activities are counted from the group size.
+  for (const service of await openServices(ref.id)) await service.ref.update({ guests: Number(amended.guests) || null });
+  await checkSuppliers(ref.id, `Check suppliers after a change: ${amended.reference || ref.id}`, 'The supplier requests on this booking may no longer fit the trip.', 'recheck_suppliers');
   return { totalPrice: amended.totalPrice || null, email };
 }));
 
@@ -292,6 +315,7 @@ exports.declineRequest = onCall(guarded('declineRequest', async (request) => {
     return current;
   });
   const email = booking.customer && booking.customer.email ? await sendMail(mail.requestDeclined(booking, answer, await links.linkFor(db, 'booking', ref.id))) : 'no_address';
+  await crm.closeBookingTasks(db, ref.id, ['trip_request']);
   return { email };
 }));
 
@@ -340,7 +364,8 @@ exports.getTrip = onCall(PUBLIC_CALL, guarded('getTrip', async (request) => {
     request: asked ? { kind: asked.kind, message: asked.message, status: asked.status, answer: asked.answer || '', startDate: asked.startDate || null, guests: asked.guests || null } : null,
     history: (b.history || [{ type: 'received', at: b.createdAt, by: 'customer' }]).map(({ type, at, by, note, total }) => ({ type, at: iso(at), by, note: note || '', total: total || null })),
     tripInfo: ['confirmed', 'completed'].includes(b.status) ? b.tripInfo || null : null,
-    travellers: travellers.exists ? Object.fromEntries(Object.keys(TRAVELLERS).map((k) => [k, travellers.data()[k]])) : null,
+    // Health and family details are only needed until departure, and a link can be passed on.
+    travellers: travellers.exists && beforeTrip(b) ? Object.fromEntries(Object.keys(TRAVELLERS).map((k) => [k, travellers.data()[k]])) : null,
     can: { answerQuote: quoteOpen(b), editTravellers: beforeTrip(b), ask: beforeTrip(b) && !(asked && asked.status === 'open') },
   };
 }));
@@ -370,8 +395,8 @@ exports.updateTrip = onCall(PUBLIC_CALL, guarded('updateTrip', async (request) =
       if (accept && data.total !== b.quote.total) refuse('This quote has changed. Reload the page to see the new one.');
       if (accept && data.termsAccepted !== true) throw new ValidationError('termsAccepted', 'Please accept the booking terms.');
       const note = accept ? '' : text(data, 'message', { max: 1000, label: 'Message', multiline: true });
-      write({ quote: { ...b.quote, status: accept ? 'accepted' : 'declined', acceptedBy: accept ? 'customer' : null, answeredAt: Timestamp.now() } }, event(accept ? 'quote_accepted' : 'quote_declined', 'customer', note ? { note } : {}), `booking.${accept ? 'quote_accepted' : 'quote_declined'}`);
-      return { booking: b, owner, close: `quote_follow_up_${ref.id}`, title: accept ? `Quote accepted: ${label}` : `Quote declined: ${label}`, task: [`quote_answer_${ref.id}_${b.quote.version}`, accept
+      write({ ...(accept ? { totalPrice: b.quote.total } : {}), quote: { ...b.quote, status: accept ? 'accepted' : 'declined', acceptedBy: accept ? 'customer' : null, answeredAt: Timestamp.now() } }, event(accept ? 'quote_accepted' : 'quote_declined', 'customer', note ? { note } : {}), `booking.${accept ? 'quote_accepted' : 'quote_declined'}`);
+      return { booking: b, owner, close: ['quote_follow_up', 'quote_expired'], title: accept ? `Quote accepted: ${label}` : `Quote declined: ${label}`, task: [`quote_answer_${ref.id}_${b.quote.version}`, accept
         ? { ...base, title: `Confirm accepted quote ${label}`, type: 'quote_accepted', details: 'The customer accepted. Check availability, then confirm the booking.' }
         : { ...base, title: `Quote declined: ${label}`, type: 'quote_declined', details: 'Ask what would suit the customer better, or close the request.' }] };
     }
@@ -400,7 +425,7 @@ exports.updateTrip = onCall(PUBLIC_CALL, guarded('updateTrip', async (request) =
     }
     throw new ValidationError('action', 'This action is not known.');
   });
-  if (outcome.close) await crm.closeTask(db, outcome.close);
+  if (outcome.close) await crm.closeBookingTasks(db, ref.id, outcome.close);
   if (outcome.task) {
     await crm.addTask(db, ...outcome.task);
     await sendMail(mail.customerAnswered(outcome.title));

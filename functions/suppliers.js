@@ -18,6 +18,8 @@ const now = () => FieldValue.serverTimestamp();
 const refuse = (message) => { throw new HttpsError('failed-precondition', message); };
 const DOCUMENT_KINDS = ['registration', 'licence', 'insurance', 'tax', 'agreement', 'rates', 'photo', 'other'];
 const MAX_BYTES = 5 * 1024 * 1024;
+// Files travel inside one request, and the platform limits its size.
+const MAX_TOTAL_BYTES = 20 * 1024 * 1024;
 const TYPES = {
   'application/pdf': ['pdf', (b) => b.subarray(0, 5).toString('latin1') === '%PDF-'],
   'image/jpeg': ['jpg', (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff],
@@ -141,6 +143,7 @@ exports.answerSupplierRequest = onCall({ ...PUBLIC_CALL, memory: '512MiB' }, gua
     const name = text({ n: file.name }, 'n', { max: 200, label: 'File name' }).replace(/[^A-Za-z0-9._-]+/g, '-').replace(/\.[^.]*$/, '').slice(-60) || 'document';
     return { kind: file.kind, contentType: file.contentType, bytes, fileName: `${name}.${type[0]}` };
   });
+  if (ready.reduce((sum, f) => sum + f.bytes.length, 0) > MAX_TOTAL_BYTES) throw new ValidationError('files', 'These files are larger than 20 MB together. Send fewer files.');
   const held = (await db.collection('supplierDocuments').where('supplierId', '==', ref.id).get()).size;
   if (held + ready.length > 40) refuse('We already have many documents from you. Please contact us.');
 

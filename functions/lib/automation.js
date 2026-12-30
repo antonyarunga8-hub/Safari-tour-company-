@@ -20,16 +20,16 @@ const RULES = {
       title: `Follow up: ${l.title}`, area: 'sales', type: 'lead_follow_up', assigneeUid: l.ownerUid || s.salesUid, relatedType: 'leads', relatedId: l.id,
     }]);
   },
-  async quiet_lead(db, s, { now }) {
+  async quiet_lead(db, s, { date, now }) {
     const leads = await all(db.collection('leads').where('stage', 'in', ['contacted', 'qualified', 'proposal']));
-    return leads.filter((l) => !l.nextFollowUp && daysSince(l.updatedAt, now) >= s.quietLeadDays).map((l) => [`quiet_${l.id}_${ms(l.updatedAt)}`, {
+    return leads.filter((l) => (!l.nextFollowUp || l.nextFollowUp < addDays(date, -s.quietLeadDays)) && daysSince(l.updatedAt, now) >= s.quietLeadDays).map((l) => [`quiet_${l.id}_${ms(l.updatedAt)}`, {
       title: `No activity on: ${l.title}`, details: 'Contact the customer, set a follow-up date, or close the lead.', area: 'sales', type: 'quiet_lead',
       assigneeUid: l.ownerUid || s.salesUid, relatedType: 'leads', relatedId: l.id,
     }]);
   },
   async quote_follow_up(db, s, { now }) {
     const bookings = await all(db.collection('bookings').where('status', '==', 'pending'));
-    return bookings.filter((b) => b.type === 'quote' && b.totalPrice && !(b.quote && b.quote.status !== 'sent') && daysSince(b.updatedAt, now) >= s.quoteFollowUpDays).map((b) => [`quote_follow_up_${b.id}`, {
+    return bookings.filter((b) => b.type === 'quote' && b.totalPrice && !(b.quote && b.quote.status !== 'sent') && daysSince(b.updatedAt, now) >= s.quoteFollowUpDays).map((b) => [`quote_follow_up_${b.id}_${(b.quote && b.quote.version) || 0}`, {
       title: `Follow up quote ${b.reference || b.id}`, area: 'sales', type: 'quote_follow_up', assigneeUid: b.ownerUid || s.salesUid, relatedType: 'bookings', relatedId: b.id,
     }]);
   },
@@ -45,7 +45,7 @@ const RULES = {
       const base = { area: 'sales', assigneeUid: b.ownerUid || s.salesUid, relatedType: 'bookings', relatedId: b.id };
       const end = b.endDate || b.startDate;
       if (b.startDate > date && b.startDate <= addDays(date, s.preTripDays)) {
-        return [[`pre_trip_${b.id}`, {
+        return [[`pre_trip_${b.id}_${b.startDate}`, {
           ...base, title: `Prepare departure ${b.reference || b.id}`, type: 'pre_trip', priority: 'high', dueDate: date,
           details: `Leaves on ${b.startDate}.\nConfirm lodges, guide and transport.\nConfirm arrival details with the customer.\nCheck travel documents and insurance.${b.travellersAt ? '' : '\nAsk for the traveller details, which are still missing.'}\nFill in the trip information.\nSend the pre-travel message.`,
         }]];
@@ -78,7 +78,7 @@ const RULES = {
     const limit = addDays(date, s.expiryWarningDays);
     return suppliers.flatMap((p) => [['licenceExpiry', 'licence'], ['insuranceExpiry', 'insurance']]
       .filter(([field]) => p[field] && p[field] <= limit)
-      .map(([field, label]) => [`${label}_${p.id}_${p[field]}`, {
+      .map(([field, label]) => [`${label}_${p.id}_${p[field]}${p[field] < date ? '_expired' : ''}`, {
         title: `${p.name}: ${label} ${p[field] < date ? 'has expired' : 'expires soon'}`, details: `Expiry date ${p[field]}. Ask for the renewed document.`,
         area: 'suppliers', type: 'supplier_documents', priority: 'high', assigneeUid: p.ownerUid || s.suppliersUid, relatedType: 'suppliers', relatedId: p.id,
       }]));
@@ -97,7 +97,7 @@ const RULES = {
     const booked = new Set(bookings.map((b) => b.customerId).filter(Boolean));
     const old = customers.filter((c) => !booked.has(c.id) && Math.max(ms(c.lastContactAt), ms(c.updatedAt), ms(c.createdAt)) < limit);
     return old.length ? [[`retention_${date.slice(0, 7)}`, {
-      title: `Review ${old.length} inactive customer profile${old.length === 1 ? '' : 's'}`, details: `No contact for ${s.retentionMonths} months and no booking. On the Customers page choose "Inactive", then erase the ones you no longer need.`, area: 'general', type: 'data_retention', assigneeUid: s.managerUid,
+      title: `Review ${old.length} inactive customer profile${old.length === 1 ? '' : 's'}`, details: `No contact for ${s.retentionMonths} months and no booking. On the Customers page choose "Inactive", then ask an administrator to erase the ones you no longer need.`, area: 'general', type: 'data_retention', assigneeUid: s.managerUid,
     }]] : [];
   },
   async content(db, s, { date }) {
@@ -125,13 +125,19 @@ const requestReviews = async (db, settings, { date }) => {
   return result;
 };
 
-const sendDigests = async (db, { date }) => {
-  const result = { sent: 0, failed: 0, not_configured: 0 };
+const deliver = async (result, uid, message) => {
+  const outcome = await sendMail(message);
+  result[outcome]++;
+  if (outcome === 'sent') result.reached.push(uid);
+};
+/** `reached`: who already had this email today, so a second attempt never writes to them again. */
+const sendDigests = async (db, { date, reached = [] }) => {
+  const result = { sent: 0, failed: 0, not_configured: 0, reached: [...reached] };
   const due = (await all(db.collection('tasks').where('status', 'in', ['open', 'in_progress']))).filter((t) => t.assigneeUid && t.dueDate && t.dueDate <= date);
   const byPerson = Map.groupBy(due, (t) => t.assigneeUid);
   for (const [uid, tasks] of byPerson) {
     const person = (await db.collection('staff').doc(uid).get()).data();
-    if (person && person.active && person.email) result[await sendMail(mail.taskDigest(person, tasks, date))]++;
+    if (person && person.active && person.email && !reached.includes(uid)) await deliver(result, uid, mail.taskDigest(person, tasks, date));
   }
   return result;
 };
@@ -156,10 +162,10 @@ const summarise = async (db, s, { date, now }) => {
     contentDue: content.filter((c) => ['draft', 'in_review', 'changes_requested'].includes(c.status)).length, websiteReview: await count(col('contentDrafts').where('state', '==', 'in_review')),
   };
 };
-const sendSummary = async (db, summary, date) => {
-  const result = { sent: 0, failed: 0, not_configured: 0 };
+const sendSummary = async (db, summary, { date, reached = [] }) => {
+  const result = { sent: 0, failed: 0, not_configured: 0, reached: [...reached] };
   const people = (await all(db.collection('staff').where('active', '==', true))).filter((p) => p.email && (p.admin || (p.roles || []).includes('manager')));
-  for (const person of people) result[await sendMail(mail.dailySummary(person, summary, date))]++;
+  for (const person of people) if (!reached.includes(person.id)) await deliver(result, person.id, mail.dailySummary(person, summary, date));
   return result;
 };
 /** Read notices are not business records. */
@@ -171,7 +177,7 @@ const tidyNotifications = async (db, now) => {
 };
 
 /** `only`: the rules that failed earlier today. `save`: where a scheduled run keeps its result. */
-const runDaily = async (db, { trigger, actorUid = null, now = Date.now(), only = null, save = null }) => {
+const runDaily = async (db, { trigger, actorUid = null, now = Date.now(), only = null, before = {}, save = null }) => {
   const settings = await automationSettings(db);
   const date = today(now);
   if (!settings.enabled && trigger === 'schedule') return { skipped: true };
@@ -187,6 +193,11 @@ const runDaily = async (db, { trigger, actorUid = null, now = Date.now(), only =
       outcome.failedRules.push(name);
     }
   };
+  // Emails that were refused count as a failure, so they are tried again and shown on the Automation page.
+  const emails = async (key, work) => {
+    outcome[key] = await work((before[key] && before[key].reached) || []);
+    if (outcome[key].failed) throw new Error(`${outcome[key].failed} emails were not accepted`);
+  };
   for (const [name, rule] of Object.entries(RULES)) {
     await step(name, async () => {
       let created = 0;
@@ -195,11 +206,11 @@ const runDaily = async (db, { trigger, actorUid = null, now = Date.now(), only =
       outcome.tasksCreated += created;
     });
   }
-  await step('review_emails', async () => { outcome.reviewEmails = await requestReviews(db, settings, { date }); });
-  if (trigger === 'schedule') await step('task_digest', async () => { outcome.digestEmails = await sendDigests(db, { date }); });
+  await step('review_emails', () => emails('reviewEmails', () => requestReviews(db, settings, { date })));
+  if (trigger === 'schedule') await step('task_digest', () => emails('digestEmails', (reached) => sendDigests(db, { date, reached })));
   await step('daily_summary', async () => {
     outcome.summary = await summarise(db, settings, { date, now });
-    if (trigger === 'schedule' && settings.dailySummaryEmail) outcome.summaryEmails = await sendSummary(db, outcome.summary, date);
+    if (trigger === 'schedule' && settings.dailySummaryEmail) await emails('summaryEmails', (reached) => sendSummary(db, outcome.summary, { date, reached }));
   });
   await tidyNotifications(db, now).catch((error) => logger.error('Old notifications were not removed', error));
   if (save) await save(outcome);
@@ -224,12 +235,15 @@ const claimToday = (db, date, now) => {
 const runHourly = async (db, { publishDue, now = Date.now() }) => {
   const settings = await automationSettings(db);
   // Scheduled website content was approved by a person, so it is published even if the daily rules are off.
-  const content = (settings.pausedRules || []).includes('scheduled_content') ? 'paused' : await publishDue(now);
+  const content = (settings.pausedRules || []).includes('scheduled_content') ? 'paused' : await publishDue(now).catch((error) => {
+    logger.error('Scheduled publishing could not run', error);
+    return 'failed';
+  });
   if (!settings.enabled) return { content, skipped: 'off' };
   if (hourNow(now) < settings.runHour) return { content, skipped: 'too_early' };
   const claim = await claimToday(db, today(now), now);
   if (!claim) return { content, skipped: 'done' };
-  const outcome = await runDaily(db, { trigger: 'schedule', now, only: claim.only, save: (o) => claim.ref.set({
+  const outcome = await runDaily(db, { trigger: 'schedule', now, only: claim.only, before: claim.before, save: (o) => claim.ref.set({
     ...o, rules: { ...(claim.before.rules || {}), ...o.rules }, tasksCreated: (claim.before.tasksCreated || 0) + o.tasksCreated, state: o.failedRules.length ? 'failed' : 'done',
   }, { merge: true }) });
   return { content, ...outcome };

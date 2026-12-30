@@ -248,7 +248,7 @@ test('marketing sees earlier versions of its own content only', async () => {
     for (const name of ['contentItems', 'pages']) await setDoc(doc(db, `contentRevisions/${name}`), { collection: name });
   });
   const writer = as('marketing').firestore();
-  await assertSucceeds(getDocs(query(collection(writer, 'contentRevisions'), where('collection', '==', 'contentItems'))));
+  await assertSucceeds(getDocs(query(collection(writer, 'contentRevisions'), where('collection', '==', 'contentItems'), where('recordId', '==', 'x'))));
   await assertFails(getDoc(doc(writer, 'contentRevisions/pages')));
 });
 

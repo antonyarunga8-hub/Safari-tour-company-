@@ -24,6 +24,17 @@ const refuse = (message) => { throw new HttpsError('failed-precondition', messag
 const invalid = (field, message) => { throw new ValidationError(field, message); };
 const ordered = (next, from, to) => { if (next[from] && next[to] && next[to] < next[from]) invalid(to, 'The end date is before the start date.'); };
 
+/** Tells people that a record is now theirs. `fields`: which fields name a person, and what they are then. */
+const assigned = ({ before, next, actor, fields, id, link }) => {
+  const parts = new Map();
+  for (const [field, part] of Object.entries(fields)) {
+    const uid = next[field];
+    if (uid && uid !== (before && before[field]) && uid !== actor.actorUid) parts.set(uid, [...(parts.get(uid) || []), part]);
+  }
+  return [...parts].map(([uid, names]) => [`assigned_${id}_${uid}_${Date.now()}`, { uid, title: `You are now ${names.join(' and ')}: ${next.title}`, link }]);
+};
+const PAPERS = [['licenceExpiry', 'licence'], ['insuranceExpiry', 'insurance']];
+
 const LEAD_STAGES = ['new', 'contacted', 'qualified', 'proposal', 'won', 'lost'];
 const LEAD_SOURCES = ['website_inquiry', 'website_booking', 'whatsapp', 'phone', 'email', 'referral', 'social', 'walk_in', 'agent', 'other'];
 const SUPPLIER_TYPES = ['accommodation', 'camp', 'guide', 'driver', 'transport', 'activity', 'tour_operator', 'other'];
@@ -104,6 +115,7 @@ const RECORDS = {
         closedAt: ['won', 'lost'].includes(next.stage) ? FieldValue.serverTimestamp() : null,
       } : {}),
     }),
+    after: ({ id, before, next, actor }) => assigned({ before, next, actor, fields: { ownerUid: 'responsible for a lead' }, id, link: `#leads/${id}` }),
     label: (r) => (r.bookingId || r.inquiryId ? null : r.source),
   },
 
@@ -214,10 +226,13 @@ const RECORDS = {
         if (open.length) refuse(`Finish these onboarding steps first: ${list(open)}.`);
       }
       if (cleared && changes.status) {
-        for (const [field, label] of [['licenceExpiry', 'licence'], ['insuranceExpiry', 'insurance']]) {
+        for (const [field, label] of PAPERS) {
           if (!next[field]) invalid(field, `Enter the ${label} expiry date first.`);
           if (next[field] < today()) invalid(field, `The ${label} has expired.`);
         }
+      } else if (cleared) {
+        // Without a date nobody would be reminded.
+        for (const [field, label] of PAPERS) if (before[field] && !next[field]) invalid(field, `Keep the ${label} expiry date while this supplier is in use.`);
       }
       if (next.status === 'active' && (changes.status || changes.checks)) {
         const open = missing(['agreement', 'ratesAgreed']);
@@ -262,6 +277,7 @@ const RECORDS = {
       }
       if (!['requested', 'confirmed'].includes(next.status) || !(creating || changes.status || changes.startDate || changes.endDate)) return;
       const supplier = refs.supplierId;
+      for (const [field, label] of PAPERS) if (supplier[field] && supplier[field] < next.endDate) refuse(`${supplier.name}: the ${label} ends on ${supplier[field]}, before this service does. Ask for the renewed document first.`);
       const closed = (supplier.unavailable || []).find((p) => p.from <= next.endDate && p.to >= next.startDate);
       if (closed) refuse(`${supplier.name} is not available from ${closed.from} to ${closed.to}.`);
       if (next.status !== 'confirmed') return;
@@ -511,7 +527,7 @@ const RECORDS = {
       suppliersUid: F.staff('Default supplier manager', { area: 'suppliers' }),
       marketingUid: F.staff('Default marketer', { area: 'marketing' }),
       managerUid: F.staff('Manager for escalations', { area: 'manager' }),
-      runHour: F.number('Hour of the daily run', { min: 0, max: 23, whole: true, initial: 6 }),
+      runHour: F.number('Hour of the daily run', { min: 0, max: 21, whole: true, initial: 6 }),
       pausedRules: F.list('Paused rules', { of: AUTOMATION_RULES }),
       escalateDays: F.number('Escalation', { min: 1, max: 14, whole: true, initial: 2 }),
       dailySummaryEmail: F.flag('Daily summary email'),
@@ -611,7 +627,7 @@ const RECORDS = {
       }
       if (['approved', 'changes_requested'].includes(moved)) {
         if (!actor.can('marketing_lead')) throw new HttpsError('permission-denied', 'Only a marketing lead can approve or return content.');
-        if (moved === 'approved' && before.submittedBy === actor.actorUid && !actor.isAdmin) refuse('Someone else has to approve content you sent for review.');
+        if (moved === 'approved' && [before.submittedBy, next.copyUid].includes(actor.actorUid) && !actor.isAdmin) refuse('Someone else has to approve content you wrote or sent for review.');
         if (moved === 'changes_requested' && !changes.reviewNote) invalid('reviewNote', 'Say what needs to change.');
       }
       if (moved === 'published' && !next.publishedUrl && !(['whatsapp', 'email'].includes(next.channel) && next.publishedNote)) {
@@ -636,7 +652,7 @@ const RECORDS = {
       const link = `#calendar/${id}`;
       if (moved === 'in_review') return [[`review_${id}_${Date.now()}`, { ...(next.reviewerUid ? { uid: next.reviewerUid } : { area: 'marketing_lead' }), except: actor.actorUid, title: `Ready for review: ${next.title}`, link }]];
       if (['approved', 'changes_requested'].includes(moved)) return [[`${moved}_${id}_${Date.now()}`, { uid: next.ownerUid || before.submittedBy, except: actor.actorUid, title: `${moved === 'approved' ? 'Approved' : 'Changes requested'}: ${next.title}`, link }]];
-      return [];
+      return assigned({ before, next, actor, fields: { ownerUid: 'owner', copyUid: 'copywriter', visualUid: 'designer', reviewerUid: 'reviewer' }, id, link });
     },
     label: (r) => r.title,
   },

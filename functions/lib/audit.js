@@ -1,8 +1,10 @@
 const { FieldValue } = require('firebase-admin/firestore');
 
+/** WhatsApp conversations are filed by phone number, and a number must not live on in the log. */
+const withoutPhone = (target) => String(target || '').replace(/wa_\d+/g, 'wa_hidden');
 const entry = ({ action, target, actorUid, actorEmail, details }) => ({
   action,
-  target,
+  target: withoutPhone(target),
   actorUid: actorUid || null,
   actorEmail: actorEmail || null,
   details: details || {},

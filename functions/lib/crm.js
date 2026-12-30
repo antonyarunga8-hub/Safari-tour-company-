@@ -51,6 +51,20 @@ const upsertCustomer = async (db, { name, email = '', phone = '', source }) => {
   return { id, ...(await customers.doc(id).get()).data() };
 };
 
+/** Every profile that was merged into this one, also through another profile. */
+const mergedInto = async (db, customerId) => {
+  const found = new Map();
+  const queue = [customerId];
+  while (queue.length) {
+    for (const doc of (await db.collection('customerMerges').where('keepId', '==', queue.shift()).get()).docs) {
+      if (found.has(doc.id)) continue;
+      found.set(doc.id, doc);
+      queue.push(doc.id);
+    }
+  }
+  return [...found.values()];
+};
+
 const addInteraction = (db, id, data) => createOnce(id ? db.collection('interactions').doc(id) : db.collection('interactions').doc(), {
   leadId: null, conversationId: null, bookingId: null, by: null, ...data, createdAt: now(),
 });
@@ -158,10 +172,21 @@ const quoteSent = async (db, bookingId, booking, by) => {
       summary: `Quote ${booking.quote.version} for ${booking.reference || bookingId}: USD ${booking.totalPrice.toLocaleString('en-US')}, open until ${booking.quote.validUntil}.`,
     });
   }
-  await closeTask(db, `answer_booking_${bookingId}`);
+  await closeBookingTasks(db, bookingId, ['first_reply', ...QUOTE_TASKS]);
 };
 
-const TASK_PREFIXES = ['answer_booking_', 'quote_follow_up_'];
+const QUOTE_TASKS = ['quote_follow_up', 'quote_expired', 'quote_accepted', 'quote_declined'];
+/** Closes the automatic tasks of these kinds for one booking. Tasks that staff wrote themselves have no kind. */
+const closeBookingTasks = async (db, bookingId, types) => {
+  const tasks = (await db.collection('tasks').where('relatedId', '==', bookingId).get()).docs
+    .filter((d) => d.data().relatedType === 'bookings' && types.includes(d.data().type) && ['open', 'in_progress'].includes(d.data().status));
+  await Promise.all(tasks.map((d) => d.ref.update({ status: 'done', completedAt: now(), updatedAt: now() })));
+};
+/** An amended booking changes what its lead is worth and when it travels. */
+const bookingAmended = async (db, bookingId, booking) => {
+  const lead = (await db.collection('leads').where('bookingId', '==', bookingId).limit(1).get()).docs[0];
+  if (lead) await lead.ref.update({ valueUsd: Number(booking.totalPrice) || null, travelDate: booking.startDate || null, guests: Number(booking.guests) || null, updatedAt: now() });
+};
 /** Moves the lead with the booking and closes work the decision has settled. */
 const followBookingStatus = async (db, bookingId, booking) => {
   const stage = stageFor(booking);
@@ -174,9 +199,9 @@ const followBookingStatus = async (db, bookingId, booking) => {
       ...(stage === 'lost' ? { lostReason: 'Booking cancelled' } : {}),
     });
   }
-  for (const prefix of TASK_PREFIXES) await closeTask(db, `${prefix}${bookingId}`);
-  if (booking.quote) for (const prefix of ['quote_answer_', 'quote_expired_']) await closeTask(db, `${prefix}${bookingId}_${booking.quote.version || 1}`);
-  if (booking.changeRequest) await closeTask(db, `trip_request_${bookingId}_${booking.changeRequest.number || 1}`);
+  await closeBookingTasks(db, bookingId, ['first_reply', ...QUOTE_TASKS,
+    ...(booking.changeRequest && booking.changeRequest.status === 'open' ? [] : ['trip_request']),
+    ...(booking.status === 'confirmed' ? [] : ['pre_trip', 'trip_ended', 'recheck_suppliers'])]);
 };
 
 const closeTask = async (db, id) => {
@@ -186,5 +211,5 @@ const closeTask = async (db, id) => {
 };
 
 module.exports = {
-  automationSettings, upsertCustomer, addInteraction, addTask, closeTask, newLead, openLeadOf, quoteSent, intakeInquiry, intakeBooking, followBookingStatus,
+  automationSettings, mergedInto, closeBookingTasks, bookingAmended, upsertCustomer, addInteraction, addTask, closeTask, newLead, openLeadOf, quoteSent, intakeInquiry, intakeBooking, followBookingStatus,
 };

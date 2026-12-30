@@ -113,8 +113,9 @@ exports.logInteraction = onCall(guarded('logInteraction', async (request) => {
   return { saved: true };
 }));
 
-const conversationFor = async (customer) => {
-  const digits = phoneDigits(customer.phone);
+/** One conversation per phone number. `from`: the number a message really came from. */
+const conversationFor = async (customer, from = null) => {
+  const digits = from || phoneDigits(customer.phone);
   if (!digits) refuse('Add a phone number to this customer first.');
   const ref = db.collection('conversations').doc(`wa_${digits}`);
   const settings = await crm.automationSettings(db);
@@ -122,7 +123,15 @@ const conversationFor = async (customer) => {
     channel: 'whatsapp', phoneDigits: digits, customerId: customer.id, customerName: customer.name, subject: '', status: 'waiting_customer',
     assigneeUid: customer.ownerUid || settings.salesUid || null, followUpDate: null, lastInboundAt: null, lastMessageAt: now(), lastMessage: '', createdAt: now(), updatedAt: now(), updatedBy: null,
   }).catch((error) => { if (error.code !== 6) throw error; });
+  if ((await ref.get()).data().customerId !== customer.id) refuse('This phone number already has a conversation with another customer. Record the message there, or ask a manager to merge the two profiles if they are the same person.');
   return ref;
+};
+/** Who a WhatsApp number belongs to: the customer it already has a conversation with, or a match by phone. */
+const customerForNumber = async (digits, name) => {
+  const conversation = (await db.collection('conversations').doc(`wa_${digits}`).get()).data();
+  const known = conversation && await db.collection('customers').doc(conversation.customerId).get();
+  if (known && known.exists) return { id: known.id, ...known.data() };
+  return crm.upsertCustomer(db, { name, phone: `+${digits}`, source: 'whatsapp' });
 };
 
 /** Adds one message and moves the conversation, history and lead with it. Returns false for a repeat. */
@@ -174,7 +183,11 @@ exports.careMessage = onCall(guarded('careMessage', async (request) => {
   if (data.mode === 'record' && !['in', 'out'].includes(data.direction)) throw new ValidationError('direction', 'Say who sent the message.');
   if (data.mode === 'send' && !whatsapp.canSend()) refuse('WhatsApp sending is not connected. Send it from the WhatsApp app, then record it here.');
 
-  const ref = await conversationFor({ id: customerSnap.id, ...customerSnap.data() });
+  const customer = { id: customerSnap.id, ...customerSnap.data() };
+  // A customer can write from a second number. The answer goes to the conversation staff have open.
+  const open = data.conversationId ? (await db.collection('conversations').doc(idOf(data, 'conversationId', 'Conversation')).get()).data() : null;
+  if (data.conversationId && (!open || open.customerId !== customer.id)) throw new ValidationError('conversationId', 'This conversation belongs to another customer.');
+  const ref = await conversationFor(customer, open && open.phoneDigits);
   if (data.mode === 'note') {
     await addMessage(ref, null, { direction: 'internal', body, delivery: 'note', by: actor.actorUid });
     return { conversationId: ref.id, delivery: 'note' };
@@ -203,8 +216,9 @@ exports.whatsappWebhook = onRequest(async (req, res) => {
   try {
     const { messages, statuses } = whatsapp.parseEvents(req.body);
     for (const m of messages) {
-      const customer = await crm.upsertCustomer(db, { name: m.name, phone: `+${phoneDigits(m.from)}`, source: 'whatsapp' });
-      const ref = await conversationFor(customer);
+      const from = phoneDigits(m.from);
+      const customer = await customerForNumber(from, m.name);
+      const ref = await conversationFor(customer, from);
       const isNew = await addMessage(ref, hash(m.id).slice(0, 40), { direction: 'in', body: m.body, delivery: 'received', sentMs: m.sentMs, waMessageId: m.id });
       if (isNew && !(await crm.openLeadOf(db, customer.id))) {
         await db.collection('leads').doc(`wa_${hash(m.id).slice(0, 30)}`).set(crm.newLead(customer, { title: 'WhatsApp message', source: 'whatsapp', ownerUid: customer.ownerUid || null }));
@@ -331,7 +345,8 @@ exports.campaignReport = onCall(guarded('campaignReport', async (request) => {
 exports.dailyAutomation = onSchedule({ schedule: '0 * * * *', timeZone: 'Africa/Nairobi', timeoutSeconds: 300 }, async () => {
   const outcome = await runHourly(db, { publishDue });
   logger.info('Hourly automation finished', outcome);
-  if (outcome.failedRules && outcome.failedRules.length) throw new Error(`Rules failed: ${outcome.failedRules.join(', ')}`);
+  const failed = [...(outcome.content === 'failed' ? ['scheduled_content'] : []), ...(outcome.failedRules || [])];
+  if (failed.length) throw new Error(`Rules failed: ${failed.join(', ')}`);
 });
 
 exports.runAutomation = onCall({ timeoutSeconds: 300 }, guarded('runAutomation', async (request) => {

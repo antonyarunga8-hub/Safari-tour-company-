@@ -82,6 +82,7 @@ const removeLinked = async (collection, id) => {
   const writer = db.bulkWriter();
   if (collection === 'conversations') await db.recursiveDelete(db.collection('conversations').doc(id).collection('messages'), writer);
   if (collection === 'customers') {
+    (await crm.mergedInto(db, id)).forEach((doc) => writer.delete(doc.ref));
     for (const name of ['interactions', 'leads', 'conversations']) {
       const linked = await db.collection(name).where('customerId', '==', id).get();
       for (const doc of linked.docs) {

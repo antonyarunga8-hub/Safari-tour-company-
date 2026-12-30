@@ -64,6 +64,7 @@ test('extras are added by the server, and closed or full dates are refused', asy
   assert.equal(totalPrice, 3900);
   await refused(call('createBooking', request({ extras: ['Free upgrade'] })), 'INVALID_ARGUMENT', /no longer offered/);
   await refused(call('createBooking', request({ startDate: '2027-04-10' })), 'INVALID_ARGUMENT');
+  await until(async () => (await read(`bookings/${bookingId}`)).customerId, 'the customer link'); // the trigger writes to the same booking
   await ok(call('updateBooking', { bookingId, status: 'confirmed' }, 'sales'));
   await refused(call('createBooking', request({ guests: 5, email: 'other@example.test' })), 'INVALID_ARGUMENT');
   const second = await book({ guests: 4, email: 'other@example.test' });
@@ -330,4 +331,135 @@ test('the hourly schedule works once a day, retries only what failed, and respec
   const manual = await runDaily(db, { trigger: 'manual', now: at(10) });
   assert.equal(manual.tasksCreated, 0);
   assert.ok(manual.pausedRules.includes('lead_follow_up'));
+});
+
+// ---- Found in the acceptance review of 30 December 2026
+
+test('review: erasing reaches merged profiles, corrected addresses, tasks and notices', async () => {
+  const make = async (name, email, phone) => (await ok(save('sales', 'customers', { name, email, notes: `${name} note`, ...(phone ? { phone } : {}) }))).id;
+  const [a, b, c] = [await make('Secret One', 'one@example.test'), await make('Secret Two', 'two@example.test'), await make('Kept Person', 'three@example.test', '+254700000051')];
+  const { id: chore } = await ok(save('sales', 'tasks', { title: 'Call Secret One', area: 'sales', relatedType: 'customers', relatedId: a }));
+  await ok(call('sendContactInquiry', { name: 'Kept Person', email: 'three@example.test', subject: 'custom', message: 'My secret question here.' }));
+  await until(async () => (await all('leads')).length === 1, 'the lead');
+  await ok(save('sales', 'customers', { email: 'corrected@example.test' }, c));
+  await db.doc('bookings/flat').set({ status: 'completed', name: 'Secret One', email: 'one@example.test', phone: '1' });
+  const { conversationId } = await ok(call('careMessage', { customerId: c, mode: 'record', direction: 'in', body: 'Secret words' }, 'sales'));
+  await ok(save('sales', 'conversations', { escalated: true, escalationNote: 'Secret reason' }, conversationId));
+  assert.ok(!JSON.stringify(await all('auditLogs')).includes('254700000051'), 'no phone number in the activity log');
+  await ok(call('mergeCustomers', { keepId: b, removeId: a }, 'manager'));
+  assert.equal((await read(`tasks/${chore}`)).relatedId, b);
+  await ok(call('mergeCustomers', { keepId: c, removeId: b }, 'manager'));
+  await ok(call('eraseCustomer', { customerId: c, confirmName: 'Kept Person' }, 'boss'));
+  await new Promise((r) => setTimeout(r, 1500));
+  const names = ['customers', 'customerMerges', 'leads', 'inquiries', 'tasks', 'interactions', 'conversations', 'notifications', 'bookings', 'auditLogs'];
+  const left = JSON.stringify(await Promise.all(names.map(all)));
+  for (const trace of ['Secret', 'Kept Person', 'one@example', 'two@example', 'three@example', 'corrected@example', '254700000051']) assert.ok(!left.includes(trace), trace);
+
+  const [d, e] = [await make('Fourth', 'four@example.test'), await make('Fifth', 'five@example.test')];
+  await ok(call('mergeCustomers', { keepId: e, removeId: d }, 'manager'));
+  await ok(call('deleteRecord', { collection: 'customers', id: e }, 'boss'));
+  assert.equal((await all('customerMerges')).length, 0, 'deleting removes merged copies too');
+});
+
+test('review: an interrupted merge can be finished, and consent stays with its address', async () => {
+  const keep = (await ok(save('sales', 'customers', { name: 'Phone Only', phone: '+254700000061', marketingConsent: true }))).id;
+  const gone = (await ok(save('sales', 'customers', { name: 'Mail Only', email: 'mail@example.test' }))).id;
+  const { id: lead } = await ok(save('sales', 'leads', { title: 'Trip', customerId: gone }));
+  await ok(call('mergeCustomers', { keepId: keep, removeId: gone }, 'manager'));
+  assert.deepEqual([(await read(`customers/${keep}`)).email, (await read(`customers/${keep}`)).marketingConsent], ['mail@example.test', false]);
+  // The state after a crash between removing the profile and moving its records.
+  await db.doc(`customerMerges/${gone}`).update({ finished: false });
+  await db.doc(`leads/${lead}`).update({ customerId: gone });
+  assert.equal((await ok(call('mergeCustomers', { keepId: keep, removeId: gone }, 'manager'))).moved.leads, 1);
+  assert.equal((await read(`leads/${lead}`)).customerId, keep);
+  await refused(call('mergeCustomers', { keepId: keep, removeId: gone }, 'manager'), 'NOT_FOUND');
+  await db.doc(`customers/${keep}`).update({ otherEmails: ['old@example.test'] });
+  await refused(save('sales', 'customers', { name: 'Again', email: 'old@example.test' }), 'FAILED_PRECONDITION', /already has/);
+});
+
+test('review: a shared phone never mixes two customers', async () => {
+  const phone = '+254700000071';
+  await db.doc('customers/first').set({ name: 'First', email: 'first@example.test', phone, phoneDigits: '254700000071' });
+  await db.doc('customers/second').set({ name: 'Second', email: 'second@example.test', phone, phoneDigits: '254700000071' });
+  const say = (customerId, over = {}) => call('careMessage', { customerId, mode: 'record', direction: 'in', body: 'Hello', ...over }, 'sales');
+  const { conversationId } = await ok(say('first'));
+  await refused(say('second'), 'FAILED_PRECONDITION', /another customer/);
+  await refused(say('second', { conversationId }), 'INVALID_ARGUMENT');
+  await db.doc('conversations/wa_254700000072').set({ channel: 'whatsapp', phoneDigits: '254700000072', customerId: 'first', status: 'waiting_staff', lastInboundAt: null });
+  assert.equal((await ok(say('first', { conversationId: 'wa_254700000072' }))).conversationId, 'wa_254700000072', 'the answer goes to the number they wrote from');
+});
+
+test('review: the price a customer accepts is the price that is confirmed', async () => {
+  const { bookingId, key } = await book({ type: 'quote' });
+  await until(async () => (await read(`bookings/${bookingId}`)).customerId, 'the customer link');
+  const send = (totalPrice) => call('sendQuote', { bookingId, totalPrice, validUntil: addDays(today(), 5) }, 'sales');
+  await ok(send(2750));
+  await refused(call('updateBooking', { bookingId, totalPrice: 5000 }, 'sales'), 'FAILED_PRECONDITION', /new quote/);
+  // Each version is followed up, and the earlier reminder closes when a new quote goes out.
+  const late = Date.now() + 4 * 86400000;
+  await runDaily(db, { trigger: 'manual', now: late });
+  await ok(send(2600));
+  await runDaily(db, { trigger: 'manual', now: late });
+  const chase = (await all('tasks')).filter((t) => t.type === 'quote_follow_up');
+  assert.deepEqual(chase.map((t) => t.status).sort(), ['done', 'open']);
+  await ok(call('updateTrip', { bookingId, key, action: 'accept_quote', total: 2600, termsAccepted: true }));
+  await ok(call('updateBooking', { bookingId, status: 'confirmed' }, 'sales'));
+  assert.equal((await read(`bookings/${bookingId}`)).totalPrice, 2600);
+  await until(async () => (await all('tasks')).every((t) => !t.type?.startsWith('quote_') || t.status === 'done'), 'the quote tasks to close');
+});
+
+test('review: moving and cancelling a trip updates its lead, suppliers and tasks', async () => {
+  const { bookingId } = await book();
+  await until(async () => (await all('leads')).length === 1, 'the lead');
+  await ok(call('updateBooking', { bookingId, status: 'confirmed' }, 'sales'));
+  await until(async () => (await all('leads'))[0].stage === 'won', 'the lead to be won');
+  await db.doc('bookingServices/s').set({ bookingId, supplierId: 'x', status: 'confirmed', guests: 2 });
+  const prepare = (date) => runDaily(db, { trigger: 'manual', now: instant(date, 10) });
+  await prepare('2027-09-25');
+  await ok(call('amendBooking', { bookingId, startDate: '2028-02-01', guests: 3, reason: 'Moved to February' }, 'sales'));
+  const [lead] = await all('leads');
+  assert.deepEqual([lead.valueUsd, lead.travelDate, lead.guests], [4500, '2028-02-01', 3]);
+  assert.equal((await read('bookingServices/s')).guests, 3);
+  await prepare('2028-01-25');
+  const trips = async () => (await all('tasks')).filter((t) => t.type === 'pre_trip').map((t) => t.status).sort();
+  assert.deepEqual(await trips(), ['done', 'open'], 'the new date is prepared too');
+  await ok(call('updateBooking', { bookingId, status: 'cancelled' }, 'sales'));
+  assert.equal((await all('tasks')).filter((t) => t.type === 'release_suppliers' && t.status === 'open').length, 1);
+  await until(async () => (await trips()).every((s) => s === 'done'), 'the preparation task to close');
+});
+
+test('review: a private link can be replaced, and health details end with the trip', async () => {
+  const { bookingId, key } = await book();
+  await ok(call('updateTrip', { bookingId, key, action: 'save_travellers', travellers: { people: [{ name: 'P', ageGroup: 'adult', nationality: '', needs: 'Nut allergy' }], emergencyName: '', emergencyPhone: '', arrival: '' } }));
+  await refused(call('tripLink', { bookingId, replace: true }, 'ops'), 'PERMISSION_DENIED');
+  const fresh = (await ok(call('tripLink', { bookingId, replace: true }, 'sales'))).link.split('.').pop();
+  await refused(call('getTrip', { bookingId, key }), 'NOT_FOUND');
+  assert.match(JSON.stringify(await ok(call('getTrip', { bookingId, key: fresh }))), /Nut allergy/);
+  await db.doc(`bookings/${bookingId}`).update({ status: 'completed', startDate: '2026-01-01' });
+  assert.doesNotMatch(JSON.stringify(await ok(call('getTrip', { bookingId, key: fresh }))), /Nut allergy/);
+  assert.ok((await all('auditLogs')).some((l) => l.action === 'booking.link_replaced'));
+});
+
+test('review: suppliers with papers that end too soon are refused, and their list is exported with a reason', async () => {
+  const cleared = { registration: true, licence: true, insurance: true, references: true, agreement: true, ratesAgreed: true };
+  await db.doc('suppliers/g').set({ name: 'Guide', type: 'guide', status: 'active', checks: cleared, email: 'g@example.test', licenceExpiry: '2099-01-01', insuranceExpiry: '2027-06-02' });
+  await db.doc('bookings/b').set({ reference: 'B', status: 'confirmed', guests: 2 });
+  const service = (startDate, endDate) => save('ops', 'bookingServices', { supplierId: 'g', bookingId: 'b', startDate, endDate });
+  await refused(service('2027-06-01', '2027-06-03'), 'FAILED_PRECONDITION', /insurance ends/);
+  await ok(service('2027-06-01', '2027-06-02'));
+  await refused(save('buyer', 'suppliers', { insuranceExpiry: null }, 'g'), 'INVALID_ARGUMENT', /expiry date/);
+  await refused(call('exportRecords', { kind: 'suppliers', reason: '' }, 'buyer'), 'INVALID_ARGUMENT');
+  await refused(call('exportRecords', { kind: 'suppliers', reason: 'Contact list' }, 'writer'), 'PERMISSION_DENIED');
+  assert.equal((await ok(call('exportRecords', { kind: 'suppliers', reason: 'Contact list' }, 'ops'))).rows[0][0], 'Guide');
+});
+
+test('review: people are told about work they are given, and writers do not approve their own text', async () => {
+  await db.doc('staff/lead2').set({ name: 'L', roles: ['marketing_lead'], active: true, admin: false });
+  await ok(save('writer', 'campaigns', { name: 'C', objective: 'awareness', startDate: '2027-05-01', endDate: '2027-06-01' }));
+  const [campaign] = await all('campaigns');
+  const { id } = await ok(save('manager', 'contentItems', { title: 'Post', campaignId: campaign.id, channel: 'instagram', scheduledDate: '2027-05-03', caption: 'Text', ownerUid: 'writer', copyUid: 'manager' }));
+  const told = (await all('notifications')).filter((n) => n.uid === 'writer');
+  assert.deepEqual(told.map((n) => n.title), ['You are now owner: Post']);
+  await ok(save('writer', 'contentItems', { status: 'in_review' }, id));
+  await refused(save('manager', 'contentItems', { status: 'approved' }, id), 'FAILED_PRECONDITION', /Someone else/);
 });

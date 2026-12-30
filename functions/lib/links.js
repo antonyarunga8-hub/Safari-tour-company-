@@ -23,6 +23,11 @@ const linkFor = async (db, kind, id) => {
   await ref.create(keyRecord(newKey())).catch((error) => { if (error.code !== 6) throw error; });
   return `${SITE}${PAGES[kind]}#${id}.${(await ref.get()).data().key}`;
 };
+/** For a link that reached the wrong person: the old one stops working at once. */
+const replaceLink = async (db, kind, id) => {
+  await keyRef(db, kind, id).set(keyRecord(newKey()));
+  return linkFor(db, kind, id);
+};
 
 const NOT_FOUND = 'This link is not valid any more. Please contact us and we will send you a new one.';
 /** Returns the id, or the same answer for every wrong link so ids cannot be guessed. */
@@ -32,4 +37,4 @@ const requireKey = async (db, kind, { id, key }) => {
   return id;
 };
 
-module.exports = { SITE, NOT_FOUND, newKey, keyRef, keyRecord, linkFor, requireKey };
+module.exports = { SITE, NOT_FOUND, newKey, keyRef, keyRecord, linkFor, replaceLink, requireKey };

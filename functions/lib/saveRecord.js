@@ -51,6 +51,9 @@ const refuseTwin = async (tx, next, id) => {
   const matches = [];
   if (next.email) matches.push(...(await tx.get(customers.where('email', '==', next.email).limit(2))).docs);
   if (next.phone) matches.push(...(await tx.get(customers.where('phoneDigits', '==', phoneDigits(next.phone)).limit(2))).docs);
+  // Addresses and numbers of merged profiles belong to the profile that was kept.
+  if (next.email) matches.push(...(await tx.get(customers.where('otherEmails', 'array-contains', next.email).limit(2))).docs);
+  if (next.phone) matches.push(...(await tx.get(customers.where('otherPhones', 'array-contains', phoneDigits(next.phone)).limit(2))).docs);
   if (matches.some((d) => d.id !== id)) refuse('Another customer already has this email or phone number.');
 };
 
