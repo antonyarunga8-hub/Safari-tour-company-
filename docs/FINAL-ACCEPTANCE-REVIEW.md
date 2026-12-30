@@ -139,7 +139,7 @@ App Check is off. Switch it on after the first deployment works.
 
 ## Test results
 
-Commit `a6ef389`, all code included, on a clean computer: [GitHub check](https://github.com/antonyarunga8-hub/Safari-tour-company-/actions/runs/52682607575), 30 December 2026. **Passed.**
+Commit `fe2e25a`, all code included, on a clean computer: [GitHub check](https://github.com/antonyarunga8-hub/Safari-tour-company-/actions/runs/52705696237), 30 December 2026. **Passed.**
 
 | Check | Result |
 |---|---|
@@ -148,6 +148,6 @@ Commit `a6ef389`, all code included, on a clean computer: [GitHub check](https:/
 | Security rules and functions | 94 of 94 (29 new) |
 | Browser tests | 44 of 44, several extended |
 
-On the owner's computer the complete server suite and the workflow browser tests did not finish cleanly in one run. Other projects used nearly all its memory, and Windows reported "The paging file is too small". A first GitHub run failed one browser test because the test expected the wrong name for an exported file; the export was right and the test was corrected.
+On the owner's computer the complete server suite and the workflow browser tests did not finish cleanly in one run. Other projects used nearly all its memory, and Windows reported "The paging file is too small". Two GitHub runs during the review failed one test each, both because of the test. One expected the wrong name for an exported file. The other sometimes counted a task left by the test before it. Both tests were corrected and the application was not at fault.
 
 **Not tested:** the live project, Google sign-in, real email or WhatsApp delivery, the hourly clock, the deployment workflow, Safari, Firefox, real phones, screen readers, and heavy load.
