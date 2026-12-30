@@ -15,6 +15,7 @@ const mail = require('./lib/email');
 const crm = require('./lib/crm');
 const { notify } = require('./lib/notify');
 const { sendMail } = require('./lib/health');
+const { askAboutRefund } = require('./lib/refunds');
 
 const db = admin.firestore();
 const now = () => FieldValue.serverTimestamp();
@@ -111,7 +112,7 @@ exports.updateBooking = onCall(guarded('updateBooking', async (request) => {
   const actor = requireStaff(request, 'sales', ...(onlyTrip ? ['operations'] : []));
   const ref = bookingRef(data);
 
-  const { notice, cancelled, ...result } = await db.runTransaction(async (tx) => {
+  const { notice, cancelled, startDate, ...result } = await db.runTransaction(async (tx) => {
     const booking = (await tx.get(ref)).data();
     if (!booking) throw new HttpsError('not-found', 'This booking no longer exists.');
     const from = booking.status || 'pending';
@@ -175,10 +176,11 @@ exports.updateBooking = onCall(guarded('updateBooking', async (request) => {
     return {
       status: changes.status || from,
       ...(changes.ownerUid && changes.ownerUid !== actor.actorUid ? { notice: { uid: changes.ownerUid, title: `You now look after ${booking.reference || 'a booking'}`, link: `#bookings/${ref.id}` } } : {}),
-      ...(changes.status === 'cancelled' ? { cancelled: booking.reference || ref.id } : {}),
+      ...(changes.status === 'cancelled' ? { cancelled: booking.reference || ref.id, startDate: booking.startDate || null } : {}),
     };
   });
   if (notice) await notify(db, `booking_owner_${ref.id}_${Date.now()}`, notice);
+  if (cancelled) await askAboutRefund(db, ref.id, cancelled, startDate);
   if (cancelled) await checkSuppliers(ref.id, `Tell suppliers the trip is cancelled: ${cancelled}`, 'Cancel each supplier request on the booking, so the supplier is free for other trips.', 'release_suppliers');
   return result;
 }));

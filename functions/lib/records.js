@@ -514,9 +514,15 @@ const RECORDS = {
       tiktok: F.url('TikTok'),
       youtube: F.url('YouTube'),
       announcement: F.text('Announcement', { max: 200 }),
+      // The website then asks each visitor before it counts anything.
+      visitorStats: F.flag('Count visits'),
     },
     label: () => 'Contact details',
   },
+
+  /** Records of money that staff received elsewhere. It does not take payments. */
+  financeSettings: { areas: ['admin'], collection: 'settings', fixedId: 'finance', fields: { records: F.flag('Payment records') }, label: () => 'Payment records' },
+  socialSettings: { areas: ['admin'], collection: 'settings', fixedId: 'social', fields: { posting: F.flag('Posting to social networks') }, label: () => 'Posting to social networks' },
 
   automationSettings: {
     areas: ['admin'],
@@ -624,6 +630,7 @@ const RECORDS = {
       else if (edited && ['approved', 'published'].includes(changes.status)) refuse('Save the new text first, then send it for review again.');
     },
     guard: ({ id, before, next, changes, actor, refs }) => {
+      if (before && before.posting && before.posting.state === 'sending' && Date.now() - before.posting.at.toMillis() < 180000) refuse('This item is being posted right now. Try again in a few minutes.');
       if (next.dependsOnId === id) invalid('dependsOnId', 'An item cannot wait for itself.');
       if (changes.status === 'published' && refs.dependsOnId && refs.dependsOnId.status && refs.dependsOnId.status !== 'published') refuse(`"${refs.dependsOnId.title}" has to be published first.`);
       if (next.scheduledTime && !/^([01]\d|2[0-3]):[0-5]\d$/.test(next.scheduledTime)) invalid('scheduledTime', 'Use a time such as 18:30.');
@@ -639,7 +646,7 @@ const RECORDS = {
         if (moved === 'changes_requested' && !changes.reviewNote) invalid('reviewNote', 'Say what needs to change.');
       }
       if (moved === 'published' && !next.publishedUrl && !(['whatsapp', 'email'].includes(next.channel) && next.publishedNote)) {
-        invalid('publishedUrl', 'Add the address of the live post. This portal does not post to social networks itself.');
+        invalid('publishedUrl', 'Add the address of the live post.');
       }
       if (Object.keys(changes.metrics || {}).length && next.status !== 'published') refuse('Results can be added once the item is published.');
     },

@@ -27,7 +27,7 @@ const { revision } = require('./lib/saveRecord');
 // Caps cost and load if a public endpoint is flooded.
 setGlobalOptions({ maxInstances: 10 });
 
-Object.assign(exports, require('./operations'), require('./bookings'), require('./customers'), require('./suppliers'), require('./integrations'), require('./account'));
+Object.assign(exports, require('./operations'), require('./bookings'), require('./customers'), require('./suppliers'), require('./integrations'), require('./account'), require('./visits'), require('./payments'), require('./social'));
 const { contentAction, restoreContent } = require('./content');
 Object.assign(exports, { contentAction, restoreContent });
 
@@ -74,6 +74,7 @@ const RECOVERABLE = ['packages', 'gallery', 'destinations', 'pages', 'faqs', 'te
 const KEEP = { packages: ['slug', 'heroImage', 'rating', 'reviewCount', 'price', 'destination', 'duration'], pages: ['builtIn'], offers: ['packageTitle', 'packageSlug'] };
 /** Records that would be left pointing at nothing. The deletion is refused until they are dealt with. */
 const BLOCKED_BY = {
+  bookings: ['payments', 'bookingId', 'Payments are recorded for this booking. Keep it for the accounts, or cancel it instead.'],
   campaigns: ['contentItems', 'campaignId', 'This campaign still has content. Delete or move the content first, or cancel the campaign.'],
   suppliers: ['bookingServices', 'supplierId', 'This supplier is linked to bookings. Suspend them instead, so the history stays complete.'],
 };
