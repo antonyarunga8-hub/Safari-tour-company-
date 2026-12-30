@@ -21,6 +21,7 @@ const COLLECTIONS = {
   bookingServices: (a, b) => String(a.startDate).localeCompare(String(b.startDate)),
   tasks: (a, b) => String(a.dueDate || '9999').localeCompare(String(b.dueDate || '9999')),
   gallery: byOrder,
+  payments: byNewest, refunds: byNewest,
 };
 
 const NOTHING = { data: [], loading: false, error: null };
@@ -48,6 +49,13 @@ export function useSorted(name, allowed = true) {
     ...live,
     data: [...live.data].sort(COLLECTIONS[name]).map(name === 'bookings' ? toBooking : (d) => d),
   }), [live, name]);
+}
+
+/** A document under settings that staff may read. Undefined until it is loaded. */
+export function useSetting(id) {
+  const [value, setValue] = useState();
+  useEffect(() => onSnapshot(doc(db, 'settings', id), (snap) => setValue(snap.data() || {}), console.error), [id]);
+  return value;
 }
 
 const DataContext = createContext(null);

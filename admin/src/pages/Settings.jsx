@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../firebase';
 import { useAuth } from '../hooks/useAuth';
-import { saveKesRate, setAdminRole } from '../lib/api';
+import { useSetting } from '../hooks/useData';
+import { saveKesRate, saveRecord, setAdminRole } from '../lib/api';
 import { formatDateTime } from '../lib/format';
 import ExportButton from '../components/ExportButton';
 import { Fields, useRecordForm } from '../components/records';
@@ -31,8 +32,9 @@ export default function Settings() {
   const [settings, setSettings] = useState(null);
   const [rate, setRate] = useState('');
   const [email, setEmail] = useState('');
-  const [site, setSite] = useState(null);
-  useEffect(() => onSnapshot(doc(db, 'settings', 'site'), (snap) => setSite(snap.data() || {}), console.error), []);
+  const site = useSetting('site');
+  const finance = useSetting('finance');
+  const social = useSetting('social');
 
   useEffect(() => onSnapshot(doc(db, 'settings', 'public'), (snap) => {
     setSettings(snap.data() || {});
@@ -74,6 +76,27 @@ export default function Settings() {
             <Button disabled={busy || !email || email === user.email} onClick={() => access(false)}>Remove access</Button>
           </div>
         </form>
+      </Panel>
+      <Panel className="p-5 space-y-4">
+        <h2 className="font-bold">Count website visits</h2>
+        <p className="text-sm text-stone-700">Now: <strong>{site?.visitorStats ? 'on' : 'off'}</strong>. When on, the website asks each visitor for permission and counts only those who agree. It keeps daily totals and nothing that identifies a person. The figures appear under Reports and Campaigns.</p>
+        <Button disabled={busy || !site} onClick={() => confirm(site.visitorStats
+          ? { title: 'Stop counting visits?', message: 'The website stops asking and counting. Figures you already have stay.', button: 'Stop counting', success: 'Visits are no longer counted.', action: () => saveRecord('siteSettings', { visitorStats: false }, 'site') }
+          : { title: 'Start counting visits?', message: 'Every visitor will be asked first. Ask your adviser whether the privacy page says enough for your business.', button: 'Start counting', variant: 'primary', success: 'The website now asks visitors before it counts them.', action: () => saveRecord('siteSettings', { visitorStats: true }, 'site') })}>{site?.visitorStats ? 'Stop counting' : 'Start counting'}</Button>
+      </Panel>
+      <Panel className="p-5 space-y-4">
+        <h2 className="font-bold">Payment records</h2>
+        <p className="text-sm text-stone-700">Now: <strong>{finance?.records ? 'on' : 'off'}</strong>. When on, sales can write down money you received by bank, M-Pesa or cash, and managers decide about refunds. It does not take or send money, and customers do not see it.</p>
+        <Button disabled={busy || !finance} onClick={() => confirm(finance.records
+          ? { title: 'Switch payment records off?', message: 'Nothing can be added or changed while it is off. Records you already have stay.', button: 'Switch off', success: 'Payment records are off.', action: () => saveRecord('financeSettings', { records: false }, 'finance') }
+          : { title: 'Switch payment records on?', message: 'Agree with your accountant first that you want to keep these records here.', button: 'Switch on', variant: 'primary', success: 'Payment records are on.', action: () => saveRecord('financeSettings', { records: true }, 'finance') })}>{finance?.records ? 'Switch records off' : 'Switch records on'}</Button>
+      </Panel>
+      <Panel className="p-5 space-y-4">
+        <h2 className="font-bold">Posting to social networks</h2>
+        <p className="text-sm text-stone-700">Now: <strong>{social?.posting ? 'on' : 'off'}</strong>. When on, and once your Facebook Page is connected, a marketing lead can post approved content from the calendar. Nothing is posted by itself. Your team can always post by hand.</p>
+        <Button disabled={busy || !social} onClick={() => confirm(social.posting
+          ? { title: 'Switch posting off?', message: 'Your team posts by hand again. Posts that are online stay online.', button: 'Switch off', success: 'Posting is off.', action: () => saveRecord('socialSettings', { posting: false }, 'social') }
+          : { title: 'Switch posting on?', message: 'A marketing lead can then publish approved content to your public Page with one button.', button: 'Switch on', variant: 'primary', success: 'Posting is on.', action: () => saveRecord('socialSettings', { posting: true }, 'social') })}>{social?.posting ? 'Switch posting off' : 'Switch posting on'}</Button>
       </Panel>
       <Panel className="p-5 space-y-4">
         <h2 className="font-bold">Newsletter</h2>

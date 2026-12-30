@@ -51,6 +51,7 @@ function Connections() {
     ['Email (SendGrid)', 'email', health.email, 'Customer confirmations, team alerts and task emails.'],
     ['Email delivery reports', 'emailTracking', health.emailTracking, 'Tell us which emails arrived. Without them, an email only shows as handed over.'],
     ['WhatsApp sending', 'whatsappSend', health.whatsapp, 'Replies from the portal. Without it, staff use the WhatsApp app and record messages.'],
+    ['Posting to Facebook', 'facebook', null, 'A marketing lead can post approved content with one button. Without it, staff post it themselves and add its address.'],
     ['WhatsApp receiving', 'whatsappReceive', health.whatsappReceive, 'Customer messages appear in the portal by themselves.'],
   ];
   return (
@@ -59,12 +60,12 @@ function Connections() {
       {!rows && !error && <p>Loading...</p>}
       <ul className="space-y-3">{rows?.map(([name, id, h, text]) => { const on = status[id]; const { missing = [], problems = [] } = status.details?.[id] || {}; return (
         <li key={name} className="p-3 rounded-xl bg-stone-50 border border-stone-200"><p className="font-semibold">{name}: {on ? 'credentials added' : 'not connected'}</p><p className="text-xs text-stone-700">{text}</p>
-          {on && <p className="text-xs text-stone-700 mt-1">Last success: {h?.lastSuccess ? formatDateTime(h.lastSuccess) : 'none yet'}. Last failure: {h?.lastFailure ? formatDateTime(h.lastFailure) : 'none'}.</p>}
+          {on && id !== 'facebook' && <p className="text-xs text-stone-700 mt-1">Last success: {h?.lastSuccess ? formatDateTime(h.lastSuccess) : 'none yet'}. Last failure: {h?.lastFailure ? formatDateTime(h.lastFailure) : 'none'}.</p>}
           {!on && missing.length > 0 && <p className="text-xs text-stone-700 mt-1">Missing settings: {missing.join(', ')}.</p>}
           {problems.map((p) => <p key={p} className="text-xs font-bold text-rose-800 mt-1">{p}</p>)}
           {['email', 'whatsappSend'].includes(id) && h?.check && <p className={`text-xs mt-1 ${h.check.ok ? 'text-stone-700' : 'font-bold text-rose-800'}`}>Checked {formatDateTime(h.check.at)}: {h.check.detail}</p>}</li>
       ); })}
-        <li className="p-3 rounded-xl bg-stone-50 border border-stone-200"><p className="font-semibold">Posting to social networks: not built</p><p className="text-xs text-stone-700">Staff post approved content themselves, then add its address.</p></li>
+        <li className="p-3 rounded-xl bg-stone-50 border border-stone-200"><p className="font-semibold">Online payments: not connected</p><p className="text-xs text-stone-700">The website takes no money. You first have to choose a payment provider.</p></li>
       </ul>
       {status && (status.email || status.whatsappSend) && <Button disabled={busy} onClick={() => run(checkConnections, 'Checked. Nothing was sent.')}>Check now</Button>}
     </>

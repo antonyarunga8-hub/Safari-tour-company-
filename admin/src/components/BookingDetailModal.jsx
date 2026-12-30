@@ -7,6 +7,7 @@ import { amendBooking, declineRequest, deleteRecord, sendQuote, tripLink, update
 import { addDays, formatDateTime, formatDay, money, today, TRANSITIONS } from '../lib/format';
 import { ACCEPTED_BY, QUOTE_STATUS, REQUEST_STATUS } from '../lib/options';
 import { BookingServices } from '../pages/Suppliers';
+import BookingMoney from './BookingMoney';
 import EmailLog from './EmailLog';
 import { AskModal, OpenLink, Section, StaffSelect, options } from './records';
 import TaskModal from './TaskModal';
@@ -243,6 +244,7 @@ export default function BookingDetailModal({ id, onClose }) {
           </form>
         )}
         {!sales && note && <Section title="Staff note"><p className="whitespace-pre-line">{note}</p></Section>}
+        {sales && <BookingMoney booking={booking} />}
         <BookingServices booking={booking} />
         <EmailLog relatedId={id} area="sales" />
         {history.length > 0 && (
