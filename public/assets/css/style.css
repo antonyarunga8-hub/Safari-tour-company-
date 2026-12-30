@@ -1562,10 +1562,10 @@ body:not(.has-hero) main { padding-top: 5rem; }
 
 .review-item { padding: var(--spacing-md) 0; border-top: 1px solid var(--color-border); }
 .review-item-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--spacing-sm); }
-.review-card, .trip-card { padding: var(--spacing-lg); height: auto; }
-.review-card:hover, .trip-card:hover { transform: none; }
+.review-card, .trip-card, .login-card { padding: var(--spacing-lg); height: auto; }
+.review-card:hover, .trip-card:hover, .login-card:hover { transform: none; }
 .review-name, .trip-title { font-size: 1.25rem; margin-bottom: 0; }
-.review-card p, .trip-card > p { margin: var(--spacing-sm) 0 0; }
+.review-card p, .trip-card > p, .login-card > p { margin: var(--spacing-sm) 0 0; }
 .pre-line { white-space: pre-line; overflow-wrap: anywhere; }
 .history li { padding: var(--spacing-sm) 0; border-top: 1px solid var(--color-border); overflow-wrap: anywhere; }
 .traveller-row { border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--spacing-md); margin-bottom: var(--spacing-md); min-width: 0; }
