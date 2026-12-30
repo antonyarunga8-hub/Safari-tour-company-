@@ -113,31 +113,32 @@ const RULES = {
 
 /** Asks for a review once, a few days after a completed trip. Off until an administrator turns it on. */
 const requestReviews = async (db, settings, { date }) => {
-  const result = { sent: 0, failed: 0, not_configured: 0 };
+  const result = { sent: 0, queued: 0, failed: 0, not_configured: 0 };
   if (!settings.reviewRequestEmail) return result;
   const bookings = await all(db.collection('bookings').where('status', '==', 'completed'));
   for (const b of bookings.filter((x) => x.endDate && x.endDate <= addDays(date, -2) && x.endDate >= addDays(date, -30) && x.customer && x.customer.email)) {
     if (b.reviewRequest === 'sent') continue;
-    const outcome = await sendMail(mail.reviewRequest(b));
+    const outcome = await sendMail(mail.reviewRequest(b), { id: `review_${b.id}`, kind: 'review_request', area: 'sales', relatedType: 'bookings', relatedId: b.id });
     result[outcome]++;
     if (outcome === 'sent') await b.ref.update({ reviewRequest: 'sent' });
   }
   return result;
 };
 
-const deliver = async (result, uid, message) => {
-  const outcome = await sendMail(message);
+/** The daily run tries these again itself, so the hourly retry leaves them alone. */
+const deliver = async (result, uid, message, kind, date) => {
+  const outcome = await sendMail(message, { id: `${kind}_${date}_${uid}`, kind, retry: false });
   result[outcome]++;
   if (outcome === 'sent') result.reached.push(uid);
 };
 /** `reached`: who already had this email today, so a second attempt never writes to them again. */
 const sendDigests = async (db, { date, reached = [] }) => {
-  const result = { sent: 0, failed: 0, not_configured: 0, reached: [...reached] };
+  const result = { sent: 0, queued: 0, failed: 0, not_configured: 0, reached: [...reached] };
   const due = (await all(db.collection('tasks').where('status', 'in', ['open', 'in_progress']))).filter((t) => t.assigneeUid && t.dueDate && t.dueDate <= date);
   const byPerson = Map.groupBy(due, (t) => t.assigneeUid);
   for (const [uid, tasks] of byPerson) {
     const person = (await db.collection('staff').doc(uid).get()).data();
-    if (person && person.active && person.email && !reached.includes(uid)) await deliver(result, uid, mail.taskDigest(person, tasks, date));
+    if (person && person.active && person.email && !reached.includes(uid)) await deliver(result, uid, mail.taskDigest(person, tasks, date), 'digest', date);
   }
   return result;
 };
@@ -163,9 +164,9 @@ const summarise = async (db, s, { date, now }) => {
   };
 };
 const sendSummary = async (db, summary, { date, reached = [] }) => {
-  const result = { sent: 0, failed: 0, not_configured: 0, reached: [...reached] };
+  const result = { sent: 0, queued: 0, failed: 0, not_configured: 0, reached: [...reached] };
   const people = (await all(db.collection('staff').where('active', '==', true))).filter((p) => p.email && (p.admin || (p.roles || []).includes('manager')));
-  for (const person of people) if (!reached.includes(person.id)) await deliver(result, person.id, mail.dailySummary(person, summary, date));
+  for (const person of people) if (!reached.includes(person.id)) await deliver(result, person.id, mail.dailySummary(person, summary, date), 'summary', date);
   return result;
 };
 /** Read notices are not business records. */
@@ -232,21 +233,26 @@ const claimToday = (db, date, now) => {
     return { ref, before: run || {}, only: run && run.state === 'failed' ? run.failedRules : null };
   });
 };
-const runHourly = async (db, { publishDue, now = Date.now() }) => {
+const runHourly = async (db, { publishDue, retries = {}, now = Date.now() }) => {
   const settings = await automationSettings(db);
+  // Messages people already sent. They go out even when the daily rules are off.
+  const failedRetries = [];
+  for (const [name, retry] of Object.entries(retries)) {
+    await retry(db, now).catch((error) => { logger.error(`${name} could not run`, error); failedRetries.push(name); });
+  }
   // Scheduled website content was approved by a person, so it is published even if the daily rules are off.
   const content = (settings.pausedRules || []).includes('scheduled_content') ? 'paused' : await publishDue(now).catch((error) => {
     logger.error('Scheduled publishing could not run', error);
     return 'failed';
   });
-  if (!settings.enabled) return { content, skipped: 'off' };
-  if (hourNow(now) < settings.runHour) return { content, skipped: 'too_early' };
+  if (!settings.enabled) return { content, failedRetries, skipped: 'off' };
+  if (hourNow(now) < settings.runHour) return { content, failedRetries, skipped: 'too_early' };
   const claim = await claimToday(db, today(now), now);
-  if (!claim) return { content, skipped: 'done' };
+  if (!claim) return { content, failedRetries, skipped: 'done' };
   const outcome = await runDaily(db, { trigger: 'schedule', now, only: claim.only, before: claim.before, save: (o) => claim.ref.set({
     ...o, rules: { ...(claim.before.rules || {}), ...o.rules }, tasksCreated: (claim.before.tasksCreated || 0) + o.tasksCreated, state: o.failedRules.length ? 'failed' : 'done',
   }, { merge: true }) });
-  return { content, ...outcome };
+  return { content, failedRetries, ...outcome };
 };
 
 module.exports = { RULES, runDaily, runHourly, sendDigests, summarise };

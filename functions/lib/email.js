@@ -17,17 +17,24 @@ const escapeHtml = (value) => String(value === undefined || value === null ? '' 
 
 const money = (amount) => `USD ${Number(amount).toLocaleString('en-US')}`;
 
-/** Returns 'sent', 'failed' or 'not_configured'. Never throws: a mail outage must not lose a booking. */
-const send = async (message) => {
-  if (!configured()) return 'not_configured';
+/** SendGrid would otherwise rewrite links and count opens. Our links can hold a customer's private key. */
+const NO_TRACKING = { clickTracking: { enable: false, enableText: false }, openTracking: { enable: false } };
+/**
+ * One attempt. "sent" means SendGrid accepted it, not that it arrived. `temporary`: worth another try.
+ * Never throws: a mail outage must not lose a booking. Emails go out through lib/outbox.js, which keeps the record.
+ */
+const attempt = async (message) => {
+  if (!configured()) return { result: 'not_configured' };
   try {
     sgMail.setApiKey(apiKey());
-    await sgMail.send({ from: fromEmail(), ...message });
-    return 'sent';
+    sgMail.setTimeout(15000);
+    const [response] = await sgMail.send({ from: fromEmail(), trackingSettings: NO_TRACKING, ...message });
+    return { result: 'sent', messageId: (response && response.headers && response.headers['x-message-id']) || null };
   } catch (error) {
+    const status = Number(error.code) || 0;
     // SendGrid errors can echo recipients, so log only the status code.
-    logger.error('Email delivery failed', { code: error.code });
-    return 'failed';
+    logger.error('Email was not accepted', { code: error.code });
+    return { result: 'failed', code: status || 'nothing', temporary: !status || status === 429 || status >= 500 };
   }
 };
 
@@ -185,5 +192,5 @@ const reviewRequest = (booking) => ({
 
 module.exports = {
   configured, quoteSent, bookingChanged, requestDeclined, customerAnswered, supplierRequest, dailySummary, SUMMARY, supplierReceived, supplierAlert, taskAssigned, taskDigest, reviewRequest,
-  escapeHtml, send, bookingReceived, bookingAlert, bookingStatus, inquiryReceived, inquiryAlert,
+  escapeHtml, attempt, bookingReceived, bookingAlert, bookingStatus, inquiryReceived, inquiryAlert,
 };

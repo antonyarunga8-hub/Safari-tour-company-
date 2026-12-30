@@ -32,6 +32,7 @@ jobs:
           SENDGRID_API_KEY: ${{ secrets.SENDGRID_API_KEY }}
           ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
           MAIL_FROM: ${{ secrets.MAIL_FROM }}
+          SENDGRID_WEBHOOK_PUBLIC_KEY: ${{ secrets.SENDGRID_WEBHOOK_PUBLIC_KEY }}
           ENFORCE_APP_CHECK: ${{ vars.ENFORCE_APP_CHECK }}
           WHATSAPP_ACCESS_TOKEN: ${{ secrets.WHATSAPP_ACCESS_TOKEN }}
           WHATSAPP_PHONE_NUMBER_ID: ${{ secrets.WHATSAPP_PHONE_NUMBER_ID }}
@@ -41,7 +42,7 @@ jobs:
         run: |
           file=functions/.env.safari-tour-701eb
           : > "$file"
-          for name in SENDGRID_API_KEY ADMIN_EMAIL MAIL_FROM ENFORCE_APP_CHECK WHATSAPP_ACCESS_TOKEN WHATSAPP_PHONE_NUMBER_ID WHATSAPP_APP_SECRET WHATSAPP_VERIFY_TOKEN WHATSAPP_API_VERSION; do
+          for name in SENDGRID_API_KEY ADMIN_EMAIL MAIL_FROM SENDGRID_WEBHOOK_PUBLIC_KEY ENFORCE_APP_CHECK WHATSAPP_ACCESS_TOKEN WHATSAPP_PHONE_NUMBER_ID WHATSAPP_APP_SECRET WHATSAPP_VERIFY_TOKEN WHATSAPP_API_VERSION; do
             if [ -n "${!name}" ]; then printf '%s=%s\n' "$name" "${!name}" >> "$file"; fi
           done
       - name: Deploy

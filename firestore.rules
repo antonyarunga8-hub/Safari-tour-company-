@@ -148,6 +148,11 @@ service cloud.firestore {
     match /bookingServices/{id} { allow read: if can('suppliers') || can('sales') || can('operations'); }
     match /supplierEvents/{id} { allow read: if can('suppliers'); }
     match /supplierDocuments/{id} { allow read: if can('suppliers'); }
+    // What is known about each email. Its text (emailContents), blocked addresses and WhatsApp reports stay closed.
+    match /emails/{id} {
+      allow read: if isManager() || (resource.data.area == 'sales' && (can('sales') || can('operations')))
+        || (resource.data.area == 'suppliers' && can('suppliers'));
+    }
     match /campaigns/{id} { allow read: if isMarketing(); }
     match /contentItems/{id} { allow read: if isMarketing(); }
     match /contentRevisions/{id} {

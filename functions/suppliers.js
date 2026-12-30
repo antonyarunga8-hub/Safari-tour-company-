@@ -54,7 +54,7 @@ exports.supplierContact = onCall(guarded('supplierContact', async (request) => {
   let result = {};
   if (kind === 'information') {
     const link = await links.linkFor(db, 'supplier', ref.id);
-    const email = supplier.email ? await sendMail(mail.supplierRequest(supplier, body, link)) : 'no_address';
+    const email = supplier.email ? await sendMail(mail.supplierRequest(supplier, body, link), { kind: 'supplier_request', area: 'suppliers', relatedType: 'suppliers', relatedId: ref.id }) : 'no_address';
     batch.update(ref, { informationRequest: { message: body, status: 'open', askedAt: now(), email }, updatedAt: now(), updatedBy: actor.actorUid });
     batch.set(db.collection('auditLogs').doc(), logEntry(actor, 'suppliers.information', ref.id, { label: supplier.name }));
     result = { link, email };

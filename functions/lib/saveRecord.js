@@ -146,7 +146,7 @@ const announceTask = async (actor, { id, before, next }) => {
   if (!assigneeUid || assigneeUid === actor.actorUid || (before && before.assigneeUid === assigneeUid)) return;
   await notify(db, `task_${id}`, { uid: assigneeUid, title: `New task: ${next.title}`, link: `#tasks/${id}` });
   const person = (await db.collection('staff').doc(assigneeUid).get()).data();
-  const assigneeEmail = person && person.email ? await sendMail(mail.taskAssigned(person, next)) : 'no_address';
+  const assigneeEmail = person && person.email ? await sendMail(mail.taskAssigned(person, next), { kind: 'task', relatedType: 'tasks', relatedId: id }) : 'no_address';
   await db.collection('tasks').doc(id).update({ assigneeEmail });
 };
 
