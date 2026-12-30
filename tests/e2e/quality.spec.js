@@ -74,7 +74,7 @@ for (const viewport of [{ width: 1366, height: 850 }, { width: 375, height: 812 
     expect.soft(await scan(page), 'sign in').toEqual([]);
     await logInAdmin(page);
     for (const id of ['dashboard', 'tasks', 'tasks/t1', 'bookings', 'bookings/demo1', 'inquiries', 'leads', 'leads/l1', 'customers', 'customers/c1', 'care', 'care/wa_254700000099', 'suppliers', 'suppliers/s1',
-      'packages', 'destinations', 'destinations/quality-place', 'pages', 'pages/about', 'gallery', 'reviews', 'calendar', 'calendar/new', 'campaigns', 'team', 'automation', 'activity', 'settings', 'notifications', 'reports', 'emails', 'faqs', 'faqs/new', 'people', 'people/new', 'offers', 'offers/new', 'media', 'publishing', 'department']) {
+      'packages', 'destinations', 'destinations/quality-place', 'pages', 'pages/about', 'gallery', 'reviews', 'calendar', 'calendar/new', 'campaigns', 'team', 'automation', 'activity', 'settings', 'notifications', 'reports', 'emails', 'payments', 'faqs', 'faqs/new', 'people', 'people/new', 'offers', 'offers/new', 'media', 'publishing', 'department']) {
       await page.goto(`/admin/#${id}`);
       await expect(page.getByText('Loading...')).toHaveCount(0);
       await page.waitForTimeout(400);
