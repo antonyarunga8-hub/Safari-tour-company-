@@ -1,6 +1,6 @@
 # Testing and QA
 
-## Results: 2026-12-29, local emulators, Windows, Chrome
+## Results: 2026-12-30, GitHub check on commit a6ef389, Ubuntu, Node 22, Chromium
 
 | Check | Command | Result |
 |---|---|---|
@@ -8,10 +8,10 @@
 | Shared header and footer in sync | `npm run layout -- --check` | Pass |
 | Staff portal build | `npm run build` | Pass |
 | Unit tests | `npm run test:unit` | 30 of 30 |
-| Security rules and functions | `npm run test:emulator` | 65 of 65 |
-| Browser tests | `npm run test:e2e` | 44 of 44, in batches (15 website, 13 portal, 9 workflows, 7 quality) |
+| Security rules and functions | `npm run test:emulator` | 94 of 94 |
+| Browser tests | `npm run test:e2e` | 44 of 44 in one run (15 website, 13 portal, 9 workflows, 7 quality) |
 
-**Batches.** The computer ran out of memory when the whole browser suite ran at once beside other projects, so it was run in parts and each part repeated until it had a clean result. After the last style fixes, only the affected tests were repeated, not the whole suite. The GitHub check runs everything together.
+**On the owner's computer.** The computer ran out of memory when the whole browser suite ran at once beside other projects, so it was run in parts and each part repeated until it had a clean result. On 2026-12-30 it was too busy to finish every suite ("The paging file is too small"), so the GitHub check, which runs everything together, is the result to trust.
 
 **Exit code 2 after a pass.** On this computer the last two commands ended with "An unexpected error has occurred" after every test had passed. The Firebase tool allows 5 seconds to upload its own usage statistics, and the connection was too slow. The line to trust is `Script exited successfully (code 0)`. If this ever fails a GitHub check, look for that line first.
 
@@ -53,7 +53,7 @@ On phones, package names overlapped in the portal table. That was found by looki
 
 | Where | Advisories | Decision |
 |---|---|---|
-| Functions | 10: 1 high, 9 moderate | The high one is `node-forge`, which the Firebase library uses only to read service-account key files. The deployed functions do not use such files. `npm update` did not install a fixed version. The others need a major upgrade of `firebase-admin`. |
+| Functions | 9 moderate | The high one, `node-forge`, was fixed on 2026-12-30 by updating it to 1.6.0. The others need a major upgrade of `firebase-admin`. |
 | Staff portal | 12: 1 critical, 5 high, 6 moderate | `websocket-driver`, `undici` and `@grpc/grpc-js` run only in Node and are not in the built portal. Clearing them needs Firebase 13. |
 | Developer tools | 37: 1 critical, 11 high, 25 moderate | Mostly inside `firebase-tools`. They run on your computer and in the GitHub check, never on the website. |
 
@@ -61,6 +61,6 @@ Plan these major upgrades as separate work with the whole test suite. Do not exp
 
 ## Running locally
 
-- Java 17 or later and Node 22. This run used Node 26, so Node 22 is covered only once the GitHub check runs.
+- Java 17 or later and Node 22. The GitHub check uses Node 22; the owner's computer has Node 26.
 - The suites use this project's own ports (see `firebase.json`) and refuse to touch another project's emulators.
 - With little free memory the Firestore emulator can stop mid-run. Set `JAVA_TOOL_OPTIONS=-Xmx400m` and `FUNCTIONS_DISCOVERY_TIMEOUT=60`, then try again.
