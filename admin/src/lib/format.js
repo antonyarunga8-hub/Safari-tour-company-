@@ -4,7 +4,8 @@ export const errorMessage = (error) => {
   if (['permission-denied', 'unauthenticated', 'unauthorized'].includes(code)) {
     return 'The server refused this. Your role may not include this, or your access has changed.';
   }
-  return 'This did not work and nothing was changed. Check your connection and try again.';
+  if (code === 'deadline-exceeded') return 'This is taking longer than usual and may still finish. Reload the page and check before you try again.';
+  return 'This did not work. Check your connection, reload the page to see what was saved, and try again.';
 };
 
 export const millis = (value) => {

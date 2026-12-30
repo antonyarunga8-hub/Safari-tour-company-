@@ -112,9 +112,11 @@ export function ContentEditor({ type, title, record, fields, defaults, onClose, 
 export function Versions({ type, record, toDraft, onRestored }) {
   const { confirm } = useFeedback();
   const nameOf = useStaffNames();
-  const source = useMemo(() => query(collection(db, 'contentRevisions'), where('recordId', '==', record.id)), [record.id]);
+  // Marketing staff may only read versions of marketing items, so the query has to say which kind it wants.
+  const source = useMemo(() => query(collection(db, 'contentRevisions'), where('collection', '==', type), where('recordId', '==', record.id)), [type, record.id]);
   const live = useLive(source);
-  const versions = live.data.filter((v) => v.collection === type).sort((a, b) => millis(b.savedAt) - millis(a.savedAt)).slice(0, 20);
+  const versions = [...live.data].sort((a, b) => millis(b.savedAt) - millis(a.savedAt)).slice(0, 20);
+  if (live.error) return <Section title="Earlier versions"><p>The earlier versions could not be loaded.</p></Section>;
   if (!versions.length) return null;
   const [field] = switchOf(type);
   return (

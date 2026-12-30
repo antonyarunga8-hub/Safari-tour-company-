@@ -100,6 +100,10 @@ export default function BookingDetailModal({ id, onClose }) {
     action: async () => { await deleteRecord('bookings', id); onClose(); },
   });
   const showLink = () => run(async () => setLink((await tripLink(id)).link), 'The private link is shown below.');
+  const replaceLink = () => confirm({
+    title: 'Replace the private link?', message: 'Use this if the link reached the wrong person. The old link stops working at once, so send the customer the new one.',
+    button: 'Replace link', success: 'The old link no longer works. The new one is shown below.', action: async () => setLink((await tripLink(id, true)).link),
+  });
   const history = [...(booking.history || [])].reverse();
 
   const dialogs = {
@@ -116,7 +120,8 @@ export default function BookingDetailModal({ id, onClose }) {
     change: {
       title: 'Change the trip', button: 'Save changes', success: 'The trip was changed.', message: `The customer is emailed if email is set up.${isQuote && quote?.status === 'sent' ? ' The open quote ends, so send a new one afterwards.' : ''}`,
       fields: [
-        { name: 'startDate', label: 'First day', type: 'date', min: addDays(today(), 1), initial: asked?.status === 'open' && asked.startDate ? asked.startDate : booking.startDate },
+        // Once the trip has started its first day stays, but the group can still change.
+        ...(booking.startDate && booking.startDate <= today() ? [] : [{ name: 'startDate', label: 'First day', type: 'date', min: addDays(today(), 1), initial: asked?.status === 'open' && asked.startDate ? asked.startDate : booking.startDate }]),
         { name: 'guests', label: 'Travellers', type: 'number', min: 1, max: 50, step: 1, initial: asked?.status === 'open' && asked.guests ? asked.guests : booking.guests },
         { name: 'roomType', label: 'Accommodation', type: 'select', required: true, options: options(ROOMS), initial: booking.roomType },
         ...((pkg?.extras || []).length || (booking.extras || []).length ? [{ name: 'extras', label: 'Optional extras', type: 'checks', options: [...new Set([...(pkg?.extras || []), ...(booking.extras || [])].map((e) => e.name))].map((n) => [n, n]), initial: (booking.extras || []).map((e) => e.name) }] : []),
@@ -204,6 +209,7 @@ export default function BookingDetailModal({ id, onClose }) {
           <div className="flex flex-wrap items-end gap-3">
             <Field label="Looked after by" className="min-w-[14rem]">{(p) => <StaffSelect {...p} area="sales" disabled={busy} value={booking.ownerUid || ''} onChange={(e) => run(() => updateBooking(id, { ownerUid: e.target.value || null }), 'Owner saved.')} />}</Field>
             <Button disabled={busy} onClick={showLink}>Customer's private link</Button>
+            {link && <Button disabled={busy} onClick={replaceLink}>Replace link</Button>}
             <Button onClick={() => setDialog('task')}>Add task</Button>
           </div>
         )}

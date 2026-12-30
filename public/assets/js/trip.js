@@ -159,7 +159,17 @@ const send = (form, fields, data, done) => form?.addEventListener('submit', asyn
 function connect() {
   const byId = (id) => document.getElementById(id);
   const inputs = (form) => () => [...form.querySelectorAll('input, select, textarea')].filter((el) => el.id);
-  const add = (id, data, done) => { const form = byId(id); if (form) send(form, inputs(form), data, done); };
+  const add = (id, data, done, fields) => { const form = byId(id); if (form) send(form, fields || inputs(form), data, done); };
+  /** A row with details but no name would be lost, and it may hold an allergy. */
+  const travellerInputs = () => {
+    root.querySelectorAll('.traveller-row').forEach((row, i) => {
+      const value = (name) => row.querySelector(`[name="${name}"]`).value.trim();
+      const name = row.querySelector('[name="name"]');
+      name.id = `traveller-name-${i}`;
+      name.setCustomValidity(!value('name') && (value('needs') || value('nationality')) ? 'Add the name of this traveller, or empty the row.' : '');
+    });
+    return inputs(byId('travellers-form'))();
+  };
   add('accept-form', () => ({ action: 'accept_quote', total: trip.quote.total, termsAccepted: byId('terms').checked }), 'Thank you. We will check availability and confirm.');
   add('decline-form', () => ({ action: 'decline_quote', message: byId('decline-message').value }), 'Thank you for telling us.');
   add('change-form', () => ({ action: 'ask_change', message: byId('change-message').value, ...(byId('change-date').value ? { startDate: byId('change-date').value } : {}), ...(byId('change-guests').value ? { guests: Number(byId('change-guests').value) } : {}) }), 'We received your request.');
@@ -170,7 +180,7 @@ function connect() {
       people: [...root.querySelectorAll('.traveller-row')].map((row) => Object.fromEntries([...row.querySelectorAll('input, select')].map((el) => [el.name, el.value.trim()]))).filter((p) => p.name),
       emergencyName: byId('emergency-name').value.trim(), emergencyPhone: byId('emergency-phone').value.trim(), arrival: byId('arrival').value.trim(),
     },
-  }), 'Travellers saved.');
+  }), 'Travellers saved.', travellerInputs);
 }
 
 const problem = (message, signIn) => {

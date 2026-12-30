@@ -6,6 +6,7 @@ const KINDS = { registration: 'Business registration', licence: 'Operating licen
 const STATUS = { received: 'Received, not checked yet', accepted: 'Accepted', refused: 'Not accepted' };
 const MAX_FILES = 5;
 const MAX_BYTES = 5 * 1024 * 1024;
+const MAX_TOTAL_BYTES = 20 * 1024 * 1024;
 const [supplierId, key] = window.location.hash.slice(1).split('.');
 const byId = (id) => document.getElementById(id);
 const form = byId('documents-form');
@@ -30,7 +31,7 @@ const load = async () => {
 files.addEventListener('change', () => {
   const list = [...files.files];
   const wrong = list.find((f) => !['application/pdf', 'image/jpeg', 'image/png'].includes(f.type) || f.size > MAX_BYTES);
-  files.setCustomValidity(list.length > MAX_FILES ? `Choose up to ${MAX_FILES} files at a time.` : wrong ? `${wrong.name} is not a PDF, JPEG or PNG file under 5 MB.` : '');
+  files.setCustomValidity(list.length > MAX_FILES ? `Choose up to ${MAX_FILES} files at a time.` : wrong ? `${wrong.name} is not a PDF, JPEG or PNG file under 5 MB.` : list.reduce((sum, f) => sum + f.size, 0) > MAX_TOTAL_BYTES ? 'These files are larger than 20 MB together. Send some of them now and the rest by email.' : '');
   setFieldError(files, files.validationMessage);
   kinds.innerHTML = list.slice(0, MAX_FILES).map((f, i) => `
     <div class="form-group"><label class="form-label" for="kind-${i}">What is ${escapeHtml(f.name)}?</label>
@@ -58,7 +59,7 @@ form.addEventListener('submit', async (e) => {
   button.textContent = 'Sending...';
   try {
     const documents = await Promise.all([...files.files].map(async (f, i) => ({ kind: byId(`kind-${i}`).value, name: f.name, contentType: f.type, data: await asBase64(f) })));
-    await callFunction('answerSupplierRequest', { supplierId, key, message: message.value, files: documents });
+    await callFunction('answerSupplierRequest', { supplierId, key, message: message.value, files: documents }, 180000);
     form.reset();
     kinds.innerHTML = '';
     showToast('Thank you. We received your answer and will check it.', 'success');

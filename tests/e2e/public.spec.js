@@ -175,6 +175,12 @@ test('extras are priced, closed dates are refused, and built-in questions show',
   await ref.set({ extras: [{ name: 'Balloon flight', priceUsd: 450, per: 'person', description: '' }, { name: 'Private guide', priceUsd: 200, per: 'group', description: '' }], unavailable: [{ from: '2027-05-01', to: '2027-05-20', note: '' }] }, { merge: true });
   await openPackage(page);
   await expect(page.locator('#package-extras li')).toHaveCount(2);
+  // A custom quote may ask for closed dates; a booking may not.
+  await page.locator('#start-quote-btn').click();
+  await page.locator('#start-date').fill('2027-04-29');
+  await page.locator('#btn-next').click();
+  await expect(page.locator('#guest-count')).toBeVisible();
+  await page.keyboard.press('Escape');
   await page.locator('#start-booking-btn').click();
   await page.locator('#start-date').fill('2027-04-29');
   await page.locator('#btn-next').click();

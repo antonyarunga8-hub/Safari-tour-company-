@@ -6,12 +6,15 @@ import { CHANNELS, CONTENT_STATUS, FUNCTIONS } from '../lib/options';
 
 const ROLES_ON_ITEM = [['ownerUid', 'scheduledDate', 'Owner'], ['copyUid', 'copyDue', 'Text'], ['visualUid', 'visualDue', 'Photo or video'], ['reviewerUid', 'scheduledDate', 'Review']];
 
+/** Text and photos are finished once an item is sent for review. */
+const stillToDo = (item, who) => !(['copyUid', 'visualUid'].includes(who) && ['in_review', 'approved'].includes(item.status));
+
 export default function Department() {
   const { staff, tasks } = useData();
   const items = useSorted('contentItems');
   const people = staff.data.filter((p) => roleHolds(p, 'marketing') && (!p.admin || p.functions?.length));
   const open = items.data.filter((i) => !['published', 'cancelled'].includes(i.status));
-  const workOf = (uid) => open.flatMap((i) => ROLES_ON_ITEM.filter(([who]) => i[who] === uid).map(([, date, part]) => ({ item: i, part, due: i[date] || i.scheduledDate }))).sort((a, b) => a.due.localeCompare(b.due));
+  const workOf = (uid) => open.flatMap((i) => ROLES_ON_ITEM.filter(([who]) => i[who] === uid && stillToDo(i, who)).map(([, date, part]) => ({ item: i, part, due: i[date] || i.scheduledDate }))).sort((a, b) => a.due.localeCompare(b.due));
   const soon = addDays(today(), 7);
   const gaps = open.filter((i) => i.scheduledDate <= addDays(today(), 14) && ROLES_ON_ITEM.some(([who]) => !i[who]));
   return (

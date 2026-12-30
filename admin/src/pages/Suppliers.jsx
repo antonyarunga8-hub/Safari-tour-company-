@@ -4,9 +4,10 @@ import { AskModal, Due, RecordModal, RecordTable, Section, options, useStaffName
 import { Button, FilterTabs, Panel, Results, SearchBox, StatusBadge, inputClass, useFeedback, usePaged } from '../components/ui';
 import { useAuth } from '../hooks/useAuth';
 import { useSorted } from '../hooks/useData';
+import ExportButton from '../components/ExportButton';
 import { Documents, SupplierHistory } from '../components/SupplierPanels';
 import { saveRecord } from '../lib/api';
-import { addDays, downloadCsv, formatDateTime, today } from '../lib/format';
+import { addDays, formatDateTime, today } from '../lib/format';
 import { SERVICE_STATUS, STEPS, SUPPLIER_CHECKS, SUPPLIER_STATUS, SUPPLIER_TYPES, verificationChecks } from '../lib/options';
 
 const FIELDS = [
@@ -133,7 +134,7 @@ export default function Suppliers({ openId, onOpen }) {
           <SearchBox label="Search suppliers" value={search} onChange={setSearch} />
           <select aria-label="Type" className={`${inputClass} !w-auto`} value={type} onChange={(e) => setType(e.target.value)}><option value="">All types</option>{options(SUPPLIER_TYPES).map(([id, text]) => <option key={id} value={id}>{text}</option>)}</select>
           <label className="text-xs font-bold text-stone-700">Free on<input type="date" className={`${inputClass} mt-1`} value={free} onChange={(e) => setFree(e.target.value)} /></label>
-          <Button disabled={!shown.length} onClick={() => downloadCsv('suppliers', ['Name', 'Type', 'Status', 'Contact', 'Email', 'Phone', 'Location', 'Country', 'Licence expiry', 'Insurance expiry'], shown.map((s) => [s.name, SUPPLIER_TYPES[s.type], SUPPLIER_STATUS[s.status], s.contactName, s.email, s.phone, s.location, s.country, s.licenceExpiry, s.insuranceExpiry]))}>Download</Button>
+          <ExportButton kind="suppliers" name="suppliers" ids={shown.map((s) => s.id)} headers={['Name', 'Type', 'Status', 'Contact', 'Email', 'Phone', 'Location', 'Country', 'Licence expiry', 'Insurance expiry']} />
           {can('suppliers') && <Button variant="primary" onClick={() => onOpen('new')}><Plus className="w-4 h-4" aria-hidden="true" /> New supplier</Button>}
         </div>
         <FilterTabs label="Status" value={status} onChange={setStatus} options={[['all', 'All', suppliers.data.length], ...options(SUPPLIER_STATUS).map(([id, text]) => [id, text, count(id)]), ['expiring', 'Documents expiring', suppliers.data.filter(expiring).length]]} />

@@ -43,7 +43,8 @@ export const initBooking = (pkg, prefill = {}) => {
   byId('closed-dates').textContent = closedPeriods.length ? `Not available: ${closedPeriods.map((p) => `${formatDate(p.from)} to ${formatDate(p.to)}`).join('; ')}.` : '';
   const checkDates = () => {
     const start = fields.startDate.value;
-    const closed = start && closedPeriods.some((p) => p.from <= endDate(start, pkg.duration) && p.to >= start);
+    // A quote may ask for any dates: staff check them before they set a price.
+    const closed = !quote && start && closedPeriods.some((p) => p.from <= endDate(start, pkg.duration) && p.to >= start);
     fields.startDate.setCustomValidity(closed ? 'This safari is not available on these dates. Please choose others.' : '');
   };
   checkDates();
@@ -100,6 +101,7 @@ export const initBooking = (pkg, prefill = {}) => {
     fields.guests.max = quote ? MAX_QUOTE_GUESTS : pkg.maxGuests;
     byId('guest-hint').textContent = quote ? '' : `Up to ${pkg.maxGuests} travellers. For a larger group, request a custom quote.`;
     showProblem('');
+    checkDates();
     showStep(1, false);
     updateSummary();
     close = openDialog(modal);

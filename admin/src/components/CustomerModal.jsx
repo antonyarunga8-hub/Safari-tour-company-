@@ -91,7 +91,7 @@ export default function CustomerModal({ customer, leads, others = [], onClose, o
         fields={[{ name: 'other', label: 'Customer', type: 'select', required: true, wide: true, options: others.filter((c) => c.id !== customer.id).map((c) => [c.id, `${c.name} (${c.email || c.phone})`]) }]}
         onSubmit={async (v) => onMerge(others.find((c) => c.id === v.other))} />}
       {dialog === 'erase' && <AskModal title="Erase this person" button="Erase permanently" variant="danger" success="The person was erased." onClose={() => setDialog(null)}
-        message="Use this when someone asks you to delete their data. The profile, leads, messages, notes and newsletter address are removed for good. Finished and cancelled bookings stay for your accounts, without a name or contact details. Open bookings have to be finished or cancelled first. A website account has to be deleted by the person or in the Firebase console."
+        message="Use this when someone asks you to delete their data. The profile, leads, messages, notes and newsletter address are removed for good. Finished and cancelled bookings stay for your accounts, without a name or contact details. Open bookings have to be finished or cancelled first. If they have a website account, delete it in the Firebase console as well."
         fields={[{ name: 'confirmName', label: `Type "${customer.name}" to confirm`, required: true, wide: true }]}
         onSubmit={async (v) => { await eraseCustomer({ ...v, customerId: customer.id }); onClose(); }} />}
       {logging && <LogContact customerId={customer.id} onClose={() => setLogging(false)} />}

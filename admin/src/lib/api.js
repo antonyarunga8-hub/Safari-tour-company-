@@ -25,7 +25,7 @@ export const runAutomation = () => callFunction('runAutomation');
 export const syncCrm = () => callFunction('syncCrm');
 
 export const sendQuote = (data) => callFunction('sendQuote', data);
-export const tripLink = (bookingId) => callFunction('tripLink', { bookingId });
+export const tripLink = (bookingId, replace = false) => callFunction('tripLink', { bookingId, ...(replace ? { replace } : {}) });
 export const amendBooking = (data) => callFunction('amendBooking', data);
 export const declineRequest = (data) => callFunction('declineRequest', data);
 export const mergeCustomers = (keepId, removeId) => callFunction('mergeCustomers', { keepId, removeId });

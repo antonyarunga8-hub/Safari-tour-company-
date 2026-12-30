@@ -139,6 +139,11 @@ test('suppliers: an application is checked, verified, activated and used for a t
   await dialog(page).getByRole('button', { name: 'Mark verified' }).click();
   await dialog(page).getByRole('button', { name: 'Make active' }).click();
   await expect.poll(async () => (await find('suppliers', 'name', 'Trial Drivers')).status).toBe('active');
+  await dialog(page).getByRole('button', { name: 'Close' }).first().click();
+  await page.getByRole('button', { name: 'Export these' }).click();
+  await dialog(page).getByLabel('Why do you need it?').fill('Partner contact list');
+  const [file] = await Promise.all([page.waitForEvent('download'), dialog(page).getByRole('button', { name: 'Download' }).click()]);
+  expect(file.suggestedFilename()).toMatch(/^suppliers/);
 
   await as2(page, 'sales');
   await go(page, 'bookings/demo1');
@@ -207,8 +212,10 @@ test('marketing: the eight-week plan is reviewed, approved, published and report
   await expect(page.getByRole('region', { name: 'Week 8' }).getByRole('button')).toHaveCount(8);
   await page.getByRole('button', { name: 'How a safari request works' }).click();
   await dialog(page).getByLabel('Owner').selectOption({ label: 'Demo marketing' });
+  await dialog(page).getByLabel('Caption or text').fill('A trial caption that replaces the starter text.');
   await dialog(page).getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByText('Content saved.')).toBeVisible();
+  await expect(dialog(page).getByRole('button', { name: 'Bring back' })).toHaveCount(1); // the version it replaced
   await dialog(page).getByRole('button', { name: 'Send for review' }).click();
   await expect(dialog(page)).toContainText('In review');
   await expect(dialog(page).getByRole('button', { name: 'Approve' })).toHaveCount(0);
@@ -294,8 +301,10 @@ test('customer: a quote is sent, accepted, confirmed, changed and prepared', asy
   await expect(page.getByText('Booking confirmed.')).toBeVisible();
   await customer.reload();
   await expect(customer.locator('.badge')).toHaveText('Confirmed');
-  await customer.getByLabel('Full name').first().fill('Nia Trial');
   await customer.getByLabel('Diet, health or access needs (optional)').first().fill('Vegetarian');
+  await customer.getByRole('button', { name: 'Save travellers' }).click();
+  await expect(customer.locator('.field-error')).toContainText('Add the name of this traveller');
+  await customer.getByLabel('Full name').first().fill('Nia Trial');
   await customer.getByRole('button', { name: 'Save travellers' }).click();
   await expect(customer.getByText('Travellers saved.')).toBeVisible();
   await customer.getByText('Ask for a change', { exact: true }).click();
@@ -321,6 +330,15 @@ test('customer: a quote is sent, accepted, confirmed, changed and prepared', asy
   await dialog(page).getByRole('button', { name: 'Save', exact: true }).click();
   await customer.reload();
   await expect(customer.locator('#trip')).toContainText('Hotel lobby');
+
+  await as2(page, 'sales');
+  await go(page, 'bookings/journey');
+  await dialog(page).getByRole('button', { name: "Customer's private link" }).click();
+  await dialog(page).getByRole('button', { name: 'Replace link' }).click();
+  await dialog(page).getByRole('button', { name: 'Replace link' }).click();
+  await expect(page.getByText('The old link no longer works.')).toBeVisible();
+  await customer.reload();
+  await expect(customer.getByRole('alert')).toContainText('This link is not valid');
   await customer.close();
 });
 

@@ -8,11 +8,14 @@ import { integrationStatus, runAutomation, syncCrm } from '../lib/api';
 import { errorMessage, formatDateTime } from '../lib/format';
 import { RULES } from '../lib/options';
 
+const EMAILS = { reviewEmails: 'Review requests', digestEmails: 'Task emails', summaryEmails: 'Daily summary' };
+const emailText = (r) => Object.entries(EMAILS).filter(([key]) => r[key] && (r[key].sent || r[key].failed || r[key].not_configured))
+  .map(([key, name]) => `${name}: ${[[r[key].sent, 'sent'], [r[key].failed, 'not accepted'], [r[key].not_configured, 'not sent, email is not connected']].filter(([n]) => n).map(([n, what]) => `${n} ${what}`).join(', ')}`).join('. ');
 const ruleName = (key) => RULES[key]?.[0] || key;
 const days = (name, label, min, max) => ({ name, label, type: 'number', required: true, min, max, step: 1 });
 const FIELDS = [
   { name: 'enabled', label: 'Run every day', type: 'checkbox', wide: true, hint: 'Checks the rules below, creates tasks and emails each person their due tasks. If something fails it is tried again in the next two hours.' },
-  { ...days('runHour', 'Hour of the daily run (Nairobi time)', 0, 23), hint: '6 means 06:00.' },
+  { ...days('runHour', 'Hour of the daily run (Nairobi time)', 0, 21), hint: '6 means 06:00. The latest is 21, so that two more attempts fit in the same day.' },
   days('firstReplyDays', 'Days to answer a new request', 0, 14), days('quietLeadDays', 'Days before a quiet lead gets a task', 1, 60),
   days('quoteFollowUpDays', 'Days before following up a quote', 1, 30), days('preTripDays', 'Days before departure to prepare', 1, 90),
   days('expiryWarningDays', 'Days of warning before documents expire', 1, 180), days('contentLeadDays', 'Days before publishing that content must be approved', 1, 30),
@@ -80,6 +83,7 @@ export default function Automation() {
             <ul className="space-y-3 text-sm">{runs.data.slice(0, 7).map((r) => (
               <li key={r.id} className="border-t border-stone-200 pt-3"><p className="font-semibold">{formatDateTime(r.createdAt)}: {r.tasksCreated} new task{r.tasksCreated === 1 ? '' : 's'}{r.trigger === 'manual' && ' (run by hand)'}</p>
                 <p className="text-xs text-stone-700">{Object.entries(r.rules || {}).filter(([, n]) => n > 0).map(([k, n]) => `${ruleName(k)}: ${n}`).join(', ') || 'Nothing new.'}</p>
+                {emailText(r) && <p className="text-xs text-stone-700">{emailText(r)}.</p>}
                 {r.failedRules?.length > 0 && <p className="text-xs font-bold text-rose-800">Failed: {r.failedRules.map(ruleName).join(', ')}{r.attempts > 0 && ` (attempt ${r.attempts} of 3)`}</p>}
                 {r.pausedRules?.length > 0 && <p className="text-xs text-stone-700">Paused: {r.pausedRules.map(ruleName).join(', ')}</p>}</li>
             ))}</ul>

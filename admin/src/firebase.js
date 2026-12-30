@@ -35,4 +35,6 @@ if (isLocal) {
   connectStorageEmulator(storage, '127.0.0.1', 9399);
 }
 
-export const callFunction = async (name, data) => (await httpsCallable(functions, name, { timeout: 30000 })(data)).data;
+/** Work on many records. The server allows this long, so the portal has to wait as long. */
+const SLOW = { eraseCustomer: 300000, mergeCustomers: 300000, runAutomation: 300000, syncCrm: 540000, exportRecords: 60000 };
+export const callFunction = async (name, data) => (await httpsCallable(functions, name, { timeout: SLOW[name] || 30000 })(data)).data;

@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { doc, onSnapshot } from 'firebase/firestore';
 import { Plus } from 'lucide-react';
 import CustomerModal from '../components/CustomerModal';
 import ExportButton from '../components/ExportButton';
@@ -7,10 +8,11 @@ import { RecordTable, options, useStaffNames } from '../components/records';
 import { Button, Panel, Results, SearchBox, inputClass, usePaged } from '../components/ui';
 import { useAuth } from '../hooks/useAuth';
 import { useData, useSorted } from '../hooks/useData';
+import { db } from '../firebase';
 import { formatDateTime, millis, money, today } from '../lib/format';
 import { LEAD_SOURCES } from '../lib/options';
 
-const YEAR = 365 * 86400000;
+const MONTH = 30.4 * 86400000;
 /** Groups are worked out from live records, so nobody has to keep them up to date. */
 const SEGMENTS = {
   all: ['All customers', () => true],
@@ -21,7 +23,7 @@ const SEGMENTS = {
   consent: ['Agreed to marketing', (f, c) => c.marketingConsent],
   mine: ['Looked after by me', (f, c, uid) => c.ownerUid === uid],
   nobody: ['Nobody looks after them', (f, c) => !c.ownerUid],
-  inactive: ['Inactive for a year', (f) => f.upcoming === 0 && f.openLeads === 0 && f.last > 0 && Date.now() - f.last > YEAR],
+  inactive: ['Inactive', (f, c, uid, months) => f.upcoming === 0 && f.openLeads === 0 && f.last > 0 && Date.now() - f.last > months * MONTH],
 };
 export const LIFECYCLE = (f) => (f.upcoming ? 'Booked' : f.trips > 1 ? 'Repeat customer' : f.trips ? 'Past customer' : f.openLeads ? 'Enquiring' : 'Contact');
 
@@ -52,7 +54,10 @@ export default function Customers({ openId, onOpen }) {
   }, [customers.data, bookings.data, leads.data]);
   const duplicates = useMemo(() => findDuplicates(customers.data), [customers.data]);
   const tags = [...new Set(customers.data.flatMap((c) => c.tags || []))].sort();
-  const inSegment = (id) => customers.data.filter((c) => SEGMENTS[id][1](facts.get(c.id), c, user.uid));
+  // The same period as the automation rule that lists old customer data. One year until it is chosen.
+  const [months, setMonths] = useState(12);
+  useEffect(() => onSnapshot(doc(db, 'settings', 'automation'), (snap) => setMonths(snap.data()?.retentionMonths || 12), console.error), []);
+  const inSegment = (id) => customers.data.filter((c) => SEGMENTS[id][1](facts.get(c.id), c, user.uid, months));
   const shown = inSegment(segment).filter((c) => (!source || c.source === source) && (!tag || (c.tags || []).includes(tag))
     && [c.name, c.email, c.phone, c.country, ...(c.tags || []), ...(c.otherEmails || [])].some((v) => String(v || '').toLowerCase().includes(term)));
   const [page, pager] = usePaged(shown);
@@ -68,7 +73,7 @@ export default function Customers({ openId, onOpen }) {
           <Button variant="primary" onClick={() => setAdding(true)}><Plus className="w-4 h-4" aria-hidden="true" /> New customer</Button>
         </div>
         <div className="flex flex-wrap gap-3">
-          <select aria-label="Group" className={select} value={segment} onChange={(e) => setSegment(e.target.value)}>{options(SEGMENTS).map(([id, [text]]) => <option key={id} value={id}>{text} ({inSegment(id).length})</option>)}</select>
+          <select aria-label="Group" className={select} value={segment} onChange={(e) => setSegment(e.target.value)}>{options(SEGMENTS).map(([id, [text]]) => <option key={id} value={id}>{text}{id === 'inactive' && ` for ${months} months`} ({inSegment(id).length})</option>)}</select>
           <select aria-label="Source" className={select} value={source} onChange={(e) => setSource(e.target.value)}><option value="">All sources</option>{options(LEAD_SOURCES).map(([id, text]) => <option key={id} value={id}>{text}</option>)}</select>
           {tags.length > 0 && <select aria-label="Tag" className={select} value={tag} onChange={(e) => setTag(e.target.value)}><option value="">All tags</option>{tags.map((t) => <option key={t}>{t}</option>)}</select>}
         </div>

@@ -21,6 +21,8 @@ export default function Media() {
   const { packages, gallery } = useData();
   const destinations = useSorted('destinations', can('content'));
   const content = useSorted('contentItems', can('marketing'));
+  const [pages, offers, team, drafts] = [useSorted('pages', can('content')), useSorted('offers', can('content')), useSorted('teamProfiles', can('content')), useSorted('contentDrafts', can('content'))];
+  const elsewhere = [...pages.data.map((p) => [`Page: ${p.title || p.id}`, p]), ...offers.data.map((o) => [`Offer: ${o.title}`, o]), ...team.data.map((t) => [`Team: ${t.name}`, t]), ...drafts.data.map((d) => [`Draft: ${d.label}`, d])];
   const [folder, setFolder] = useState('all');
   const [search, setSearch] = useState('');
   const [open, setOpen] = useState(null);
@@ -30,6 +32,7 @@ export default function Media() {
     ...gallery.data.filter((g) => g.imageUrl === url).map((g) => `Gallery: ${g.caption}`),
     ...destinations.data.filter((d) => d.heroImage === url).map((d) => d.name),
     ...content.data.filter((c) => c.imageUrl === url).map((c) => `Marketing: ${c.title}`),
+    ...elsewhere.filter(([, record]) => JSON.stringify(record).includes(JSON.stringify(url))).map(([name]) => name),
   ];
   const cleared = (i) => i && i.licence !== 'unknown' && i.peopleConsent !== 'not_asked';
   const views = { all: () => true, check: (m) => !cleared(infoOf(m.url)), ...Object.fromEntries(Object.keys(FOLDERS).map((f) => [f, (m) => m.folder === f])) };

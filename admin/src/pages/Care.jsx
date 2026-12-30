@@ -16,7 +16,7 @@ function Composer({ customer, conversation, templates, canSend }) {
   const { run, busy } = useFeedback();
   const [body, setBody] = useState('');
   const windowOpen = conversation && millis(conversation.lastInboundAt) > Date.now() - 24 * 3600000;
-  const submit = (mode, direction, success) => run(async () => { await careMessage({ customerId: customer.id, mode, direction, body }); setBody(''); }, success);
+  const submit = (mode, direction, success) => run(async () => { await careMessage({ customerId: customer.id, ...(conversation ? { conversationId: conversation.id } : {}), mode, direction, body }); setBody(''); }, success);
   const usable = templates.filter((t) => t.isActive && t.approved && t.channel === 'whatsapp');
   // A template still holding {date} or {amount} is not ready to go to a customer.
   const unfinished = body.match(/\{[^}]+\}/g);
@@ -30,7 +30,7 @@ function Composer({ customer, conversation, templates, canSend }) {
       <div className="flex flex-wrap gap-2">
         {canSend && <Button variant="primary" disabled={busy || !body.trim() || unfinished || !windowOpen} onClick={() => submit('send', 'out', 'WhatsApp accepted the message.')}>Send now</Button>}
         {body.trim() && !unfinished
-          ? <a className="inline-flex items-center px-4 py-2.5 rounded-xl text-xs font-bold bg-white hover:bg-stone-100 text-stone-800 border border-stone-300" target="_blank" rel="noopener noreferrer" href={`https://wa.me/${phoneDigits(customer.phone)}?text=${encodeURIComponent(body)}`}>Open in WhatsApp</a>
+          ? <a className="inline-flex items-center px-4 py-2.5 rounded-xl text-xs font-bold bg-white hover:bg-stone-100 text-stone-800 border border-stone-300" target="_blank" rel="noopener noreferrer" href={`https://wa.me/${conversation?.phoneDigits || phoneDigits(customer.phone)}?text=${encodeURIComponent(body)}`}>Open in WhatsApp</a>
           : <Button disabled>Open in WhatsApp</Button>}
         <Button disabled={busy || !body.trim() || unfinished} onClick={() => submit('record', 'out', 'Recorded as sent by you.')}>I sent this</Button>
         <Button disabled={busy || !body.trim()} onClick={() => submit('record', 'in', 'Customer message recorded.')}>The customer wrote this</Button>
@@ -119,7 +119,9 @@ export default function Care({ openId, onOpen }) {
   const newCustomer = starting && customers.data.find((c) => c.id === openId.split(':')[1]);
   // A customer with an existing thread goes straight to it.
   const current = conversations.data.find((c) => c.id === (newCustomer ? `wa_${phoneDigits(newCustomer.phone)}` : openId));
-  const customer = newCustomer || (current && customers.data.find((c) => c.id === current.customerId));
+  // Two people can share a phone. The conversation belongs to the one it was started with.
+  const customer = current ? customers.data.find((c) => c.id === current.customerId) : newCustomer;
+  const shared = current && newCustomer && customer && customer.id !== newCustomer.id;
   const VIEWS = { all: () => true, mine: (c) => c.assigneeUid === user.uid && c.status !== 'resolved', escalated: (c) => c.escalated && c.status !== 'resolved' };
   const inView = (v) => conversations.data.filter(VIEWS[v] || ((c) => c.status === v));
   const shown = (VIEWS[view] || CARE_STATUS[view] ? inView(view) : []).filter((c) => `${c.customerName} ${c.subject || ''} ${c.lastMessage || ''}`.toLowerCase().includes(search.trim().toLowerCase()));
@@ -155,6 +157,7 @@ export default function Care({ openId, onOpen }) {
             <Panel className="overflow-hidden min-w-0">
               <div className="p-4 border-b border-stone-200 space-y-3">
                 <div className="flex flex-wrap justify-between gap-2"><h2 className="font-bold">{customer.name} <span className="font-normal text-stone-600">{customer.phone}</span></h2><OpenLink href={`#customers/${customer.id}`}>Customer profile</OpenLink></div>
+                {shared && <p className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-sm">{newCustomer.name} uses the same phone number as {customer.name}, so their messages are kept here. If they are one person, ask a manager to merge the profiles.</p>}
                 {current && <Handling key={`${current.id}${millis(current.updatedAt)}`} conversation={current} run={run} busy={busy} />}
               </div>
               {current && <Thread conversation={current} />}
