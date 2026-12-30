@@ -24,7 +24,9 @@ const NAMES = [...Object.keys(RULES), ...OTHER];
 let mails;
 const realSend = sendgrid.send;
 
-const all = async (name) => (await db.collection(name).get()).docs.map((d) => ({ id: d.id, ...d.data() }));
+// The emulator also runs the "new booking" trigger, which can finish after its test. Its reply tasks and notices are not the rules' work.
+const fromTrigger = (d) => /answer_booking_/.test(`${d.id} ${d.data().link || ''}`);
+const all = async (name) => (await db.collection(name).get()).docs.filter((d) => !fromTrigger(d)).map((d) => ({ id: d.id, ...d.data() }));
 const read = async (path) => (await db.doc(path).get()).data();
 const run = (over = {}) => runDaily(db, { trigger: 'schedule', now: NOW, ...over });
 const settings = (data) => db.doc('settings/automation').set({ salesUid: 'sales', suppliersUid: 'buyer', marketingUid: 'writer', managerUid: 'manager', retentionMonths: 24, reviewRequestEmail: true, dailySummaryEmail: true, ...data });
