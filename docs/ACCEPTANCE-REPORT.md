@@ -1,5 +1,7 @@
 # Phase 3 acceptance report
 
+> Reviewed again on 30 December 2026. The findings, fixes and recommendation are in [FINAL-ACCEPTANCE-REVIEW.md](FINAL-ACCEPTANCE-REVIEW.md), which replaces this report where they differ.
+
 Branch `feat/phase-3-platform-completion`, 29 December 2026.
 
 **Result: ready for your review. Not deployed, not merged, and not proven on the live service.** Everything marked complete was run on local emulators only.
@@ -28,8 +30,8 @@ Please confirm these. Each can be changed.
 
 1. A quote can be confirmed only when it has a price and the customer's acceptance is recorded.
 2. A reply template needs a manager's approval before staff can use it.
-3. Only managers can export customers. Every export needs a reason and is logged.
-4. Website editors can no longer change packages or photos directly in the database. Changes go through drafts.
+3. Only managers can export the customer list. Sales can still export bookings, which include contact details. Exports of personal data need a reason and are logged.
+4. Website editors can no longer change packages or photos directly in the database. The server checks every change. A manager's approval is only required if you switch it on.
 5. A team profile needs the person's recorded agreement before it can be published.
 
 Prices, booking terms and the cancellation policy were not changed.

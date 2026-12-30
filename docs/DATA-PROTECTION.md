@@ -12,16 +12,19 @@ These are working notes, not legal advice. **Nothing here says the business comp
 | Supplier contacts and licences | `suppliers`, `supplierDocuments`, Storage | Supplier team, managers, administrators. Sales and operations: not the documents |
 | Newsletter addresses | `newsletterSubscribers` | Marketing |
 | Accounts | Firebase Authentication, `users` | That person, administrators |
+| Tasks and notices about a person | `tasks`, `notifications` | The team the task belongs to |
+| Merged duplicate profiles, kept so a mistake can be undone | `customerMerges` | Administrators |
+| Website reviews | `reviews` | Approved ones: everyone. Others: content team |
 
 ## What the system does
 
-- Server checks on every read and change, and an activity log without customer names.
+- Server checks on every read and change, and an activity log without customer names or phone numbers.
 - Marketing sees totals and newsletter addresses, never customer records.
-- Exports need a reason and are logged.
-- **Erase on request** removes a person's profile, leads, messages, notes, traveller details and newsletter address. Closed bookings stay for the accounts without a name or contact details.
+- Exports of customers, leads, bookings, suppliers and newsletter addresses need a reason and are logged. Only managers export the customer list, but **the sales team can export bookings, which include names, emails and phones**.
+- **Erase on request** removes a person's profile, profiles merged into it, leads, messages, inquiries, notes, tasks, traveller details and newsletter address. Reviews stay under the name "Traveller", so check their text yourself. Closed bookings stay for the accounts without a name or contact details.
 - An optional monthly task lists inactive profiles. No period is set, and nothing is erased automatically.
 - Marketing agreement is recorded per customer.
-- Private links hold a long random key after `#`, so it is not sent to server logs. Anyone who gets the link can open the page.
+- Private links hold a long random key after `#`, so it is not sent to server logs. Anyone who gets the link can open the page. Staff can replace a customer's link, which ends the old one. Links do not end by themselves. Traveller details are no longer shown there once the trip starts.
 
 ## Decisions that need the owner and a legal adviser
 
@@ -35,5 +38,7 @@ These are working notes, not legal advice. **Nothing here says the business comp
 ## Not automatic yet
 
 - Traveller details are not removed after a trip. Use **Erase on request** or agree a period first.
-- Erasing a person does not delete their website account. They can ask, and an administrator deletes it in the Firebase console.
+- Erasing a person does not delete their website account. They can ask, and an administrator deletes it in the Firebase console, together with their record in the `users` collection.
+- If staff corrected an email address, a newsletter entry under the old address is not found by **Erase on request**. Ask the person which addresses they used.
+- A newsletter subscriber without a customer profile is removed in the Firebase console.
 - Backups keep erased data until they expire.

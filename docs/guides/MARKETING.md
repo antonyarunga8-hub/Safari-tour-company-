@@ -17,7 +17,7 @@ One person can hold several. An administrator assigns them on the Team page. Emp
 
 ## From idea to result
 
-Idea → Draft → In review → Approved → Published. Only a marketing lead, manager or administrator can approve.
+Idea → Draft → In review → Approved → Published. Only a marketing lead, manager or administrator can approve. Nobody approves text they wrote or sent for review themselves, except administrators.
 
 1. Fill in the brief, audience, text, call to action and photo needs. Give each job to someone with a due date.
 2. Send for review. The reviewer approves or asks for changes.
@@ -29,6 +29,6 @@ Idea → Draft → In review → Approved → Published. Only a marketing lead, 
 
 ## Results
 
-Use the tracked link shown on each item. Requests that come through it count for the campaign. Leads and bookings come from our records; reach and engagement come from what you entered.
+On an approved item, copy the tracked link with its button and use that link in the post. Requests that come through it count for the campaign. Leads and bookings come from our records; reach and engagement come from what you entered.
 
 The starter plan is in [EIGHT-WEEK-CALENDAR.md](../EIGHT-WEEK-CALENDAR.md).

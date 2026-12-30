@@ -59,7 +59,7 @@ The role is in the signed-in person's token (`admin`, `roles`). Hiding a page is
 | Add trip information | Operations, sales, manager |
 | Merge customers, export customers, approve templates | Manager |
 | Export leads and bookings | Sales, manager |
-| Export newsletter addresses | Marketing lead, manager |
+| Export newsletter addresses | Marketing lead, manager by role. The button is on the Settings page, so today only administrators see it |
 | Approve marketing content | Marketing lead, manager |
 | Publish website content | Content. Only managers when approval is switched on |
 | Delete records, restore deleted content, erase a person, give access | Administrator |
@@ -135,7 +135,7 @@ For every rule:
 
 - **Pause:** each one can be paused, or all at once.
 - **Repeats:** ids are built from the reason and date, so running twice creates nothing twice.
-- **Failure:** one failing rule does not stop the others. A failed run is retried in the next two hours, then reported on the Automation page.
+- **Failure:** one failing rule does not stop the others. A failed run is retried in the next two hours, then reported on the Automation page. Emails that the email service refuses count as a failure. Nobody gets the same daily email twice.
 - **Record:** each run stores its results in `automationRuns`.
 
 New requests, bookings and applications create their lead, task and notification at once, not on the clock.

@@ -22,7 +22,9 @@ Sign in at `/admin/`. You see only the pages your role includes. The bell shows 
 - Every request joins an existing customer with the same email or phone, so repeats do not create copies.
 - **Possible duplicates** lists people who share a name, phone or email. Compare them. Only managers can merge, and merging cannot be undone.
 - Groups such as "Has travelled with us" are worked out from bookings and leads. Tags are yours to add.
-- Exports ask for a reason and are written to the activity log. Customer lists can be exported only by managers.
+- Exports of customers, leads, bookings and suppliers ask for a reason and are written to the activity log. Customer lists can be exported only by managers.
+- If a private link reached the wrong person, open the booking, press **Customer's private link**, then **Replace link**. The old one stops working.
+- Two customers can share a phone number. Their WhatsApp messages stay with the first one. If they are the same person, ask a manager to merge the profiles.
 - **Erase on request** (administrators) removes a person's profile, leads, messages and newsletter address. Finished bookings stay without a name. Open bookings must be closed first.
 
 ## WhatsApp care
