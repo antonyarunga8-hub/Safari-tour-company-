@@ -1,5 +1,6 @@
 import { callFunction, functionErrorMessage } from './firebase-config.js';
 import { getAttribution } from './attribution.js';
+import { countStep } from './visits.js';
 import { setFieldError, showToast, validateFields } from './ui.js';
 
 const form = document.getElementById('contact-form');
@@ -16,6 +17,7 @@ form.addEventListener('submit', async (e) => {
   button.textContent = 'Sending...';
   try {
     await callFunction('sendContactInquiry', { ...Object.fromEntries(new FormData(form)), attribution: getAttribution() });
+    countStep('request_sent');
     showToast('Message received. Our team will reply by email.', 'success');
     form.reset();
   } catch (error) {

@@ -1,5 +1,6 @@
 /** Booking and quote request dialog on the package page. */
 import { getAttribution } from './attribution.js';
+import { countStep } from './visits.js';
 import { auth, onAuthChange, callFunction, functionErrorMessage } from './firebase-config.js';
 import { escapeHtml, formatCurrency, formatDate, openDialog, setFieldError, validateFields } from './ui.js';
 import { whatsappLink } from './site-config.js';
@@ -96,6 +97,7 @@ export const initBooking = (pkg, prefill = {}) => {
   onAuthChange(prefillUser);
 
   const open = (asQuote) => {
+    countStep('request_opened');
     quote = asQuote;
     byId('booking-modal-title').textContent = quote ? 'Request a Custom Safari Quote' : 'Request This Safari';
     fields.guests.max = quote ? MAX_QUOTE_GUESTS : pkg.maxGuests;
@@ -149,6 +151,7 @@ export const initBooking = (pkg, prefill = {}) => {
         website: form.elements.website.value,
         attribution: getAttribution(),
       }));
+      countStep('request_sent');
     } catch (error) {
       const message = functionErrorMessage(error);
       const field = fields[error.details?.field];

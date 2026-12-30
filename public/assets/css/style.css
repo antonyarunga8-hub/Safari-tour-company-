@@ -1640,3 +1640,7 @@ main section[style*="color: white"] p { color: #fff; }
 #booking-extras { border: 0; margin-inline: 0; padding: 0; min-width: 0; }
 .extra-choice { display: flex; align-items: center; gap: .6rem; padding: .35rem 0; cursor: pointer; }
 .extra-choice input { width: 1.1rem; height: 1.1rem; margin: 0; flex: none; }
+
+/* The question before visits are counted. It sits in the page and covers nothing. */
+.consent-box { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--spacing-md); padding: var(--spacing-md); padding-top: calc(var(--spacing-md) + 80px); }
+.consent-box p { margin: 0; max-width: 60ch; }
