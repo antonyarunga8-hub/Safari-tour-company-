@@ -91,7 +91,7 @@ Permissions: only an administrator can run the rules by hand or change their set
 |---|---|---|
 | Hidden safaris and photos can be read by a technical visitor | Low | The website hides them, but the database allows it. The same rule applied to safaris before this work. Do not put secrets in a hidden safari |
 | Library warnings | Low to medium | Functions: 9 moderate. Portal: 1 critical and 5 high in Firebase parts that are not in the published files. Developer tools: 37, never deployed. The rest need major upgrades |
-| Sales can export bookings, with contact details | Medium | See owner decision 3 |
+| Sales can export leads, with customer names | Low | Contact details are not in that list. A reason is needed and the export is logged |
 | Private links do not end by themselves | Medium | Staff can replace a customer's link |
 | Two people editing one record | Low | If a colleague saves first, unsaved typing is lost |
 | A manager may approve website text that changed after they opened it | Low | Reload before approving |
@@ -106,7 +106,7 @@ Business rules changed by this pull request:
 
 1. **A quote needs a price and a recorded acceptance before it is confirmed.** Enforced by the server. After confirmation, sales can still change the total with a reason, without a new acceptance.
 2. **Reply templates need a manager's approval.** Enforced for the template list. Staff can still type their own message.
-3. **Only managers export customers.** True for the customer list. Sales can still export bookings with names, emails and phones. Decide whether to stop that too.
+3. **Only managers export customers and bookings.** Enforced. On your instruction sales can no longer export bookings either. Every export is logged with its reason.
 4. **Package and photo changes go through the server.** Enforced. A second person's approval is **off** until you switch it on under Automation.
 5. **A team profile needs recorded consent.** Enforced. It is a tick by staff, so keep the written agreement yourself.
 
@@ -116,17 +116,17 @@ Added while fixing faults:
 7. The price of a sent quote changes only through a new quote, or when staff record how the customer agreed.
 8. Marketing writers cannot approve their own text. Administrators still can.
 
-Also yours to decide: the public claims in [PRODUCTION-READINESS.md](PRODUCTION-READINESS.md) ("5000+", "15 awards", guaranteed sightings, testimonials that share names, the address, stock pictures of the team); how long data is kept; legal review of the privacy policy, terms and [data protection notes](DATA-PROTECTION.md).
+Also yours to decide: which held-back claims are true ([CLAIMS-REGISTER.md](CLAIMS-REGISTER.md)); how long data is kept (nothing is deleted automatically; the retention rule is empty and only ever creates a task); legal review of the privacy policy, terms and [data protection notes](DATA-PROTECTION.md).
 
 ### Changes staff will notice
 
 - Existing reply templates cannot be used until a manager approves them.
 - The lead export has new columns, and no longer has "Owner" and "Reason lost".
-- Sales can no longer export the customer list.
+- Sales can no longer export the customer list or the bookings.
 
 ## 6. What blocks deployment
 
-1. Your approval, and the public claims confirmed or corrected.
+1. Your approval. Unverified public claims are already off the website and stay off until you confirm them.
 2. Blaze plan and a budget alert confirmed for `safari-tour-701eb`.
 3. Firestore, Storage and the sign-in providers checked in the console.
 4. Existing data exported and the current rules saved. Backups are **not switched on**.

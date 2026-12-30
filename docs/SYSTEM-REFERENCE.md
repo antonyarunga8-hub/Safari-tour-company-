@@ -58,7 +58,8 @@ The role is in the signed-in person's token (`admin`, `roles`). Hiding a page is
 | Quote, confirm, change or cancel a booking | Sales, manager |
 | Add trip information | Operations, sales, manager |
 | Merge customers, export customers, approve templates | Manager |
-| Export leads and bookings | Sales, manager |
+| Export leads | Sales, manager |
+| Export bookings | Manager |
 | Export newsletter addresses | Marketing lead, manager by role. The button is on the Settings page, so today only administrators see it |
 | Approve marketing content | Marketing lead, manager |
 | Publish website content | Content. Only managers when approval is switched on |

@@ -42,7 +42,7 @@ export default function Bookings({ onOpenBooking }) {
         <FilterTabs label="Status" value={status} onChange={setStatus} options={[['all', 'All', bookings.data.length], ...STATUSES.map((s) => [s, s[0].toUpperCase() + s.slice(1), bookings.data.filter((b) => b.status === s).length])]} />
         <FilterTabs label="Type" value={type} onChange={setType} options={[['all', 'All types'], ['booking', 'Bookings'], ['quote', 'Quotes']]} />
         <select aria-label="Needs" className={`${inputClass} !w-auto`} value={need} onChange={(e) => setNeed(e.target.value)}>{options(NEEDS).map(([id, [text]]) => <option key={id} value={id}>{text}</option>)}</select>
-        {can('sales') && <ExportButton kind="bookings" name="bookings" headers={HEADERS} ids={shown.map((b) => b.id)} />}
+        {can('manager') && <ExportButton kind="bookings" name="bookings" headers={HEADERS} ids={shown.map((b) => b.id)} />}
       </Panel>
       <Results state={bookings} count={shown.length} empty="No bookings match.">
         <Panel className="overflow-hidden">

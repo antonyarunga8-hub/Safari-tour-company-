@@ -155,11 +155,15 @@ test('duplicates merge into one customer, who is recognised by either address', 
 test('exports need a role and a reason, and are logged', async () => {
   await ok(save('sales', 'customers', { name: 'Ann Test', email: 'ann@example.test' }));
   await refused(call('exportRecords', { kind: 'customers', reason: 'Quarterly report' }, 'sales'), 'PERMISSION_DENIED');
+  // Bookings carry the same contact details, so they are held to the same rule.
+  for (const role of ['sales', 'operations', 'marketer']) await refused(call('exportRecords', { kind: 'bookings', reason: 'Quarterly report' }, role), 'PERMISSION_DENIED');
   await refused(call('exportRecords', { kind: 'customers', reason: '' }, 'manager'), 'INVALID_ARGUMENT');
   await refused(call('exportRecords', { kind: 'auditLogs', reason: 'Curious' }, 'boss'), 'INVALID_ARGUMENT');
   assert.equal((await ok(call('exportRecords', { kind: 'customers', reason: 'Quarterly report' }, 'manager'))).rows[0][0], 'Ann Test');
   const log = (await all('auditLogs')).find((l) => l.action === 'data.export');
   assert.deepEqual(log.details, { rows: 1, reason: 'Quarterly report' });
+  await ok(call('exportRecords', { kind: 'bookings', reason: 'Accounts for December' }, 'manager'));
+  assert.ok((await all('auditLogs')).some((l) => l.action === 'data.export' && l.target === 'bookings' && l.actorUid === 'manager'));
 });
 
 test('erasing a customer removes the person and keeps an anonymous booking', async () => {

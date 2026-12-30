@@ -20,7 +20,7 @@ These are working notes, not legal advice. **Nothing here says the business comp
 
 - Server checks on every read and change, and an activity log without customer names or phone numbers.
 - Marketing sees totals and newsletter addresses, never customer records.
-- Exports of customers, leads, bookings, suppliers and newsletter addresses need a reason and are logged. Only managers export the customer list, but **the sales team can export bookings, which include names, emails and phones**.
+- Exports need a reason and are logged. Only managers and administrators export customers and bookings, which include contact details. Sales can export leads, which hold names only.
 - **Erase on request** removes a person's profile, profiles merged into it, leads, messages, inquiries, notes, tasks, traveller details and newsletter address. Reviews stay under the name "Traveller", so check their text yourself. Closed bookings stay for the accounts without a name or contact details.
 - An optional monthly task lists inactive profiles. No period is set, and nothing is erased automatically.
 - Marketing agreement is recorded per customer.

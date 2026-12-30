@@ -75,7 +75,7 @@ const iso = (value) => (value && value.toMillis ? new Date(value.toMillis()).toI
 const EXPORTS = {
   customers: { area: 'manager', row: (c) => [c.name, c.email, c.phone, c.country, c.source, c.marketingConsent ? 'Yes' : 'No', (c.tags || []).join('; ')] },
   leads: { area: 'sales', row: (l) => [l.title, l.customerName, l.stage, l.source, l.valueUsd, l.travelDate, l.guests, l.nextFollowUp, l.campaign, iso(l.createdAt)] },
-  bookings: { area: 'sales', row: (b) => { const c = b.customer || b; return [b.reference, b.type || 'booking', b.status, c.name, c.email, c.phone, b.packageTitle, b.guests, typeof b.travelDates === 'string' ? b.travelDates : '', b.totalPrice, b.specialRequests, iso(b.createdAt)]; } },
+  bookings: { area: 'manager', row: (b) => { const c = b.customer || b; return [b.reference, b.type || 'booking', b.status, c.name, c.email, c.phone, b.packageTitle, b.guests, typeof b.travelDates === 'string' ? b.travelDates : '', b.totalPrice, b.specialRequests, iso(b.createdAt)]; } },
   suppliers: { area: ['suppliers', 'sales', 'operations'], row: (s) => [s.name, s.type, s.status, s.contactName, s.email, s.phone, s.location, s.country, s.licenceExpiry, s.insuranceExpiry] },
   newsletterSubscribers: { area: 'marketing_lead', row: (s) => [s.email, iso(s.createdAt)] },
 };

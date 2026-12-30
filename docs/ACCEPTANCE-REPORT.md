@@ -30,7 +30,7 @@ Please confirm these. Each can be changed.
 
 1. A quote can be confirmed only when it has a price and the customer's acceptance is recorded.
 2. A reply template needs a manager's approval before staff can use it.
-3. Only managers can export the customer list. Sales can still export bookings, which include contact details. Exports of personal data need a reason and are logged.
+3. Only managers can export customers and bookings, because both hold contact details. Every export needs a reason and is logged.
 4. Website editors can no longer change packages or photos directly in the database. The server checks every change. A manager's approval is only required if you switch it on.
 5. A team profile needs the person's recorded agreement before it can be published.
 
