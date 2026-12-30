@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  BarChart3, Bell, Bot, CalendarCheck2, CircleHelp, Contact, Images, Send, Tag, Users, CalendarDays, Compass, FileText, Handshake, History, Image, LayoutDashboard, ListChecks, MapPinned, Megaphone, MessageCircle, MessageSquare, Settings as Cog, Star, Target, UserRound, UsersRound,
+  BarChart3, Bell, Mail, Bot, CalendarCheck2, CircleHelp, Contact, Images, Send, Tag, Users, CalendarDays, Compass, FileText, Handshake, History, Image, LayoutDashboard, ListChecks, MapPinned, Megaphone, MessageCircle, MessageSquare, Settings as Cog, Star, Target, UserRound, UsersRound,
 } from 'lucide-react';
 import { AuthProvider, useAuth } from './hooks/useAuth';
 import { DataProvider, useData } from './hooks/useData';
@@ -8,6 +8,7 @@ import { FeedbackProvider } from './components/ui';
 import BookingDetailModal from './components/BookingDetailModal';
 import Header from './components/Header';
 import Sidebar from './components/Sidebar';
+import Emails from './pages/Emails';
 import Department from './pages/Department';
 import Faqs from './pages/Faqs';
 import Media from './pages/Media';
@@ -50,6 +51,7 @@ const PAGES = [
   { id: 'leads', group: 'Sales and care', label: 'Leads', icon: Target, page: Leads, areas: ['sales'], description: 'Every possible trip, from first contact to won or lost.' },
   { id: 'customers', group: 'Sales and care', label: 'Customers', icon: UserRound, page: Customers, areas: ['sales'], description: 'Profiles, booking history and contact history.' },
   { id: 'care', group: 'Sales and care', label: 'WhatsApp care', icon: MessageCircle, page: Care, areas: ['sales'], description: 'Conversations, who handles them, and reply templates.' },
+  { id: 'emails', group: 'Sales and care', label: 'Email delivery', icon: Mail, page: Emails, areas: ['manager'], description: 'Which emails arrived, and which need another way.' },
   { id: 'suppliers', group: 'Partners', label: 'Suppliers', icon: Handshake, page: Suppliers, areas: ['suppliers', 'sales', 'operations'], description: 'Lodges, guides, transport and activities, from application to active.' },
   { id: 'packages', group: 'Website', label: 'Packages', icon: Compass, page: Packages, areas: ['content'], description: 'Safaris, prices, itineraries and photos.' },
   { id: 'destinations', group: 'Website', label: 'Destinations', icon: MapPinned, page: Destinations, areas: ['content'], description: 'Places shown on the destinations page.' },

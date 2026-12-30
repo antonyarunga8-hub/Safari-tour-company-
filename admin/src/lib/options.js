@@ -69,6 +69,23 @@ export const DRAFT_STATE = { draft: 'Draft', in_review: 'Waiting for review', ch
 export const REQUEST_STATUS = { open: 'Waiting for our answer', approved: 'Agreed', declined: 'Declined', closed: 'Closed' };
 export const QUOTE_STATUS = { sent: 'Sent', accepted: 'Accepted', declined: 'Declined', replaced: 'Out of date' };
 export const ACCEPTED_BY = { phone: 'By phone', email: 'By email', whatsapp: 'On WhatsApp', in_person: 'In person' };
+/** What is known about an email, in the words staff see. The server keeps the same states (functions/lib/outbox.js). */
+export const EMAIL_STATES = {
+  sending: ['Being sent', 'We are handing it to the email service now.'],
+  retry: ['Will be tried again', 'The email service could not take it. The system tries four more times within a day.'],
+  accepted: ['Handed over', 'The email service took it. There is no report yet on whether it arrived.'],
+  deferred: ['Delayed', 'Their mail server asked to try later. The email service keeps trying.'],
+  refused: ['Refused for now', 'Their mail server refused it this time. A later email may arrive.'],
+  delivered: ['Delivered', 'Their mail server accepted it. It can still be in the spam folder.'],
+  bounced: ['Did not arrive', 'The address does not exist or refuses our email.'],
+  dropped: ['Not sent', 'The address refused an earlier email, so nothing was sent.'],
+  complained: ['Reported as spam', 'The person marked it as spam. Do not email them again.'],
+  failed: ['Not sent', 'The email service did not accept it.'],
+};
+export const EMAIL_KINDS = {
+  booking_received: 'Request received', booking_status: 'Booking news', quote: 'Quote', booking_changed: 'Trip changed', request_declined: 'Answer to a request', inquiry_received: 'Message received', review_request: 'Review request',
+  supplier_received: 'Application received', supplier_request: 'Request for documents', team_alert: 'Alert to the team', task: 'New task', digest: 'Task email', summary: 'Daily summary',
+};
 export const RULES = {
   lead_follow_up: ['Lead follow-up due', 'Every person gets one task listing the leads to contact today.'],
   quiet_lead: ['Quiet lead', 'A task when nobody has touched an open lead for the set number of days.'],

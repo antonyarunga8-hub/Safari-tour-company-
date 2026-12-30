@@ -4,13 +4,13 @@ import { db } from '../firebase';
 import { Fields, options, useRecordForm } from '../components/records';
 import { Alert, Button, Panel, Results, useFeedback } from '../components/ui';
 import { useSorted } from '../hooks/useData';
-import { integrationStatus, runAutomation, syncCrm } from '../lib/api';
+import { checkConnections, integrationStatus, runAutomation, syncCrm } from '../lib/api';
 import { errorMessage, formatDateTime } from '../lib/format';
 import { RULES } from '../lib/options';
 
 const EMAILS = { reviewEmails: 'Review requests', digestEmails: 'Task emails', summaryEmails: 'Daily summary' };
-const emailText = (r) => Object.entries(EMAILS).filter(([key]) => r[key] && (r[key].sent || r[key].failed || r[key].not_configured))
-  .map(([key, name]) => `${name}: ${[[r[key].sent, 'sent'], [r[key].failed, 'not accepted'], [r[key].not_configured, 'not sent, email is not connected']].filter(([n]) => n).map(([n, what]) => `${n} ${what}`).join(', ')}`).join('. ');
+const emailText = (r) => Object.entries(EMAILS).filter(([key]) => r[key] && (r[key].sent || r[key].queued || r[key].failed || r[key].not_configured))
+  .map(([key, name]) => `${name}: ${[[r[key].sent, 'handed over'], [r[key].queued, 'waiting'], [r[key].failed, 'not accepted'], [r[key].not_configured, 'not sent, email is not connected']].filter(([n]) => n).map(([n, what]) => `${n} ${what}`).join(', ')}`).join('. ');
 const ruleName = (key) => RULES[key]?.[0] || key;
 const days = (name, label, min, max) => ({ name, label, type: 'number', required: true, min, max, step: 1 });
 const FIELDS = [
@@ -41,26 +41,32 @@ function Rules({ saved }) {
 }
 
 function Connections() {
+  const { run, busy } = useFeedback();
   const [status, setStatus] = useState(null);
   const [health, setHealth] = useState({});
   const [error, setError] = useState('');
   useEffect(() => { integrationStatus().then(setStatus, (e) => setError(errorMessage(e))); }, []);
   useEffect(() => onSnapshot(doc(db, 'system', 'integrations'), (snap) => setHealth(snap.data() || {}), console.error), []);
   const rows = status && [
-    ['Email (SendGrid)', status.email, health.email, 'Customer confirmations, team alerts and task emails.'],
-    ['WhatsApp sending', status.whatsappSend, health.whatsapp, 'Replies from the portal. Without it, staff use the WhatsApp app and record messages.'],
-    ['WhatsApp receiving', status.whatsappReceive, health.whatsapp, 'Customer messages appear in the portal by themselves.'],
+    ['Email (SendGrid)', 'email', health.email, 'Customer confirmations, team alerts and task emails.'],
+    ['Email delivery reports', 'emailTracking', health.emailTracking, 'Tell us which emails arrived. Without them, an email only shows as handed over.'],
+    ['WhatsApp sending', 'whatsappSend', health.whatsapp, 'Replies from the portal. Without it, staff use the WhatsApp app and record messages.'],
+    ['WhatsApp receiving', 'whatsappReceive', health.whatsappReceive, 'Customer messages appear in the portal by themselves.'],
   ];
   return (
     <>
       {error && <Alert>{error}</Alert>}
       {!rows && !error && <p>Loading...</p>}
-      <ul className="space-y-3">{rows?.map(([name, on, h, text]) => (
+      <ul className="space-y-3">{rows?.map(([name, id, h, text]) => { const on = status[id]; const { missing = [], problems = [] } = status.details?.[id] || {}; return (
         <li key={name} className="p-3 rounded-xl bg-stone-50 border border-stone-200"><p className="font-semibold">{name}: {on ? 'credentials added' : 'not connected'}</p><p className="text-xs text-stone-700">{text}</p>
-          {on && <p className="text-xs text-stone-700 mt-1">Last success: {h?.lastSuccess ? formatDateTime(h.lastSuccess) : 'none yet'}. Last failure: {h?.lastFailure ? formatDateTime(h.lastFailure) : 'none'}.</p>}</li>
-      ))}
+          {on && <p className="text-xs text-stone-700 mt-1">Last success: {h?.lastSuccess ? formatDateTime(h.lastSuccess) : 'none yet'}. Last failure: {h?.lastFailure ? formatDateTime(h.lastFailure) : 'none'}.</p>}
+          {!on && missing.length > 0 && <p className="text-xs text-stone-700 mt-1">Missing settings: {missing.join(', ')}.</p>}
+          {problems.map((p) => <p key={p} className="text-xs font-bold text-rose-800 mt-1">{p}</p>)}
+          {['email', 'whatsappSend'].includes(id) && h?.check && <p className={`text-xs mt-1 ${h.check.ok ? 'text-stone-700' : 'font-bold text-rose-800'}`}>Checked {formatDateTime(h.check.at)}: {h.check.detail}</p>}</li>
+      ); })}
         <li className="p-3 rounded-xl bg-stone-50 border border-stone-200"><p className="font-semibold">Posting to social networks: not built</p><p className="text-xs text-stone-700">Staff post approved content themselves, then add its address.</p></li>
       </ul>
+      {status && (status.email || status.whatsappSend) && <Button disabled={busy} onClick={() => run(checkConnections, 'Checked. Nothing was sent.')}>Check now</Button>}
     </>
   );
 }

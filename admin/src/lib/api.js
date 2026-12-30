@@ -20,6 +20,8 @@ export const logInteraction = (data) => callFunction('logInteraction', data);
 export const careMessage = (data) => callFunction('careMessage', data);
 export const importStarter = (data) => callFunction('importStarter', data);
 export const integrationStatus = () => callFunction('integrationStatus');
+export const checkConnections = () => callFunction('checkConnections');
+export const emailAction = (data) => callFunction('emailAction', data);
 export const campaignReport = () => callFunction('campaignReport');
 export const runAutomation = () => callFunction('runAutomation');
 export const syncCrm = () => callFunction('syncCrm');
