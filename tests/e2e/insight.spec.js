@@ -76,16 +76,16 @@ test('payment records: written down, refund approved, checked against a statemen
   await dialog.getByLabel('Bank, M-Pesa or receipt number').fill('TEST-1');
   await dialog.getByRole('button', { name: 'Save record' }).click();
   await expect(page.getByText('Payment recorded.')).toBeVisible();
-  await expect(page.getByRole('dialog')).toContainText('Received $500');
+  await expect(page.getByRole('dialog').first()).toContainText('Received $500');
   expect((await db.doc('bookings/demo1').get()).data().status).toBe(status);
 
   await page.getByRole('button', { name: 'Ask for a refund' }).click();
   await page.getByRole('dialog').last().getByLabel('Refund (USD)').fill('100');
   await page.getByRole('dialog').last().getByLabel('Reason').fill('Test reason');
   await page.getByRole('dialog').last().getByRole('button', { name: 'Ask a manager' }).click();
-  await expect(page.getByRole('dialog')).toContainText('Waiting for a manager');
+  await expect(page.getByRole('dialog').first()).toContainText('Waiting for a manager');
   await page.goto('/admin/#payments');
-  await page.getByRole('button', { name: /Approve the refund/ }).click();
+  await page.getByRole('button', { name: /^Approve: / }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Approve' }).click();
   await expect(page.getByRole('group', { name: 'Refunds' })).toContainText('Approved, not sent yet');
   await page.getByLabel('Lines from the statement').fill('TEST-1, 450\nOTHER, 20');

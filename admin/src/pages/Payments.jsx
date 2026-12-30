@@ -64,7 +64,8 @@ function Records({ payments, refunds }) {
     paid: { title: 'Record that the refund was sent', button: 'Save record', success: 'Recorded as sent.', message: 'Send the money with your bank or M-Pesa first. This only writes it down.', fields: [...movement('sent'), { name: 'paidOn', label: 'Date sent', type: 'date', required: true, max: today(), initial: today() }] },
     void: { title: 'Correct a wrong entry', button: 'Correct entry', variant: 'danger', success: 'The entry no longer counts.', message: 'It stays visible with your reason. Then record the right one on the booking.', fields: [{ name: 'reason', label: 'What was wrong?', required: true, maxLength: 300, wide: true }] },
   };
-  const act = (name, r) => <Button key={name} aria-label={`${dialogs[name].title}: ${r.bookingReference || r.reference}`} onClick={() => setAsking([name, r])}>{{ approve: 'Approve', decline: 'Decline', withdraw: 'Withdraw', paid: 'Record as sent', void: 'Correct' }[name]}</Button>;
+  const words = { approve: 'Approve', decline: 'Decline', withdraw: 'Withdraw', paid: 'Record as sent', void: 'Correct' };
+  const act = (name, r) => <Button key={name} aria-label={`${words[name]}: ${r.bookingReference || r.reference}`} onClick={() => setAsking([name, r])}>{words[name]}</Button>;
   const refundColumns = [
     ['Booking', bookingLink], ['Refund', (r) => money(r.amountUsd)], ['Reason', (r) => <>{r.reason}{r.decisionNote && <span className="block text-xs text-stone-700">{r.decisionNote}</span>}</>], ['Asked by', (r) => nameOf(r.requestedBy)],
     ['Status', (r) => <StatusBadge status={PAYMENT_COLOR[r.status]} label={REFUND_STATUS[r.status]} />],
