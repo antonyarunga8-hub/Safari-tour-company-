@@ -126,9 +126,11 @@ const retryEmails = async (db, nowMs = Date.now()) => {
 };
 
 /** What a SendGrid report means for us. Opens and clicks are not followed. */
+const EVENTS = { processed: 'accepted', deferred: 'deferred', delivered: 'delivered', dropped: 'dropped', spamreport: 'complained' };
 const stateOf = (event) => {
   if (event.event === 'bounce') return event.type === 'blocked' ? 'refused' : 'bounced';
-  return { processed: 'accepted', deferred: 'deferred', delivered: 'delivered', dropped: 'dropped', spamreport: 'complained' }[event.event] || null;
+  // Own names only: "constructor" is not an event.
+  return Object.hasOwn(EVENTS, event.event) ? EVENTS[event.event] : null;
 };
 const applyReport = async (db, event) => {
   const state = stateOf(event);
