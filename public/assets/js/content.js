@@ -1,7 +1,8 @@
 /** Questions, team profiles and offers from the staff portal. Built-in content stays when there are none. */
 import { fetchPublishedList } from './cms.js';
+import { fetchReviews } from './data.js';
 import { isPreview } from './preview.js';
-import { escapeHtml, formatDate, imageAttrs, safeImageUrl } from './ui.js';
+import { escapeHtml, formatDate, imageAttrs, renderStars, safeImageUrl } from './ui.js';
 
 const byId = (id) => document.getElementById(id);
 const paragraphs = (text) => escapeHtml(text).split(/\n\s*\n/).map((p) => `<p>${p.replace(/\n/g, '<br>')}</p>`).join('');
@@ -52,7 +53,20 @@ const showOffers = async (box) => {
   byId('offers-section').classList.remove('hidden');
 };
 
-[['faq-list', showFaqs], ['team-grid', showTeam], ['offers-grid', showOffers]].forEach(([id, show]) => {
+const showReviews = async (box) => {
+  const reviews = await fetchReviews({ max: 3 });
+  if (!reviews.length) return;
+  box.innerHTML = reviews.map((r) => `
+    <article class="card review-card">
+      ${renderStars(r.rating)}
+      <p>${escapeHtml(r.comment)}</p>
+      <strong>${escapeHtml(r.name)}</strong>
+      ${r.verifiedBooking ? '<p class="text-muted text-sm">Travelled with us</p>' : ''}
+    </article>`).join('');
+  byId('guest-reviews').classList.remove('hidden');
+};
+
+[['guest-reviews-list', showReviews], ['faq-list', showFaqs], ['team-grid', showTeam], ['offers-grid', showOffers]].forEach(([id, show]) => {
   const box = byId(id);
   if (box) show(box).catch((error) => console.warn('Showing the original content:', error.message));
 });

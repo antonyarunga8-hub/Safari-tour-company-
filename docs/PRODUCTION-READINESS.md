@@ -15,13 +15,9 @@
 
 ## Facts on the website that only you can confirm
 
-They were there before this work and were left unchanged.
+Claims about size, age, awards, guaranteed sightings, the street address and the supplied testimonials are **off the website** until you confirm them. Their exact wording is kept in [CLAIMS-REGISTER.md](CLAIMS-REGISTER.md).
 
-- "5000+", "50+", "15 awards" and "since 2010"
-- Wording that promises or guarantees sightings
-- The testimonials: ten texts share five names
-- The address "123 Safari Way" and the phone and WhatsApp number
-- The four people on the About page, whose pictures are stock photos of animals and vehicles
+Still shown, and yours to check: the phone, WhatsApp number and email address, and the four people on the About page, whose pictures are stock photos of animals and vehicles.
 
 ## After deployment
 

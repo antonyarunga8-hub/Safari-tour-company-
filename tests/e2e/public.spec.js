@@ -121,6 +121,19 @@ test('a customer sees only their own trips', async ({ page }) => {
   await expect(page.locator('#trips')).not.toContainText('Test Traveller');
 });
 
+test('only approved reviews and confirmed facts are published', async ({ page }) => {
+  await page.goto('/');
+  const cards = page.locator('#guest-reviews-list .review-card');
+  await expect(cards.first()).toBeVisible();
+  const approved = (await db.collection('reviews').where('status', '==', 'approved').get()).docs.map((d) => d.data().comment);
+  for (const text of await cards.locator('p:first-of-type').allTextContents()) expect(approved).toContain(text);
+  // Held back until the owner confirms them: see docs/CLAIMS-REGISTER.md.
+  for (const path of ['/', '/about.html', '/contact.html', '/reviews.html', '/package-detail.html?slug=kenya-big-five']) {
+    await page.goto(path);
+    await expect(page.locator('main')).not.toContainText(/5000\+|award|guaranteed sighting|since 2010|Founded in|123 Safari/i);
+  }
+});
+
 test('a review waits for approval and cannot be repeated', async ({ page }) => {
   await logIn(page);
   await expect(page).not.toHaveURL(/login/);
