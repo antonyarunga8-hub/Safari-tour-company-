@@ -11,6 +11,7 @@ const db = admin.firestore();
 // The email service is replaced here, so nothing leaves this computer.
 const sendgrid = require('../../functions/node_modules/@sendgrid/mail');
 const { RULES, runDaily, runHourly } = require('../../functions/lib/automation');
+const { retryEmails } = require('../../functions/lib/outbox');
 const { publishDue } = require('../../functions/content');
 const { dailyAutomation } = require('../../functions/operations');
 const { addDays, instant, today } = require('../../functions/lib/dates');
@@ -31,9 +32,11 @@ const read = async (path) => (await db.doc(path).get()).data();
 const run = (over = {}) => runDaily(db, { trigger: 'schedule', now: NOW, ...over });
 const settings = (data) => db.doc('settings/automation').set({ salesUid: 'sales', suppliersUid: 'buyer', marketingUid: 'writer', managerUid: 'manager', retentionMonths: 24, reviewRequestEmail: true, dailySummaryEmail: true, ...data });
 
-before(() => { sendgrid.send = async (message) => { mails.push(message); }; });
+const accept = async (message) => { mails.push(message); };
+before(() => { sendgrid.send = accept; });
 after(() => { sendgrid.send = realSend; return db.terminate(); });
-afterEach(() => { for (const key of Object.keys(EMAIL)) delete process.env[key]; });
+// A failed test must not leave its stand-in behind for the next one.
+afterEach(() => { sendgrid.send = accept; for (const key of Object.keys(EMAIL)) delete process.env[key]; });
 beforeEach(async () => {
   mails = [];
   await fetch(`http://127.0.0.1:8280/emulator/v1/projects/${PROJECT}/databases/(default)/documents`, { method: 'DELETE' });
@@ -94,10 +97,15 @@ test('rule review_emails: once per finished trip, and tried again after a failur
   await settings({ pausedRules: NAMES.filter((n) => n !== 'review_emails') });
   const send = sendgrid.send;
   sendgrid.send = async () => { throw Object.assign(new Error('down'), { code: 500 }); };
-  assert.deepEqual((await run()).reviewEmails, { sent: 0, failed: 1, not_configured: 0 });
+  const counts = (over) => ({ sent: 0, queued: 0, failed: 0, not_configured: 0, ...over });
+  // Handed to the hourly retry, which is the only one that writes again.
+  assert.deepEqual((await run()).reviewEmails, counts({ queued: 1 }));
   sendgrid.send = send;
-  assert.deepEqual((await run()).reviewEmails, { sent: 1, failed: 0, not_configured: 0 });
-  assert.deepEqual((await run()).reviewEmails, { sent: 0, failed: 0, not_configured: 0 });
+  assert.deepEqual((await run()).reviewEmails, counts({ queued: 1 }));
+  assert.equal(mails.length, 0);
+  assert.deepEqual(await retryEmails(db, Date.now() + 6 * 60000), { sent: 1, queued: 0, failed: 0 });
+  assert.deepEqual((await run()).reviewEmails, counts({ sent: 1 }));
+  assert.deepEqual((await run()).reviewEmails, counts());
   assert.deepEqual(mails.map((m) => m.to), ['a@example.test']);
   assert.ok((await read('system/integrations')).email.lastFailure, 'the failure is shown in the portal');
   await settings({ reviewRequestEmail: false, pausedRules: [] });

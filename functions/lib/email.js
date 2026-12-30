@@ -28,7 +28,9 @@ const attempt = async (message) => {
   try {
     sgMail.setApiKey(apiKey());
     sgMail.setTimeout(15000);
-    const [response] = await sgMail.send({ from: fromEmail(), trackingSettings: NO_TRACKING, ...message });
+    // No error means accepted. A missing detail in the answer must not lead to a second copy.
+    const answer = await sgMail.send({ from: fromEmail(), trackingSettings: NO_TRACKING, ...message });
+    const response = Array.isArray(answer) ? answer[0] : null;
     return { result: 'sent', messageId: (response && response.headers && response.headers['x-message-id']) || null };
   } catch (error) {
     const status = Number(error.code) || 0;
