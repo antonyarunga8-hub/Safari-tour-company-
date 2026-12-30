@@ -35,7 +35,7 @@ export default function Emails() {
         <RecordTable label="Emails" rows={rows} footer={pager} columns={[
           ['Email', (e) => <><strong>{EMAIL_KINDS[e.kind] || e.kind}</strong><span className="block text-xs text-stone-700">{e.subject}</span></>], ['To', (e) => <span className="break-all">{e.to}</span>], ['When', (e) => formatDateTime(e.createdAt)],
           ['Result', (e) => <><EmailState state={e.state} />{e.reason && <span className="block text-xs text-stone-700 mt-1">{e.reason}</span>}</>],
-          ['Action', (e) => <span className="flex flex-wrap gap-2"><SendAgain email={e} />{['bounced', 'dropped', 'complained'].includes(e.state) && <Button disabled={busy} aria-label={`Allow ${e.to}`} onClick={() => allow(e)}>Address works now</Button>}</span>],
+          ['Action', (e) => <span className="flex flex-wrap gap-2"><SendAgain email={e} />{['bounced', 'dropped', 'complained'].includes(e.state) && <Button disabled={busy} aria-label={`Address works now: ${e.to}`} onClick={() => allow(e)}>Address works now</Button>}</span>],
         ]} />
       </Results>
       <Panel className="p-5 space-y-3"><h2 className="font-bold">What the results mean</h2><dl className="grid md:grid-cols-2 gap-3 text-sm">{options(EMAIL_STATES).map(([id, [name, text]]) => <div key={id}><dt className="font-semibold">{name}</dt><dd className="text-stone-700">{text}</dd></div>)}</dl></Panel>
