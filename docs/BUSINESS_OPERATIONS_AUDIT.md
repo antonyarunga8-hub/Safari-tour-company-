@@ -49,6 +49,6 @@ Administrators can do everything, and only they can delete records, manage acces
 - Demo people, bookings and staff are written only to the local emulator. The seed script refuses to write them to a live project.
 - Starter templates, destinations and the marketing plan are real working text, added on request, always unpublished.
 - Unconnected services say "not connected" and never report success.
-- Older testimonials and company claims were already on the site and still need the owner's confirmation. See [PRODUCTION_READINESS_ASSESSMENT.md](PRODUCTION_READINESS_ASSESSMENT.md).
+- Older testimonials and company claims were on the site. They are now held back until the owner confirms them, in [CLAIMS-REGISTER.md](CLAIMS-REGISTER.md). See also [PRODUCTION_READINESS_ASSESSMENT.md](PRODUCTION_READINESS_ASSESSMENT.md).
 
 Pictures of every screen: [snapshots](snapshots/README.md).
