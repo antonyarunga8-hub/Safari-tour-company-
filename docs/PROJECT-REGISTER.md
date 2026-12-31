@@ -106,8 +106,9 @@ It holds code only. **It is not a backup of the live database.**
 | Button names differed from their visible text on three pages | Application, accessibility | Fixed |
 | A test signed in again before the sign-out had finished | Test | Fixed |
 | Two dialogs open at once in a payment test | Test | Fixed |
+| Seven faults found by an independent review of Phases 4 and 5: old booking news sent after newer news, emails left behind after erasing a person, a changed WhatsApp template keeping its approval, changed words shown as sent, and three smaller ones | Application | Fixed in pull request 4, with tests for the main ones |
 | Server and browser runs on the owner's computer that timed out | Too little memory, and ports used by another project | Run on GitHub instead |
 
 ## Pictures
 
-[The snapshots](snapshots/README.md) were last taken in Phase 3 and **do not show Phase 4 and 5**. Email delivery, Payment records and the visit question have none, and Settings, Reports, Automation, Campaigns, Bookings, WhatsApp care, Account and Privacy have changed. The run needs memory and ports that another project was using. When that project is stopped, run `npm run snapshots`.
+[The snapshots](snapshots/README.md): 195 JPEG pictures, all retaken on 31 December 2026 from the Phase 5 branch. They use demo records in a local test database. The question shown to website visitors has no picture, because visit counting is off.

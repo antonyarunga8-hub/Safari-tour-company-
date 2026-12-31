@@ -28,6 +28,7 @@ const SITE = [
 ];
 const PORTAL = [
   ['admin', 'dashboard', 'dashboard', 'Dashboard'], ['admin', 'tasks', 'tasks', 'Tasks'], ['admin', 'notifications', 'notifications', 'Notifications'], ['admin', 'reports', 'reports', 'Reports'], ['admin', 'team', 'team', 'Team and roles'],
+  ['admin', 'emails', 'emails', 'Email delivery'], ['admin', 'payments', 'payments', 'Payment records and refunds'],
   ['admin', 'automation', 'automation', 'Automation'], ['admin', 'activity', 'activity', 'Activity log'], ['admin', 'settings', 'settings', 'Settings'],
   ['booking', 'staff-bookings', 'bookings', 'Bookings and quotes'], ['booking', 'staff-quote-accepted', 'bookings/demo-quote', 'Quote accepted, ready to confirm'], ['booking', 'staff-change-request', 'bookings/demo-trip', 'Confirmed trip with a change request'],
   ['crm', 'inquiries', 'inquiries', 'Inquiries'], ['crm', 'leads', 'leads', 'Leads'], ['crm', 'customers', 'customers', 'Customers and duplicates'], ['crm', 'customer-detail', 'customers/demo-c1', 'Customer profile'],
@@ -90,6 +91,10 @@ const addDemoRecords = async () => {
     changeRequest: { kind: 'change', message: 'Demo request: could we add one traveller?', guests: 3, status: 'open', number: 1, askedAt: at(1) },
     history: [{ type: 'received', at: at(9), by: 'customer' }, { type: 'confirmed', at: at(7), by: 'staff' }, { type: 'change_asked', at: at(1), by: 'customer' }] });
   await set('bookingTravellers/demo-trip', { people: [{ name: 'Demo Customer', ageGroup: 'adult', nationality: 'Kenyan', needs: 'Vegetarian' }], emergencyName: 'Demo Contact', emergencyPhone: '+254 700 000 009', arrival: '' });
+  await set('settings/finance', { records: true });
+  await set('payments/demo-payment', { bookingId: 'demo-trip', bookingReference: 'WST-DEMO-TRIP', method: 'bank', currency: 'USD', amount: 900, amountUsd: 900, reference: 'DEMO-1', key: 'bank:DEMO-1', receivedOn: '2026-12-01', note: 'Demo record', status: 'recorded', recordedBy: 'demo-sales', createdAt: at(6) });
+  await set('refunds/demo-refund', { bookingId: 'demo-trip', bookingReference: 'WST-DEMO-TRIP', amountUsd: 100, reason: 'Demo reason', status: 'requested', requestedBy: 'demo-sales', createdAt: at(1) });
+  await set('emails/demo-email', { to: 'customer@example.test', subject: 'Demo email', kind: 'booking_status', area: 'sales', state: 'failed', reason: 'Demo: address not found', attempts: 1, createdAt: at(1), updatedAt: at(1) });
   await set('conversations/wa_254700000001', { customerId: 'demo-c2', customerName: 'Demo Customer', channel: 'whatsapp', status: 'waiting_staff', priority: 'urgent', escalated: true, escalationNote: 'Demo question for a manager', assigneeUid: 'demo-sales', lastMessage: 'Demo message', lastMessageAt: at(0) });
   await set('conversations/wa_254700000001/messages/1', { direction: 'in', body: 'Demo message', delivery: 'recorded', sentAt: at(1) });
   await set('conversations/wa_254700000001/messages/2', { direction: 'internal', body: 'Demo staff note', delivery: 'note', sentAt: at(0), sentBy: 'demo-sales' });

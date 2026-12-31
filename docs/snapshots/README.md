@@ -1,6 +1,6 @@
 # System snapshots
 
-189 JPEG pictures taken on 2026-12-29 from this branch running on local emulators. **They do not show the live site.**
+195 JPEG pictures taken on 2026-12-31 from this branch running on local emulators. **They do not show the live site.**
 
 Sizes: desktop 1366 px, tablet 820 px, mobile 390 px.
 
@@ -109,6 +109,8 @@ To take them again: `npm run snapshots`. It replaces this index.
 | Notifications | [open](admin/desktop/notifications.jpg) | [open](admin/tablet/notifications.jpg) | [open](admin/mobile/notifications.jpg) |
 | Reports | [open](admin/desktop/reports.jpg) | [open](admin/tablet/reports.jpg) | [open](admin/mobile/reports.jpg) |
 | Team and roles | [open](admin/desktop/team.jpg) | [open](admin/tablet/team.jpg) | [open](admin/mobile/team.jpg) |
+| Email delivery | [open](admin/desktop/emails.jpg) | [open](admin/tablet/emails.jpg) | [open](admin/mobile/emails.jpg) |
+| Payment records and refunds | [open](admin/desktop/payments.jpg) | [open](admin/tablet/payments.jpg) | [open](admin/mobile/payments.jpg) |
 | Automation | [open](admin/desktop/automation.jpg) | [open](admin/tablet/automation.jpg) | [open](admin/mobile/automation.jpg) |
 | Activity log | [open](admin/desktop/activity.jpg) | [open](admin/tablet/activity.jpg) | [open](admin/mobile/activity.jpg) |
 | Settings | [open](admin/desktop/settings.jpg) | [open](admin/tablet/settings.jpg) | [open](admin/mobile/settings.jpg) |
