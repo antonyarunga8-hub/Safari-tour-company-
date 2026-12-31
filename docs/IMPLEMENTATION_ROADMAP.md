@@ -24,7 +24,7 @@ Full result per area: [BUSINESS_OPERATIONS_AUDIT.md](BUSINESS_OPERATIONS_AUDIT.m
 2. **First deployment and live smoke test**, following [DEPLOYMENT_AND_OPERATIONS_PLAN.md](DEPLOYMENT_AND_OPERATIONS_PLAN.md)
 3. **Email**: SendGrid account and verified sender. Reminders, partner confirmations and review requests depend on it.
 4. **WhatsApp**: Meta business account, then a live test
-5. **A separate staging project**: every alias in `.firebaserc` currently points at production
+5. **A separate staging project**: the tools are ready, the project is not created yet. See [STAGING.md](STAGING.md)
 6. **App Check** on the website
 7. **Dependency upgrades**: `firebase-functions`, `firebase-admin`, Firebase web SDK, and Node 24 before October 2027
 
