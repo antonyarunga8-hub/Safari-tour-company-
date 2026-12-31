@@ -54,5 +54,5 @@ Changed, and worth confirming:
 | Security rules and functions | Implemented and tested on emulators |
 | Google sign-in, all email | Implemented, not verified |
 | GitHub checks | Run on pull requests |
-| GitHub deployment | Written, never run |
+| GitHub deployment | The current manual workflow has never run. An older automatic one ran 16 times from August to 20 December 2026 and failed every time |
 | Performance under load | Not measured |
