@@ -14,11 +14,13 @@ const DELIVERY = { sending: 'Being sent', retry: 'Will be tried again', unknown:
 
 function Composer({ customer, conversation, templates, canSend }) {
   const { run, busy } = useFeedback();
-  const [body, setBody] = useState('');
+  const [body, setText] = useState('');
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
+  // Other words are another message. Only the very same one counts as a repeat.
+  const setBody = (text) => { setText(text); setRequestId(crypto.randomUUID()); };
   const [chosen, setChosen] = useState(null);
   const windowOpen = conversation && millis(conversation.lastInboundAt) > Date.now() - 24 * 3600000;
-  const submit = (mode, direction, success) => run(async () => { await careMessage({ customerId: customer.id, ...(conversation ? { conversationId: conversation.id } : {}), mode, direction, body, ...(mode === 'send' ? { requestId } : {}) }).then((answer) => { setBody(''); setRequestId(crypto.randomUUID()); told(answer); }); }, success);
+  const submit = (mode, direction, success) => run(async () => { await careMessage({ customerId: customer.id, ...(conversation ? { conversationId: conversation.id } : {}), mode, direction, body, ...(mode === 'send' ? { requestId } : {}) }).then((answer) => { setBody(''); told(answer); }); }, success);
   const told = (answer) => { if (answer.notice) throw Object.assign(new Error(answer.notice), { code: 'failed-precondition' }); };
   const usable = templates.filter((t) => t.isActive && t.approved && t.channel === 'whatsapp');
   // A template still holding {date} or {amount} is not ready to go to a customer.
@@ -54,8 +56,9 @@ function Composer({ customer, conversation, templates, canSend }) {
 function MetaTemplate({ customer, conversation, templates, onClose }) {
   const { run, busy } = useFeedback();
   const [id, setId] = useState('');
-  const [values, setValues] = useState({});
-  const [requestId] = useState(() => crypto.randomUUID());
+  const [values, setFilled] = useState({});
+  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
+  const setValues = (filled) => { setFilled(filled); setRequestId(crypto.randomUUID()); };
   const template = templates.find((t) => t.id === id);
   const words = template ? [...new Set((template.body.match(/\{[^{}]+\}/g) || []).map((w) => w.slice(1, -1)))] : [];
   const given = { name: customer.name.split(' ')[0], ...values };

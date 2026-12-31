@@ -175,7 +175,11 @@ const RECORDS = {
       metaApproved: F.flag('Approved by Meta'),
     },
     // Approval covers the exact words, so new words need a new approval.
-    adjust: ({ before, changes }) => { if (before && changes.body !== undefined && changes.body !== before.body) { if (changes.approved === undefined) changes.approved = false; if (changes.metaApproved === undefined) changes.metaApproved = false; } },
+    adjust: ({ before, changes }) => {
+      if (before && changes.body !== undefined && changes.body !== before.body) { if (changes.approved === undefined) changes.approved = false; if (changes.metaApproved === undefined) changes.metaApproved = false; }
+      // Another name, language or channel is another template at Meta.
+      if (before && changes.metaApproved === undefined && ['metaName', 'metaLanguage', 'channel'].some((k) => changes[k] !== undefined && changes[k] !== (before[k] || ''))) changes.metaApproved = false;
+    },
     guard: ({ before, next, changes, actor }) => {
       if (next.approved && (!before || changes.approved) && !actor.can('manager')) throw new HttpsError('permission-denied', 'Only a manager can approve a template.');
       if (next.metaName && !/^[a-z0-9_]+$/.test(next.metaName)) invalid('metaName', 'Meta names use small letters, digits and _ only.');

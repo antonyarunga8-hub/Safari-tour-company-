@@ -113,14 +113,14 @@ const RULES = {
 
 /** Asks for a review once, a few days after a completed trip. Off until an administrator turns it on. */
 const requestReviews = async (db, settings, { date }) => {
-  const result = { sent: 0, queued: 0, failed: 0, not_configured: 0 };
+  const result = { sent: 0, queued: 0, failed: 0, blocked: 0, not_configured: 0 };
   if (!settings.reviewRequestEmail) return result;
   const bookings = await all(db.collection('bookings').where('status', '==', 'completed'));
   for (const b of bookings.filter((x) => x.endDate && x.endDate <= addDays(date, -2) && x.endDate >= addDays(date, -30) && x.customer && x.customer.email)) {
-    if (b.reviewRequest === 'sent') continue;
+    if (['sent', 'blocked'].includes(b.reviewRequest)) continue;
     const outcome = await sendMail(mail.reviewRequest(b), { id: `review_${b.id}`, kind: 'review_request', area: 'sales', relatedType: 'bookings', relatedId: b.id });
     result[outcome]++;
-    if (outcome === 'sent') await b.ref.update({ reviewRequest: 'sent' });
+    if (['sent', 'blocked'].includes(outcome)) await b.ref.update({ reviewRequest: outcome });
   }
   return result;
 };
@@ -133,7 +133,7 @@ const deliver = async (result, uid, message, kind, date) => {
 };
 /** `reached`: who already had this email today, so a second attempt never writes to them again. */
 const sendDigests = async (db, { date, reached = [] }) => {
-  const result = { sent: 0, queued: 0, failed: 0, not_configured: 0, reached: [...reached] };
+  const result = { sent: 0, queued: 0, failed: 0, blocked: 0, not_configured: 0, reached: [...reached] };
   const due = (await all(db.collection('tasks').where('status', 'in', ['open', 'in_progress']))).filter((t) => t.assigneeUid && t.dueDate && t.dueDate <= date);
   const byPerson = Map.groupBy(due, (t) => t.assigneeUid);
   for (const [uid, tasks] of byPerson) {
@@ -164,7 +164,7 @@ const summarise = async (db, s, { date, now }) => {
   };
 };
 const sendSummary = async (db, summary, { date, reached = [] }) => {
-  const result = { sent: 0, queued: 0, failed: 0, not_configured: 0, reached: [...reached] };
+  const result = { sent: 0, queued: 0, failed: 0, blocked: 0, not_configured: 0, reached: [...reached] };
   const people = (await all(db.collection('staff').where('active', '==', true))).filter((p) => p.email && (p.admin || (p.roles || []).includes('manager')));
   for (const person of people) if (!reached.includes(person.id)) await deliver(result, person.id, mail.dailySummary(person, summary, date), 'summary', date);
   return result;

@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { collection, query, where } from 'firebase/firestore';
 import { db } from '../firebase';
+import { useAuth } from '../hooks/useAuth';
 import { useLive } from '../hooks/useData';
 import { emailAction } from '../lib/api';
 import { formatDateTime, millis } from '../lib/format';
@@ -13,7 +14,8 @@ export const EmailState = ({ state }) => <StatusBadge status={COLOR[state]} labe
 
 export function SendAgain({ email }) {
   const { run, busy } = useFeedback();
-  if (!['retry', 'failed'].includes(email.state)) return null;
+  const { can } = useAuth();
+  if (!['retry', 'failed'].includes(email.state) || !can(email.area === 'staff' ? 'manager' : email.area)) return null;
   return <Button disabled={busy} aria-label={`Try again: ${email.subject}`} onClick={() => run(async () => {
     const { result } = await emailAction({ action: 'again', id: email.id });
     if (result !== 'sent') throw Object.assign(new Error('The email service did not accept it this time either.'), { code: 'failed-precondition' });

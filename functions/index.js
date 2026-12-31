@@ -21,6 +21,7 @@ admin.initializeApp();
 const db = admin.firestore();
 const crm = require('./lib/crm');
 const { sendMail } = require('./lib/health');
+const { eraseEmails } = require('./lib/outbox');
 const { RECORDS } = require('./lib/records');
 const { revision } = require('./lib/saveRecord');
 
@@ -80,6 +81,7 @@ const BLOCKED_BY = {
 /** Personal history that goes with the record. Bookings and inquiries stay until they are deleted themselves. */
 const removeLinked = async (collection, id) => {
   const writer = db.bulkWriter();
+  const about = new Set([collection === 'inquiries' ? `inquiry_${id}` : id]);
   if (collection === 'conversations') await db.recursiveDelete(db.collection('conversations').doc(id).collection('messages'), writer);
   if (collection === 'customers') {
     (await crm.mergedInto(db, id)).forEach((doc) => writer.delete(doc.ref));
@@ -88,15 +90,11 @@ const removeLinked = async (collection, id) => {
       for (const doc of linked.docs) {
         if (name === 'conversations') await db.recursiveDelete(doc.ref);
         else writer.delete(doc.ref);
+        about.add(doc.id);
       }
     }
   }
-  if (['bookings', 'suppliers'].includes(collection)) {
-    for (const doc of (await db.collection('emails').where('relatedId', '==', id).get()).docs) {
-      writer.delete(doc.ref);
-      writer.delete(db.collection('emailContents').doc(doc.id));
-    }
-  }
+  if (['bookings', 'suppliers', 'customers', 'leads', 'inquiries'].includes(collection)) await eraseEmails(db, { relatedIds: about }, writer);
   if (collection === 'bookings') {
     (await db.collection('bookingServices').where('bookingId', '==', id).get()).docs.forEach((doc) => writer.delete(doc.ref));
     writer.delete(db.collection('bookingTravellers').doc(id));
