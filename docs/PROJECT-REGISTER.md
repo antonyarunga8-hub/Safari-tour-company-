@@ -1,6 +1,6 @@
 # Project register
 
-31 December 2026, for Phases 3, 4 and 5. **Production was never contacted, and nothing is deployed.** Pull request 3 was merged into `main` on 31 December 2026 (`bc04e4a`), with the owner's approval. Pull requests 4 and 5 are open.
+31 December 2026, for Phases 3, 4 and 5. **Production was never contacted, and nothing is deployed.** With the owner's approval, pull requests 3 (`bc04e4a`) and 4 (`1843c42`) were merged into `main` on 31 December 2026. GitHub shows the state of pull request 5.
 
 "Verified" means it passed automated tests against local emulators or on GitHub's computers. Outside services were replaced by stand-ins. Nothing here is proven on the live service.
 
@@ -12,7 +12,7 @@
 | 2 | [4](https://github.com/antonyarunga8-hub/Safari-tour-company-/pull/4) | `feat/phase-4-integrations` | Email, WhatsApp, sign-in, schedule, health checks |
 | 3 | [5](https://github.com/antonyarunga8-hub/Safari-tour-company-/pull/5) | `feat/phase-5-insight` | Visits, payment records, posting, reports |
 
-Each branch is built on the one before. Pull request 4 now points at `main`. After it is merged, point pull request 5 at `main` too. Merge only when the GitHub check on the latest commit is green. Merging does not deploy.
+Each branch is built on the one before. Pull request 5 points at `main`. Merge only when the GitHub check on the latest commit is green. Merging does not deploy.
 
 ## Completed and verified in tests
 
@@ -81,7 +81,7 @@ Merging each pull request. Blaze plan and budget alert. Outside accounts. Change
 
 ## What blocks deployment
 
-1. The approvals above, and pull requests 4 and 5 merged.
+1. The approvals above, and pull request 5 merged.
 2. The live Firestore, Storage and sign-in settings checked by you.
 3. Live data exported, current rules saved, backups switched on and one restore tried.
 4. A staging project, or an agreed quiet time. Without staging, the first deployment is the first live test.
