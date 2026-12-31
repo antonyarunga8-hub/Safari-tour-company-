@@ -87,7 +87,7 @@ test('email: a bounce becomes a task and stops further email to the address', as
   const bounced = await read('emails/q2');
   assert.deepEqual([bounced.state, bounced.reason], ['bounced', '550 (address) does not exist']);
   assert.equal((await read('tasks/email_problem_q2')).relatedId, 'b1');
-  assert.equal(await sendMail({ ...message, to: 'Guest@example.test' }, about('q3')), 'failed');
+  assert.equal(await sendMail({ ...message, to: 'Guest@example.test' }, about('q3')), 'blocked');
   assert.equal(sent.length, 1);
   assert.equal((await read('emails/q3')).state, 'dropped');
   await assert.rejects(run(integrations.emailAction, { action: 'allow', email: 'guest@example.test' }, 'sales'), /role|permission/i);
@@ -117,6 +117,38 @@ test('email: temporary failures are tried again and then reported', async () => 
   assert.deepEqual(await run(integrations.emailAction, { action: 'again', id: 'q7' }, 'sales'), { result: 'sent' });
   await assert.rejects(run(integrations.emailAction, { action: 'again', id: 'q7' }, 'sales'), /cannot be sent again/);
   await assert.rejects(run(integrations.emailAction, { action: 'again', id: 'q7' }, 'content'));
+});
+
+test('email: old news about a booking is not sent after newer news', async () => {
+  connectEmail();
+  sendgrid(503);
+  const later = Date.now() + 3600000;
+  const booking = (id, kind) => ({ id, kind, area: 'sales', relatedType: 'bookings', relatedId: 'b1' });
+  await db.doc('bookings/b1').set({ status: 'confirmed' });
+  assert.equal(await sendMail(message, booking('booking_b1_confirmed', 'booking_status')), 'queued');
+  await db.doc('bookings/b1').set({ status: 'cancelled' });
+  assert.equal(await sendMail(message, booking('booking_b1_cancelled', 'booking_status')), 'queued');
+  await db.doc('bookings/b2').set({ status: 'pending', quote: { status: 'sent', version: 2 } });
+  for (const version of [1, 2]) await sendMail(message, { ...booking(`quote_b2_${version}`, 'quote'), relatedId: 'b2' });
+  sendgrid();
+  assert.equal((await outbox.retryEmails(db, later)).sent, 2);
+  assert.deepEqual(sent.map((m) => m.customArgs.mailId).sort(), ['booking_b1_cancelled', 'quote_b2_2']);
+  const old = await read('emails/booking_b1_confirmed');
+  assert.deepEqual([old.state, /newer news/.test(old.reason)], ['failed', true]);
+  assert.equal(await read('emailContents/booking_b1_confirmed'), undefined);
+  await assert.rejects(run(integrations.emailAction, { action: 'again', id: 'quote_b2_1' }, 'sales'), /cannot be sent again/);
+});
+
+test('email: erasing a person also removes team alerts and emails to an older address', async () => {
+  connectEmail();
+  sendgrid(503);
+  await db.doc('customers/c9').set({ name: 'Ann', email: 'ann@example.test' });
+  await db.doc('leads/inquiry_i9').set({ customerId: 'c9', inquiryId: 'i9', title: 'Ann' });
+  const about9 = { area: 'staff', kind: 'team_alert', relatedType: 'leads', relatedId: 'inquiry_i9' };
+  await sendMail({ ...message, to: 'team@example.test' }, { ...about9, id: 'inquiry_i9_team' });
+  await sendMail({ ...message, to: 'an@example.test' }, { ...about9, area: 'sales', kind: 'inquiry_received', id: 'inquiry_i9' });
+  await run(eraseCustomer, { customerId: 'c9', confirmName: 'Ann' }, 'admin');
+  for (const name of ['emails', 'emailContents']) assert.equal((await db.collection(name).get()).size, 0, name);
 });
 
 test('email: reports without SendGrid\'s signature are refused', async () => {
@@ -172,6 +204,7 @@ test('WhatsApp: a lost answer is never repeated by itself', async () => {
   await care.retryMessages(db, Date.now() + 3600000);
   assert.equal(posts.length, 1);
   assert.equal((await reply()).delivery, 'unknown');
+  await assert.rejects(reply({ body: 'Other words' }), /already handled/, 'changed words are never shown as sent');
   assert.equal(posts.length, 1);
   meta(200, { messages: [{ id: 'wamid.Y' }] });
   const [{ id }] = await messages();
@@ -211,6 +244,9 @@ test('WhatsApp: after 24 hours only a template approved by us and by Meta', asyn
   await save({ metaName: 'trip_ready', metaLanguage: 'en' }, 'sales', id);
   await assert.rejects(save({ metaApproved: true }, 'sales', id), /Only a manager/);
   await save({ metaApproved: true }, 'manager', id);
+  await save({ metaName: 'another_template' }, 'sales', id);
+  assert.equal((await read(`messageTemplates/${id}`)).metaApproved, false, 'another template at Meta needs a new approval');
+  await save({ metaName: 'trip_ready', metaApproved: true }, 'manager', id);
   await assert.rejects(send({}), /Fill in "date"/);
   assert.equal((await send({ date: '{name}' })).delivery, 'accepted');
   assert.deepEqual(posts.at(-1).template.components[0].parameters.map((p) => p.text), ['Wa', '{name}']);

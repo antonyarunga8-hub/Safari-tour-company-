@@ -9,8 +9,8 @@ import { errorMessage, formatDateTime } from '../lib/format';
 import { RULES } from '../lib/options';
 
 const EMAILS = { reviewEmails: 'Review requests', digestEmails: 'Task emails', summaryEmails: 'Daily summary' };
-const emailText = (r) => Object.entries(EMAILS).filter(([key]) => r[key] && (r[key].sent || r[key].queued || r[key].failed || r[key].not_configured))
-  .map(([key, name]) => `${name}: ${[[r[key].sent, 'handed over'], [r[key].queued, 'waiting'], [r[key].failed, 'not accepted'], [r[key].not_configured, 'not sent, email is not connected']].filter(([n]) => n).map(([n, what]) => `${n} ${what}`).join(', ')}`).join('. ');
+const emailText = (r) => Object.entries(EMAILS).filter(([key]) => r[key] && (r[key].sent || r[key].queued || r[key].failed || r[key].blocked || r[key].not_configured))
+  .map(([key, name]) => `${name}: ${[[r[key].sent, 'handed over'], [r[key].queued, 'waiting'], [r[key].failed, 'not accepted'], [r[key].blocked, 'not sent, the address does not take our email'], [r[key].not_configured, 'not sent, email is not connected']].filter(([n]) => n).map(([n, what]) => `${n} ${what}`).join(', ')}`).join('. ');
 const ruleName = (key) => RULES[key]?.[0] || key;
 const days = (name, label, min, max) => ({ name, label, type: 'number', required: true, min, max, step: 1 });
 const FIELDS = [

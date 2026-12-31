@@ -134,7 +134,12 @@ const claimMessage = (ref, messageId, content) => db.runTransaction(async (tx) =
   const known = (await tx.get(messageRef)).data();
   // The same request again after a clear refusal is a new attempt. Anything else was already done.
   const refused = known && known.delivery === 'failed' && !known.waMessageId;
-  if (known && !refused) return { repeat: known.delivery };
+  if (known && !refused) {
+    // A lost answer can make staff change the text and press Send again. That is a new message, not a repeated one.
+    const words = (m) => JSON.stringify([m.body, m.template ? [m.template.name, m.template.language] : null]);
+    if (words(known) !== words(content)) refuse('Your earlier message was already handled. Look at the conversation, then write this one again.');
+    return { repeat: known.delivery };
+  }
   const attempts = refused ? known.attempts + 1 : 1;
   tx.set(messageRef, { direction: 'out', ...content, delivery: 'sending', attempts, waMessageId: null, sentAt: Timestamp.now(), triedAt: now(), createdAt: now() });
   return { attempts };

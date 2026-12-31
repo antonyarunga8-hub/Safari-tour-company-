@@ -97,7 +97,7 @@ test('rule review_emails: once per finished trip, and tried again after a failur
   await settings({ pausedRules: NAMES.filter((n) => n !== 'review_emails') });
   const send = sendgrid.send;
   sendgrid.send = async () => { throw Object.assign(new Error('down'), { code: 500 }); };
-  const counts = (over) => ({ sent: 0, queued: 0, failed: 0, not_configured: 0, ...over });
+  const counts = (over) => ({ sent: 0, queued: 0, failed: 0, blocked: 0, not_configured: 0, ...over });
   // Handed to the hourly retry, which is the only one that writes again.
   assert.deepEqual((await run()).reviewEmails, counts({ queued: 1 }));
   sendgrid.send = send;

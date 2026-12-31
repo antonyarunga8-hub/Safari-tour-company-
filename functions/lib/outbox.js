@@ -18,6 +18,8 @@ const STUCK_MS = 15 * 60000;
 /** A later report never moves an email back: reports arrive late, twice and out of order. */
 const RANK = { sending: 0, retry: 0, failed: 0, accepted: 1, deferred: 2, refused: 3, delivered: 4, bounced: 5, dropped: 5, complained: 6 };
 const PROBLEMS = ['refused', 'bounced', 'dropped', 'complained', 'failed'];
+/** The address does not take our email. Trying again would change nothing. */
+const FINAL = ['refused', 'bounced', 'dropped', 'complained'];
 const KINDS = {
   booking_received: 'the confirmation that we received a request', booking_status: 'the news about a booking', quote: 'a quote', booking_changed: 'a change to a trip',
   request_declined: 'our answer to a request', inquiry_received: 'the confirmation of a message', review_request: 'a request for a review',
@@ -61,7 +63,7 @@ const transmit = async (db, id, message, { attempts, retry }) => {
 /**
  * `id` names the reason for the email. The same id is never accepted twice, so a repeated event
  * cannot write to a customer twice. `retry: false`: the caller tries again itself.
- * Returns 'sent' (accepted by SendGrid), 'queued', 'failed' or 'not_configured'.
+ * Returns 'sent' (accepted by SendGrid), 'queued', 'failed', 'blocked' (this address does not take our email) or 'not_configured'.
  */
 const sendEmail = async (db, message, { id = null, kind, area = 'staff', relatedType = null, relatedId = null, retry = true }) => {
   if (!mail.configured()) return 'not_configured';
@@ -70,12 +72,12 @@ const sendEmail = async (db, message, { id = null, kind, area = 'staff', related
   const claim = await db.runTransaction(async (tx) => {
     const [current, block] = await tx.getAll(record, blockRef(db, message.to));
     const known = current.data();
-    if (known && known.state !== 'failed') return { result: { retry: 'queued', sending: 'queued', deferred: 'sent', accepted: 'sent', delivered: 'sent' }[known.state] || 'failed' };
+    if (known && known.state !== 'failed') return { result: { retry: 'queued', sending: 'queued', deferred: 'sent', accepted: 'sent', delivered: 'sent' }[known.state] || (FINAL.includes(known.state) ? 'blocked' : 'failed') };
     const attempts = 1;
     const base = { to: message.to, subject: message.subject, kind, area, relatedType, relatedId, retry, attempts, providerId: null, nextAttemptAt: null, createdAt: (known && known.createdAt) || now(), updatedAt: now() };
     if (block.exists) {
       tx.set(record, { ...base, state: 'dropped', attempts: 0, reason: 'This address refused an earlier email from us.' });
-      return { result: 'failed', blocked: base };
+      return { result: 'blocked', blocked: base };
     }
     tx.set(record, { ...base, state: 'sending', reason: '', claimedAt: at(Date.now()) });
     tx.set(content, { message: JSON.parse(JSON.stringify(message)), createdAt: now() });
@@ -83,6 +85,24 @@ const sendEmail = async (db, message, { id = null, kind, area = 'staff', related
   });
   if (claim.blocked) await reportProblem(db, key, claim.blocked);
   return claim.result || transmit(db, key, message, { attempts: claim.attempts, retry });
+};
+
+/**
+ * A waiting email can be overtaken: the trip was cancelled, or a newer quote went out. The customer
+ * must not read the old news afterwards.
+ */
+const isOutOfDate = async (db, tx, id, email) => {
+  if (email.relatedType !== 'bookings' || !email.relatedId || email.area !== 'sales') return false;
+  const booking = (await tx.get(db.collection('bookings').doc(email.relatedId))).data();
+  if (!booking) return false;
+  const status = booking.status || 'pending';
+  if (email.kind === 'booking_received') return status !== 'pending';
+  if (email.kind === 'booking_status') return id !== `booking_${email.relatedId}_${status}`;
+  if (email.kind === 'quote') return Boolean(booking.quote) && (status !== 'pending' || booking.quote.status !== 'sent' || id !== `quote_${email.relatedId}_${booking.quote.version}`);
+  if (!['booking_changed', 'request_declined'].includes(email.kind)) return false;
+  if (!['pending', 'confirmed'].includes(status)) return true;
+  const others = (await tx.get(db.collection('emails').where('relatedId', '==', email.relatedId))).docs;
+  return others.some((d) => d.id !== id && ['booking_changed', 'request_declined'].includes(d.data().kind) && d.data().createdAt.toMillis() > email.createdAt.toMillis());
 };
 
 /** One more attempt. Only one caller can claim it. */
@@ -97,6 +117,11 @@ const sendAgain = async (db, id, { nowMs = Date.now(), manual = false } = {}) =>
     if (!due && !stuck && !(manual && email.state === 'failed')) return null;
     if (!text.exists) {
       tx.update(record, { state: 'failed', nextAttemptAt: null, reason: 'The text is no longer kept. Send it again from the booking or customer.', updatedAt: now() });
+      return null;
+    }
+    if (await isOutOfDate(db, tx, id, email)) {
+      tx.update(record, { state: 'failed', nextAttemptAt: null, reason: 'Not sent: there is newer news about this booking.', updatedAt: now() });
+      tx.delete(content);
       return null;
     }
     const attempts = manual ? 1 : email.attempts + 1;
@@ -150,18 +175,17 @@ const applyReport = async (db, event) => {
   return true;
 };
 
-/** Removes what we kept about emails to these addresses. */
-const eraseEmails = async (db, addresses, writer) => {
-  let removed = 0;
+/** Removes what we kept about emails to these addresses, and about these records: an alert to the team names the customer too. */
+const eraseEmails = async (db, { addresses = [], relatedIds = [] }, writer) => {
+  const found = new Set();
+  const collect = async (field, value) => (await db.collection('emails').where(field, '==', value).get()).docs.forEach((d) => found.add(d.id));
   for (const address of addresses) {
-    for (const doc of (await db.collection('emails').where('to', '==', address).get()).docs) {
-      writer.delete(doc.ref);
-      writer.delete(refs(db, doc.id).content);
-      removed++;
-    }
+    await collect('to', address);
     writer.delete(blockRef(db, address));
   }
-  return removed;
+  for (const id of relatedIds) await collect('relatedId', id);
+  for (const id of found) Object.values(refs(db, id)).forEach((ref) => writer.delete(ref));
+  return found.size;
 };
 
 module.exports = { sendEmail, sendAgain, retryEmails, applyReport, eraseEmails, stateOf, blockRef, RANK, WAIT_MINUTES };

@@ -98,7 +98,7 @@ export function SupplierHistory({ supplier }) {
   };
   return (
     <Section title="Contact and status history" action={<span className="flex flex-wrap gap-2"><Button onClick={() => setDialog('contact')}>Record a contact</Button><Button onClick={() => setDialog('note')}>Add note</Button><Button onClick={() => setDialog('information')}>Ask for information</Button></span>}>
-      {ask && <p className={`p-3 rounded-xl border ${ask.status === 'open' ? 'bg-amber-50 border-amber-200' : 'bg-stone-50 border-stone-200'}`}>{ask.status === 'open' ? `Waiting for an answer since ${formatDateTime(ask.askedAt)}.` : `Answered ${formatDateTime(ask.answeredAt)}.`} {ask.status === 'open' && ask.email !== 'sent' && 'The request was not emailed, so send the link yourself.'}</p>}
+      {ask && <p className={`p-3 rounded-xl border ${ask.status === 'open' ? 'bg-amber-50 border-amber-200' : 'bg-stone-50 border-stone-200'}`}>{ask.status === 'open' ? `Waiting for an answer since ${formatDateTime(ask.askedAt)}.` : `Answered ${formatDateTime(ask.answeredAt)}.`} {ask.status === 'open' && ask.email !== 'sent' && (['not_configured', 'no_address', undefined].includes(ask.email) ? 'The request was not emailed, so send the link yourself.' : 'The email did not go out at once. See below what happened to it before you send the link yourself.')}</p>}
       {link && <label className="block text-xs font-bold">Private link for this supplier<input readOnly className={`${inputClass} mt-1`} value={link} onFocus={(e) => e.target.select()} /></label>}
       <EmailLog relatedId={supplier.id} area="suppliers" />
       <Results state={events} count={events.data.length} empty="Nothing recorded yet.">

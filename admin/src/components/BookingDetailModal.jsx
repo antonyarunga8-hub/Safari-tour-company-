@@ -19,7 +19,7 @@ const ACTIONS = {
   cancelled: { label: 'Cancel booking', variant: 'danger', done: 'Booking cancelled.' },
 };
 const ROOMS = { luxury: 'Luxury safari tented camp', lodge: 'Premium safari lodge', 'mid-range': 'Classic mid-range lodge' };
-const EMAIL_STATUS = { sent: 'Handed to the email service', queued: 'Waiting to be tried again', failed: 'Not accepted by the email service', not_configured: 'Not sent (email is not set up)', no_address: 'Not sent (no address)' };
+const EMAIL_STATUS = { sent: 'Handed to the email service', queued: 'Waiting to be tried again', failed: 'Not accepted by the email service', blocked: 'Not sent: this address does not take our email', not_configured: 'Not sent (email is not set up)', no_address: 'Not sent (no address)' };
 const HISTORY = {
   received: 'Request received', quote_sent: 'Quote sent', quote_accepted: 'Quote accepted', quote_declined: 'Quote declined', changed: 'Details changed', change_asked: 'Customer asked for a change', cancel_asked: 'Customer asked to cancel',
   request_declined: 'Request declined', confirmed: 'Confirmed', completed: 'Completed', cancelled: 'Cancelled',
