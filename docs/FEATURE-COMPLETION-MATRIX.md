@@ -14,7 +14,7 @@
 | Customer account | Complete. Google sign-in not tested live | `public.spec.js` |
 | Contact, newsletter, partner application, partner documents | Complete | `public.spec.js`, `operations.spec.js` |
 | Search and sharing previews | Complete. Real social networks not tested | `platform.test.js` |
-| Online payment | Not built, by design. See [PAYMENTS-ARCHITECTURE.md](PAYMENTS-ARCHITECTURE.md) | |
+| Online payment | Groundwork only, no provider. See [PAYMENTS-ARCHITECTURE.md](PAYMENTS-ARCHITECTURE.md) | |
 
 ## Bookings and customers
 
@@ -49,10 +49,11 @@
 | Briefs, reviewer, deadlines, dependencies, approval, versions | Complete |
 | Department functions and workload | Complete. Every function is empty until you assign people |
 | Campaign and channel results | Complete for leads and bookings. Reach and engagement are entered by hand |
-| Posting to social networks | Not built. Staff post and record the address |
+| Posting to social networks | Facebook: blocked until a Page is connected, tested with a stand-in. Others: not built. Posting by hand works |
 | Email campaigns | Partly. Items can be planned and addresses exported. Bulk sending is not built |
 | Tasks, notifications, reports, activity log | Complete |
 | 16 automation rules with pause, retry and record | Complete in tests. The live clock has never fired |
 | Seven roles plus administrator | Complete. Allowed and refused access tested |
 | Email | Blocked until SendGrid is connected. Every send reports `not_configured` |
-| Visitor analytics | Not built. Campaign links are counted from our own requests |
+| Visit counting with permission | Complete in tests, switched off |
+| Payment records, refunds, statement comparison | Complete in tests, switched off. Moves no money |

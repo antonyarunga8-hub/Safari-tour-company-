@@ -30,6 +30,9 @@ export const SUPPLIER_CHECKS = {
 };
 export const SERVICE_STATUS = { requested: 'Requested', confirmed: 'Confirmed', declined: 'Declined', cancelled: 'Cancelled' };
 export const CHANNELS = { instagram: 'Instagram', facebook: 'Facebook', linkedin: 'LinkedIn', tiktok: 'TikTok', youtube: 'YouTube', x: 'X', whatsapp: 'WhatsApp', email: 'Email', website: 'Website' };
+/** The same names as functions/visits.js counts. */
+export const VISIT_PAGES = { home: 'Home', packages: 'Safaris', 'package-detail': 'One safari', destinations: 'Destinations', destination: 'One destination', gallery: 'Gallery', reviews: 'Reviews', about: 'About us', contact: 'Contact', faq: 'Questions', partners: 'Partners', page: 'Other pages' };
+export const VISIT_SOURCES = { direct: 'Typed the address, or not known', google: 'Google', bing: 'Bing', duckduckgo: 'DuckDuckGo', yahoo: 'Yahoo', other_site: 'Another website' };
 export const OBJECTIVES = { awareness: 'Awareness', leads: 'Leads', bookings: 'Bookings', retention: 'Past customers', partners: 'Partners' };
 export const CAMPAIGN_STATUS = { planned: 'Planned', active: 'Active', completed: 'Completed', cancelled: 'Cancelled' };
 export const CONTENT_STATUS = { draft: 'Draft', in_review: 'In review', changes_requested: 'Changes requested', approved: 'Approved', published: 'Published', cancelled: 'Cancelled' };
@@ -69,6 +72,10 @@ export const DRAFT_STATE = { draft: 'Draft', in_review: 'Waiting for review', ch
 export const REQUEST_STATUS = { open: 'Waiting for our answer', approved: 'Agreed', declined: 'Declined', closed: 'Closed' };
 export const QUOTE_STATUS = { sent: 'Sent', accepted: 'Accepted', declined: 'Declined', replaced: 'Out of date' };
 export const ACCEPTED_BY = { phone: 'By phone', email: 'By email', whatsapp: 'On WhatsApp', in_person: 'In person' };
+export const PAY_METHODS = { bank: 'Bank transfer', mpesa: 'M-Pesa', card_terminal: 'Card terminal', cash: 'Cash', cheque: 'Cheque', other: 'Other' };
+export const CURRENCIES = { USD: 'USD', KES: 'KES', EUR: 'EUR', GBP: 'GBP' };
+export const PAYMENT_STATUS = { recorded: 'Recorded', void: 'Corrected' };
+export const REFUND_STATUS = { requested: 'Waiting for a manager', approved: 'Approved, not sent yet', declined: 'Declined', paid: 'Sent' };
 /** What is known about an email, in the words staff see. The server keeps the same states (functions/lib/outbox.js). */
 export const EMAIL_STATES = {
   sending: ['Being sent', 'We are handing it to the email service now.'],

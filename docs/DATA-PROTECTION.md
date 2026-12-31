@@ -11,6 +11,8 @@ These are working notes, not legal advice. **Nothing here says the business comp
 | Messages and contact notes | `conversations`, `interactions` | Sales, managers, administrators |
 | Supplier contacts and licences | `suppliers`, `supplierDocuments`, Storage | Supplier team, managers, administrators. Sales and operations: not the documents |
 | Newsletter addresses | `newsletterSubscribers` | Marketing |
+| Payments and refunds written down by staff: amount, date, bank or M-Pesa reference, reason | `payments`, `refunds` | Sales, managers, administrators |
+| Website visits, as daily totals without anything about a person | `visitStats` | Marketing, managers, administrators |
 | Record of each automatic email: address, subject, result. The text only until it is accepted, 14 days at most | `emails`, `emailContents` | Sales and operations, or the supplier team; managers, administrators. The text: nobody |
 | Accounts | Firebase Authentication, `users` | That person, administrators |
 | Tasks and notices about a person | `tasks`, `notifications` | The team the task belongs to |
@@ -23,6 +25,8 @@ These are working notes, not legal advice. **Nothing here says the business comp
 - Marketing sees totals and newsletter addresses, never customer records.
 - Exports need a reason and are logged. Only managers and administrators export customers and bookings, which include contact details. Sales can export leads, which hold names only.
 - **Erase on request** removes a person's profile, profiles merged into it, leads, messages, inquiries, notes, tasks, email records, traveller details and newsletter address. Reviews stay under the name "Traveller", so check their text yourself. Closed bookings stay for the accounts without a name or contact details.
+- Payment and refund records stay for the accounts after an erasure, without notes and reasons. The bank reference stays, and may contain a name if staff typed one.
+- Website visits are counted only when an administrator switched it on and the visitor agreed. See [VISITOR-COUNTING.md](VISITOR-COUNTING.md).
 - An optional monthly task lists inactive profiles. No period is set, and nothing is erased automatically.
 - Marketing agreement is recorded per customer.
 - Private links hold a long random key after `#`, so it is not sent to server logs. Anyone who gets the link can open the page. Staff can replace a customer's link, which ends the old one. Links do not end by themselves. Traveller details are no longer shown there once the trip starts.

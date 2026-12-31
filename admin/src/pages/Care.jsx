@@ -132,7 +132,7 @@ function Templates({ templates }) {
               <p className="text-xs text-stone-600">{TEMPLATE_CHANNELS[t.channel]} · {TEMPLATE_CATEGORIES[t.category]}</p>
               <p className="text-sm whitespace-pre-line">{t.body}</p>
               {can('manager') && <Button disabled={busy} aria-label={`${t.approved ? 'Withdraw approval' : 'Approve'}: ${t.name}`} onClick={() => run(() => saveRecord('messageTemplates', { approved: !t.approved }, t.id), t.approved ? 'Approval withdrawn.' : 'Template approved. The team can use it now.')}>{t.approved ? 'Withdraw approval' : 'Approve'}</Button>}
-              {can('manager') && t.channel === 'whatsapp' && t.metaName && t.metaLanguage && <Button className="ml-2" disabled={busy} aria-label={`${t.metaApproved ? 'Not approved by Meta any more' : 'Approved by Meta'}: ${t.name}`} onClick={() => run(() => saveRecord('messageTemplates', { metaApproved: !t.metaApproved }, t.id), t.metaApproved ? 'Saved. It cannot be sent from here now.' : 'Saved. It can be sent from here once WhatsApp is connected.')}>{t.metaApproved ? 'Not approved by Meta any more' : 'Meta approved these words'}</Button>}
+              {can('manager') && t.channel === 'whatsapp' && t.metaName && t.metaLanguage && <Button className="ml-2" disabled={busy} aria-label={`${t.metaApproved ? 'Not approved by Meta any more' : 'Meta approved these words'}: ${t.name}`} onClick={() => run(() => saveRecord('messageTemplates', { metaApproved: !t.metaApproved }, t.id), t.metaApproved ? 'Saved. It cannot be sent from here now.' : 'Saved. It can be sent from here once WhatsApp is connected.')}>{t.metaApproved ? 'Not approved by Meta any more' : 'Meta approved these words'}</Button>}
             </Panel>
           ))}
         </div>

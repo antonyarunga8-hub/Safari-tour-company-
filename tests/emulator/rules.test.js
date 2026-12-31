@@ -243,6 +243,23 @@ test('emails: each team sees its own, and nobody sees their text', async () => {
   await assertFails(setDoc(doc(boss, 'emails/x'), { state: 'delivered' }));
 });
 
+test('visits, payments and refunds: only their team reads them, and no browser writes them', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    for (const name of ['visitStats', 'payments', 'refunds', 'paymentEvents']) await setDoc(doc(db, `${name}/x`), { a: 1 });
+    for (const name of ['finance', 'social']) await setDoc(doc(db, `settings/${name}`), { on: false });
+  });
+  const sees = async (role, paths) => { for (const path of paths) await assertSucceeds(getDoc(doc(as(role).firestore(), path))); };
+  const closed = async (db, paths) => { for (const path of paths) await assertFails(getDoc(doc(db, path))); };
+  await sees('marketing', ['visitStats/x', 'settings/social', 'settings/finance']);
+  await sees('sales', ['payments/x', 'refunds/x']);
+  await sees('manager', ['visitStats/x', 'payments/x', 'refunds/x']);
+  await closed(as('marketing').firestore(), ['payments/x', 'refunds/x', 'paymentEvents/x']);
+  await closed(as('sales').firestore(), ['visitStats/x', 'paymentEvents/x']);
+  for (const db of [guest, alice]) await closed(db, ['visitStats/x', 'payments/x', 'refunds/x', 'settings/finance', 'settings/social']);
+  for (const path of ['visitStats/x', 'payments/x', 'refunds/x', 'paymentEvents/x', 'settings/finance', 'settings/social']) await assertFails(setDoc(doc(boss, path), { records: true }));
+});
+
 test('private link keys are closed to everyone', async () => {
   for (const db of [guest, alice, boss, as('manager').firestore()]) {
     await assertFails(getDoc(doc(db, 'accessKeys/booking_b1')));

@@ -198,25 +198,6 @@ exports.importStarter = onCall(guarded('importStarter', async (request) => {
   return { added, skipped: records.length - added };
 }));
 
-/** Website leads per campaign, as totals only: marketing staff do not see customer details. */
-exports.campaignReport = onCall(guarded('campaignReport', async (request) => {
-  requireStaff(request, 'marketing');
-  const [report, channels] = [{}, {}];
-  const count = (group, key, { stage, valueUsd }) => {
-    const row = group[key] = group[key] || { leads: 0, won: 0, wonUsd: 0 };
-    row.leads++;
-    if (stage !== 'won') return;
-    row.won++;
-    row.wonUsd += valueUsd || 0;
-  };
-  for (const doc of (await db.collection('leads').get()).docs) {
-    const lead = doc.data();
-    if (lead.campaign) count(report, lead.campaign, lead);
-    if (lead.channel) count(channels, lead.channel, lead);
-  }
-  return { report, channels };
-}));
-
 // ---------------------------------------------------------------- Automation
 
 // Every hour: publishes scheduled website content, and once a day, at the hour chosen on the

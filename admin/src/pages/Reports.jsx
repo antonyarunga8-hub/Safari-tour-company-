@@ -1,26 +1,16 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { collection, query, where } from 'firebase/firestore';
+import { db } from '../firebase';
 import { options, useStaffNames } from '../components/records';
-import { Button, Panel, Results, inputClass } from '../components/ui';
-import { useData, useSorted } from '../hooks/useData';
-import { addDays, downloadCsv, millis, money, today } from '../lib/format';
-import { AREAS, CONTENT_STATUS, LEAD_SOURCES, LEAD_STAGES, SUPPLIER_STATUS } from '../lib/options';
+import Report, { share } from '../components/Report';
+import { Alert, Panel, Results, inputClass } from '../components/ui';
+import VisitReports, { useVisits } from '../components/VisitReports';
+import { useData, useLive, useSorted } from '../hooks/useData';
+import { campaignReport } from '../lib/api';
+import { addDays, errorMessage, millis, money, today } from '../lib/format';
+import { AREAS, CONTENT_STATUS, EMAIL_KINDS, LEAD_SOURCES, LEAD_STAGES, SUPPLIER_STATUS } from '../lib/options';
 
-const share = (part, whole) => (whole ? `${Math.round((part / whole) * 100)}%` : 'No data');
 const group = (rows, key) => rows.reduce((map, r) => { const k = key(r) || 'none'; (map[k] = map[k] || []).push(r); return map; }, {});
-
-/** A plain table is readable by everyone and can be downloaded as it is. */
-function Report({ title, note, head, rows }) {
-  return (
-    <Panel className="p-5 space-y-3 min-w-0">
-      <div className="flex items-center justify-between gap-3"><h2 className="font-bold">{title}</h2><Button disabled={!rows.length} aria-label={`Download ${title}`} onClick={() => downloadCsv(title.toLowerCase().replace(/ /g, '-'), head, rows)}>Download</Button></div>
-      {note && <p className="text-xs text-stone-700">{note}</p>}
-      {rows.length ? (
-        <div className="overflow-x-auto" tabIndex={0} role="group" aria-label={title}><table className="w-full text-sm text-left"><thead className="text-xs text-stone-700"><tr>{head.map((h) => <th key={h} scope="col" className="py-2 pr-4">{h}</th>)}</tr></thead>
-          <tbody className="divide-y divide-stone-200">{rows.map((r) => <tr key={r[0]}>{r.map((c, i) => <td key={i} className={`py-2 pr-4 ${i ? '' : 'font-semibold'}`}>{c}</td>)}</tr>)}</tbody></table></div>
-      ) : <p className="text-sm text-stone-600">Nothing in this period.</p>}
-    </Panel>
-  );
-}
 
 export default function Reports() {
   const { bookings, conversations, tasks } = useData();
@@ -30,6 +20,17 @@ export default function Reports() {
   const nameOf = useStaffNames();
   const [from, setFrom] = useState(addDays(today(), -90));
   const [to, setTo] = useState(today());
+  const visits = useVisits(from, to);
+  const [requests, setRequests] = useState(null);
+  const [problem, setProblem] = useState('');
+  useEffect(() => {
+    let current = true;
+    setRequests(null);
+    campaignReport({ from, to }).then((r) => { if (current) { setRequests(r.channels); setProblem(''); } }, (e) => current && setProblem(errorMessage(e)));
+    return () => { current = false; };
+  }, [from, to]);
+  const emailSource = useMemo(() => query(collection(db, 'emails'), where('createdAt', '>=', new Date(`${from}T00:00:00+03:00`))), [from]);
+  const emails = useLive(emailSource);
   const within = (value) => { const day = new Date(millis(value) + 3 * 3600000).toISOString().slice(0, 10); return day >= from && day <= to; };
   const newLeads = leads.data.filter((l) => within(l.createdAt));
   const asked = bookings.data.filter((b) => within(b.createdAt));
@@ -60,7 +61,12 @@ export default function Reports() {
           <Report title="Customer care now" head={['Conversations', 'Number']} rows={[['Waiting for us', conversations.data.filter((c) => c.status === 'waiting_staff').length], ['Waiting for the customer', conversations.data.filter((c) => c.status === 'waiting_customer').length], ['With a manager', conversations.data.filter((c) => c.escalated && c.status !== 'resolved').length], ['Resolved', conversations.data.filter((c) => c.status === 'resolved').length]]} />
           <Report title="Open tasks by team" head={['Team', 'Open', 'Late', 'Not assigned']} rows={options(AREAS).map(([a, name]) => { const r = open.filter((t) => t.area === a); return [name, r.length, r.filter((t) => t.dueDate && t.dueDate < today()).length, r.filter((t) => !t.assigneeUid).length]; })} />
           <Report title="Suppliers now" head={['Status', 'Suppliers']} rows={options(SUPPLIER_STATUS).map(([s, name]) => [name, suppliers.data.filter((x) => x.status === s).length])} />
+          <Report title="Emails" note="Only a delivery report counts as delivered. An email without a report may or may not have arrived." head={['Email', 'Written', 'Delivered', 'No report yet', 'Did not arrive or not sent']}
+            rows={options(group(emails.data.filter((e) => within(e.createdAt)), (e) => e.kind)).map(([kind, r]) => { const is = (...states) => r.filter((e) => states.includes(e.state)).length; return [EMAIL_KINDS[kind] || kind, r.length, is('delivered'), is('accepted', 'sending', 'retry', 'deferred'), is('failed', 'refused', 'bounced', 'dropped', 'complained')]; })} />
           <Report title="Marketing content" note="Planned for the period." head={['Status', 'Items']} rows={planned.length ? options(CONTENT_STATUS).map(([s, name]) => [name, planned.filter((i) => i.status === s).length]) : []} />
+          <h2 className="text-lg font-bold xl:col-span-2 mt-2">Website visitors</h2>
+          {problem && <Alert>{problem}</Alert>}
+          <VisitReports visits={visits} requests={requests} />
         </div>
       </Results>
     </div>

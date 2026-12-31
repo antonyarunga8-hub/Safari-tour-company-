@@ -43,7 +43,7 @@ On phones, package names overlapped in the portal table. That was found by looki
 ## Not tested
 
 - Anything on the live Firebase project, including Google sign-in and all email
-- The GitHub deployment workflow, which has never run
+- The current GitHub deployment workflow, which is started by hand and has never run. An older automatic version ran 16 times from August to 20 December 2026 and failed every time
 - WhatsApp and email delivery, and the hourly schedule
 - Safari, Firefox and real phones
 - Screen readers, and text contrast over photos, which the scanner cannot judge

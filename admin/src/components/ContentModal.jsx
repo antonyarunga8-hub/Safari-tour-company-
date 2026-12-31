@@ -1,11 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '../hooks/useAuth';
-import { saveRecord } from '../lib/api';
+import { integrationStatus, publishSocial, saveRecord } from '../lib/api';
+import { useSetting } from '../hooks/useData';
 import { formatDateTime } from '../lib/format';
 import { CHANNELS, CONTENT_STATUS, METRICS, STEPS } from '../lib/options';
 import { AskModal, RecordModal, Section, options, useStaffNames } from './records';
 import { Versions } from './Publishing';
-import { Button, StatusBadge, useFeedback } from './ui';
+import { Alert, Button, StatusBadge, useFeedback } from './ui';
 
 const SITE = 'https://safari-tour-701eb.web.app';
 /** Tagged so that requests from this post are counted for its campaign. */
@@ -42,11 +43,35 @@ const fields = (campaigns, items, id) => [
 const ASK = {
   changes_requested: { title: 'Ask for changes', button: 'Send back', fields: [{ name: 'reviewNote', label: 'What needs to change?', type: 'textarea', required: true, maxLength: 1000 }] },
   published: {
-    title: 'Mark as published', button: 'Mark published', message: 'Post it on the channel first. This portal does not post to social networks itself.',
+    title: 'Mark as published', button: 'Mark published', message: 'Post it on the channel first.',
     fields: [{ name: 'publishedUrl', label: 'Address of the live post', type: 'url', hint: 'Starts with https://. Needed for social posts and web pages.' }, { name: 'publishedNote', label: 'Where it was sent', maxLength: 300, hint: 'For WhatsApp and email, for example "WhatsApp status" or "Newsletter, 120 addresses".' }],
   },
 };
 const LABELS = { in_review: 'Send for review', approved: 'Approve', changes_requested: 'Ask for changes', published: 'Mark as published', draft: 'Back to draft', cancelled: 'Cancel item' };
+
+/** Only for a connected channel that an administrator switched on. Everything else stays as it was. */
+function PostNow({ item }) {
+  const { run, confirm, busy } = useFeedback();
+  const social = useSetting('social');
+  const [connected, setConnected] = useState(false);
+  const state = item.posting?.state;
+  const wanted = social?.posting && item.channel === 'facebook';
+  useEffect(() => { if (wanted) integrationStatus().then((s) => setConnected(s.facebook), () => {}); }, [wanted]);
+  const unclear = ['sending', 'unknown'].includes(state);
+  const post = async () => {
+    const { result, reason } = await publishSocial({ id: item.id, ...(unclear ? { notPosted: true } : {}) });
+    if (result !== 'posted') throw Object.assign(new Error(reason || 'Facebook gave no clear answer. Look on the Page before you post again.'), { code: 'failed-precondition' });
+  };
+  return (
+    <>
+      {unclear && <Alert>Facebook gave no clear answer. Look on the Page. If the post is there, press "Mark as published" and add its address.</Alert>}
+      {state === 'refused' && <Alert>Not posted. {item.posting.reason}</Alert>}
+      {wanted && connected && <Button variant="primary" disabled={busy} onClick={() => confirm({
+        title: unclear ? 'Is it really not on the Page?' : 'Post to Facebook now?', message: `"${item.title}" becomes public on your Facebook Page at once.`, button: 'Post now', variant: 'primary', success: 'Posted. Its address was saved.', action: post,
+      })}>{unclear ? 'It is not there, post again' : 'Post to Facebook'}</Button>}
+    </>
+  );
+}
 
 export default function ContentModal({ item, items, campaigns, defaults, onClose, onSaved }) {
   const { run, busy } = useFeedback();
@@ -69,6 +94,7 @@ export default function ContentModal({ item, items, campaigns, defaults, onClose
             {item.reviewNote && item.status === 'changes_requested' && <p className="p-3 rounded-xl bg-amber-50 border border-amber-200"><strong>Changes requested:</strong> {item.reviewNote}</p>}
             {item.approvedBy && <p className="text-xs text-stone-700">Approved by {nameOf(item.approvedBy)}, {formatDateTime(item.approvedAt)}. Changing the text, photo, link or channel needs a new approval.</p>}
             {published && <p className="text-xs text-stone-700">Published by {nameOf(item.publishedBy)}, {formatDateTime(item.publishedAt)}. {item.publishedUrl ? <a className="underline text-safari-800" href={item.publishedUrl} target="_blank" rel="noopener noreferrer">Open the post</a> : item.publishedNote}</p>}
+            {item.status === 'approved' && canApprove && <PostNow item={item} />}
             {['approved', 'published'].includes(item.status) && <Button onClick={copy}>Copy text and link</Button>}
           </div>
         )}>

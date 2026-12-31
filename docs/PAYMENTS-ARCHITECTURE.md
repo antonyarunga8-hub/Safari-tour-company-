@@ -1,37 +1,54 @@
-# Payment architecture (design only)
+# Payments
 
-**No payment code exists. The website takes no money and never says it did.** This page describes how to add a provider once the owner chooses one and approves the work.
+**The website takes no money, and this system moves none.** Two parts exist: records that staff keep of money handled elsewhere, and tested groundwork for an online provider. No provider is connected.
 
-## Decisions for the owner
+## 1. Payment records: built, switched off
 
-1. Provider: one that serves a Kenyan business, pays out to your bank, and supports the methods your guests use (cards, M-Pesa). Compare current fees yourself; none are quoted here because they change.
-2. Deposit or full amount, when the balance is due, and in which currency.
-3. Refund rules. The website already promises free cancellation up to 30 days before travel, so refunds must honour that.
+An administrator switches them on under Settings, "Payment records". Agree with your accountant first.
 
-## Flow
+| Step | Who | What the server checks |
+|---|---|---|
+| Record money received | Sales | Amount, method, date not in the future. One reference counts once per method |
+| Correct a wrong entry | Manager | A reason. The entry stays visible. Refused when the money was already refunded or promised back |
+| Ask for a refund | Sales | Never more than was received, less what was returned or promised |
+| Approve or decline | Another manager | Nobody approves their own request, except an administrator |
+| Record a refund as sent | Manager | Needs an approved refund. **You send the money yourself** |
+| Compare with a statement | Manager | Shows what matches, differs or is missing. Changes nothing, and does not keep the lines |
 
-1. Staff send a quote or confirm a booking. The price is already set by the server.
-2. The customer presses "Pay" on their private trip page.
-3. A Cloud Function creates a payment with the provider, using the amount stored on the booking. The browser never sends an amount.
-4. The customer pays on the provider's own page. Card details never reach our site or database.
-5. The provider calls a webhook. Only a call with a valid signature can mark a payment as received. The customer's return to our site proves nothing.
+The balance of a booking is always worked out from the records. A payment never confirms a trip. Cancelling a paid trip creates a task to decide about a refund; no amount is suggested, because your cancellation terms decide it. A booking with payment records cannot be deleted. Every step is in the activity log.
+
+Trips are priced in US dollars. For another currency, staff enter the dollar value that was agreed. The system does not convert.
+
+## 2. Online payment: groundwork only
+
+`functions/lib/onlinePayments.js` holds the rules that are the same for every provider, tested without one:
+
+- a repeated report changes nothing;
+- a report about an unknown payment is never accepted;
+- another amount or currency waits for a person;
+- a late "failed" cannot undo money that arrived.
+
+The list of providers is empty. No page offers payment, and no web address accepts payment reports.
+
+### Your decisions
+
+1. The provider: one that serves a Kenyan business, pays out to your bank and supports what your guests use (cards, M-Pesa). Compare current fees yourself.
+2. Deposit or full amount, when the balance is due, and the currency.
+3. Refund rules. The website promises free cancellation up to 30 days before travel.
+
+### What must be built once you choose
+
+1. An adapter that creates a checkout and checks the provider's signature. The amount comes from the booking on the server, never from the browser. Card details stay on the provider's page.
+2. A signed web address for reports, and a "Pay" button on the private trip page behind its own switch.
+3. A daily comparison with the provider's list.
+4. Tests in the provider's test mode, on a separate Firebase project: success, failure, abandoned, repeated, wrong signature, wrong amount, full and part refund, dispute, provider down.
+
+Keys belong in Secret Manager. Test and live keys never share a project.
 
 ## Records
 
-`payments/{provider_reference}`: bookingId, customerId, kind (deposit, balance, refund), amount, currency, status (created, pending, succeeded, failed, refunded, disputed), provider, providerReference, createdAt, updatedAt.
-`paymentEvents/{provider_event_id}`: the event, stored before it is processed. The id makes a repeated event harmless.
+`payments`: bookingId, amount, currency, amountUsd, method, reference, receivedOn, status (`recorded`, `void`; later also `pending`, `failed`, `mismatch`).
+`refunds`: bookingId, amountUsd, reason, status (`requested`, `approved`, `declined`, `paid`), who asked, decided and paid.
+`paymentEvents`: provider reports already handled. Empty until a provider exists.
 
-Both are written only by functions. Sales may read them. The booking gets `amountPaid` and `balanceDue`, always recalculated from `payments`.
-
-## Rules
-
-- One idempotency key per attempt, so a double click cannot charge twice.
-- Payment and booking status stay separate. A payment never confirms a trip by itself.
-- Refunds need an administrator or manager, a reason and an activity log entry. The amount cannot exceed what was paid.
-- A daily job compares our records with the provider's list and creates a task for every difference.
-- Keys live in Secret Manager. Test and live keys are kept in separate projects.
-- The feature has one switch, off by default.
-
-## Tests before going live
-
-Success, failure, abandoned payment, repeated webhook, wrong signature, wrong amount, refund, partial refund, dispute, and the provider being down. All in the provider's test mode, on a separate Firebase project.
+Written only by functions. Sales and managers read the first two. Nobody reads the third in a browser.

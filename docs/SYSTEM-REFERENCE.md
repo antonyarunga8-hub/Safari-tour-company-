@@ -42,7 +42,7 @@ Administrators open everything. Managers open everything except Automation, Acti
 | Dashboard, Tasks, Notifications, Team | `#dashboard`, `#tasks`, `#notifications`, `#team` | All staff |
 | Reports | `#reports` | Manager |
 | Bookings and quotes | `#bookings` | Sales. Operations may read and add trip information |
-| Email delivery | `#emails` | Manager |
+| Email delivery, Payment records | `#emails`, `#payments` | Manager |
 | Inquiries, Leads, Customers, WhatsApp care | `#inquiries`, `#leads`, `#customers`, `#care` | Sales |
 | Suppliers | `#suppliers` | Suppliers. Sales and operations read |
 | Packages, Destinations, Pages, Gallery, Questions, Team profiles, Offers, Publishing, Reviews | `#packages` and so on | Content |
@@ -61,6 +61,9 @@ The role is in the signed-in person's token (`admin`, `roles`). Hiding a page is
 | Merge customers, export customers, approve templates | Manager |
 | Export leads | Sales, manager |
 | Export bookings | Manager |
+| Record a payment, ask for a refund | Sales, manager |
+| Correct a payment, decide a refund, compare a statement | Manager |
+| Post approved content to Facebook | Marketing lead, manager |
 | Export newsletter addresses | Marketing lead, manager by role. The button is on the Settings page, so today only administrators see it |
 | Approve marketing content | Marketing lead, manager |
 | Publish website content | Content. Only managers when approval is switched on |
@@ -83,12 +86,15 @@ The role is in the signed-in person's token (`admin`, `roles`). Hiding a page is
 | `supplierDocuments`, `supplierEvents` | Papers and history | Suppliers |
 | `campaigns`, `contentItems` | Marketing | Marketing |
 | `newsletterSubscribers` | Newsletter addresses | Marketing |
+| `visitStats` | Daily visit totals | Marketing |
+| `payments`, `refunds` | Money handled outside the system, as recorded by staff | Sales |
+| `paymentEvents` | Reports of a future payment provider. Empty | Nobody |
 | `tasks` | Work | The team named in the task |
 | `notifications` | Personal alerts | That person |
 | `staff` | Names, roles, functions | Staff |
 | `users` | Customer accounts | That person, administrators |
 | `settings/public`, `settings/site` | Exchange rate, contact details | Everyone |
-| `settings/automation`, `system/integrations` | Rules and connection health | Staff |
+| `settings/automation`, `settings/finance`, `settings/social`, `system/integrations` | Rules, switches and connection health | Staff |
 | `automationRuns` | Results of each run | Manager |
 | `auditLogs`, `customerMerges` | Who did what | Administrators |
 | `accessKeys`, `rateLimits`, `submissionLocks`, search index | Internal | Nobody |
@@ -101,14 +107,15 @@ Managers can read everything their included roles can.
 
 | Called by | Functions |
 |---|---|
-| Anyone, rate-limited | `createBooking`, `sendContactInquiry`, `subscribeNewsletter`, `submitSupplierApplication` |
+| Anyone, rate-limited | `createBooking`, `sendContactInquiry`, `subscribeNewsletter`, `submitSupplierApplication`, `countVisit` |
 | Anyone with the private link | `getTrip`, `updateTrip`, `getSupplierRequest`, `answerSupplierRequest` |
-| Sales | `sendQuote`, `tripLink`, `amendBooking`, `declineRequest`, `updateBooking` (operations: trip information only), `careMessage`, `logInteraction` |
+| Sales | `sendQuote`, `tripLink`, `amendBooking`, `declineRequest`, `updateBooking` (operations: trip information only), `careMessage`, `logInteraction`, `recordPayment`, `refundAction` (ask) |
 | Suppliers | `supplierContact`, `addSupplierDocument`, `reviewSupplierDocument` |
 | Content | `contentAction` |
 | Marketing | `campaignReport` |
+| Marketing lead | `publishSocial` |
 | By role of the record | `saveRecord`, `importStarter`, `exportRecords` |
-| Manager | `mergeCustomers` |
+| Manager | `mergeCustomers`, `voidPayment`, `refundAction` (decide), `reconcilePayments` |
 | Administrator | `restoreContent`, `eraseCustomer`, `deleteRecord`, `setStaffAccess`, `setAdminRole`, `syncCrm`, `runAutomation` |
 | Staff | `integrationStatus`, `emailAction` (the team the email belongs to; allowing a blocked address: manager) |
 | Administrator | `checkConnections` |

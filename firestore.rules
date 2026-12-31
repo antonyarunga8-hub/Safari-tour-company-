@@ -153,6 +153,12 @@ service cloud.firestore {
       allow read: if isManager() || (resource.data.area == 'sales' && (can('sales') || can('operations')))
         || (resource.data.area == 'suppliers' && can('suppliers'));
     }
+    // Written only by functions, and only while payment records are switched on.
+    match /payments/{id} { allow read: if can('sales'); }
+    match /refunds/{id} { allow read: if can('sales'); }
+    match /settings/finance { allow read: if isStaff(); }
+    match /settings/social { allow read: if isStaff(); }
+    match /visitStats/{id} { allow read: if isMarketing(); }
     match /campaigns/{id} { allow read: if isMarketing(); }
     match /contentItems/{id} { allow read: if isMarketing(); }
     match /contentRevisions/{id} {

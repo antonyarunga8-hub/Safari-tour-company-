@@ -147,6 +147,9 @@ exports.eraseCustomer = onCall({ timeoutSeconds: 300 }, guarded('eraseCustomer',
       ...(b.changeRequest ? { changeRequest: { ...b.changeRequest, message: '', answer: '' } } : {}), ...(b.quote ? { quote: { ...b.quote, message: '' } } : {}),
       history: (b.history || []).map((entry) => ({ ...entry, note: '' })), tripInfo: null,
     });
+    // Amounts and bank references stay for the accounts. Free text about the person does not.
+    (await db.collection('payments').where('bookingId', '==', doc.id).get()).docs.forEach((p) => writer.update(p.ref, { note: '', ...(p.data().voidReason ? { voidReason: '' } : {}) }));
+    (await db.collection('refunds').where('bookingId', '==', doc.id).get()).docs.forEach((r) => writer.update(r.ref, { reason: '', decisionNote: '' }));
     for (const name of ['bookingNotes', 'bookingTravellers']) writer.delete(db.collection(name).doc(doc.id));
     writer.delete(links.keyRef(db, 'booking', doc.id));
     await dropTasks(doc.id);

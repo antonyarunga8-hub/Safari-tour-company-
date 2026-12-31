@@ -1,12 +1,14 @@
 # Production readiness
 
+Everything open, in one list: [PROJECT-REGISTER.md](PROJECT-REGISTER.md).
+
 **The code is ready for review. The live service is not ready until the steps below are done.** The live site still runs the old version with the faults in [SECURITY_AUDIT.md](SECURITY_AUDIT.md).
 
 ## Before deployment (owner)
 
 | # | Action | Why |
 |---|---|---|
-| 1 | Review and merge the pull request | Your approval is required |
+| 1 | Review and merge pull requests 3, 4 and 5, in that order | Your approval is required |
 | 2 | Check that `safari-tour-701eb` is on the Blaze plan and set a budget alert | Functions and the hourly job need it. It can cost money |
 | 3 | Check Firestore, Storage and the sign-in providers in the console | Never verified from here |
 | 4 | Export existing data and save the current rules | Needed to go back |
@@ -36,7 +38,8 @@ SendGrid and WhatsApp: see [INTEGRATION-REGISTER.md](INTEGRATION-REGISTER.md) an
 
 - One database region, one hosting site, no separate staging project. Create one before real customers depend on the system.
 - Portal pages load whole collections. This is fine for thousands of records, not for hundreds of thousands.
-- No bulk email, social posting, payments, two-factor sign-in or visitor analytics.
+- No bulk email, online payment or two-factor sign-in. Posting works for Facebook only, once connected.
+- Visit counting, payment records and posting are off until an administrator switches them on.
 - Rooms, vehicles and guides are not counted automatically. Staff check them.
 - App Check is off, and the content policy does not restrict scripts.
 - Closed dates and capacity stop new requests and confirmations. They do not move bookings that already exist.

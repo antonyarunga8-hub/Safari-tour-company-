@@ -7,6 +7,7 @@ import { collection, doc, getDoc, getDocs, query, where } from 'firebase/firesto
 import { db } from './firebase-config.js';
 import { isPreview, previewRecords } from './preview.js';
 import { SITE, whatsappLink } from './site-config.js';
+import { initVisits } from './visits.js';
 import { escapeHtml, safeImageUrl } from './ui.js';
 
 const published = async (name) => await previewRecords(name) || (await getDocs(query(collection(db, name), where('status', '==', 'published')))).docs.map((d) => ({ ...d.data(), id: d.id }));
@@ -138,7 +139,7 @@ const applyFooter = async () => {
 };
 
 export const applyCms = () => Promise.all([
-  getDoc(doc(db, 'settings', 'site')).then((snap) => { if (snap.exists()) applySite(snap.data()); }),
+  getDoc(doc(db, 'settings', 'site')).then((snap) => { if (snap.exists()) { applySite(snap.data()); initVisits(snap.data()); } }),
   applyPage(),
   applyFooter(),
 ].map((work) => work.catch((error) => console.warn('Showing the original content:', error.message))));

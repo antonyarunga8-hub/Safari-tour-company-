@@ -11,9 +11,9 @@
 | SendGrid | Customer, team and supplier email | Built with delivery reports, retries and a record of each email. Not connected | `SENDGRID_API_KEY`, `ADMIN_EMAIL`, `MAIL_FROM`, `SENDGRID_WEBHOOK_PUBLIC_KEY` | Owner's SendGrid plan |
 | WhatsApp links | Staff write in the WhatsApp app and record it | Works, manual | Number in portal settings | Free |
 | WhatsApp Business Platform | Receive and send from the portal | Built, not connected. Tested only with signed sample events and a stand-in for Meta | `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` | Meta charges by message type |
-| Analytics | Visitor statistics | Not installed. Campaign links are counted by our own requests | None | None |
-| Social publishing | Posting to social networks | Not built. Staff post, then record the address | None | None |
-| Payments | Card or mobile money | Not built and disabled. See [PAYMENTS-ARCHITECTURE.md](PAYMENTS-ARCHITECTURE.md) | None | Provider fees |
+| Visit counting | Daily totals of visitors who agree | Built, switched off. No outside company. See [VISITOR-COUNTING.md](VISITOR-COUNTING.md) | Portal switch | Database use only |
+| Facebook Page | Posting approved items | Built, switched off, not connected. Tested only with a stand-in. Other networks are not built. See [SOCIAL-PUBLISHING.md](SOCIAL-PUBLISHING.md) | `FACEBOOK_PAGE_ID`, `FACEBOOK_PAGE_TOKEN`, portal switch | See Meta's terms |
+| Online payments | Card or mobile money | Groundwork only. No provider, no public address, no button. See [PAYMENTS-ARCHITECTURE.md](PAYMENTS-ARCHITECTURE.md) | None | Provider fees |
 | App Check | Stops scripts calling public endpoints | Supported, off | `ENFORCE_APP_CHECK` | Free tier |
 | Google Fonts | Typefaces | Works | None | Free |
 
@@ -28,7 +28,9 @@
 | SendGrid | Owner's account, a verified sender and a key limited to sending mail | [EMAIL-SETUP.md](EMAIL-SETUP.md), "Prove it works" | No bulk campaigns. Opens and clicks are not tracked, on purpose |
 | WhatsApp links | A phone with WhatsApp on the business number | Press the WhatsApp button on the website | The system cannot see these messages. Staff record them |
 | WhatsApp Business Platform | Meta business account, registered number, system user with messaging and management permission | [WHATSAPP-SETUP.md](WHATSAPP-SETUP.md), "Prove it works" | Free text only within 24 hours, then approved templates |
-| Analytics, social publishing, payments | None yet | Nothing to test | Not built |
+| Visit counting | None | Switch on, visit twice, once with yes and once with no | Counts only visitors who agree |
+| Facebook Page | Control of the Page and a Meta app | [SOCIAL-PUBLISHING.md](SOCIAL-PUBLISHING.md), "Prove it works" | No scheduled posting, no figures collected |
+| Online payments | A provider you choose | Nothing to test yet | Not connected |
 | App Check | Same project, a reCAPTCHA key | A booking works on the website and a scripted call is refused | Web provider still has to be added to the pages |
 | Google Fonts | None | Pages show the brand typefaces | Visitors' browsers contact Google |
 

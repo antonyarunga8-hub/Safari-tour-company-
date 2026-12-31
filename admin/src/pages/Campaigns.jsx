@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { RecordModal, RecordTable, Section, options, useStaffNames } from '../components/records';
 import { Alert, Button, Panel, Results, StatusBadge, useFeedback } from '../components/ui';
+import VisitReports, { useCounting, useVisits } from '../components/VisitReports';
 import { useSorted } from '../hooks/useData';
 import { campaignReport, saveRecord } from '../lib/api';
 import { downloadCsv, errorMessage, formatDay, millis, money, today } from '../lib/format';
@@ -39,6 +40,9 @@ export default function Campaigns({ openId, onOpen }) {
   const [channels, setChannels] = useState({});
   useEffect(() => { campaignReport().then((r) => { setReport(r.report); setChannels(r.channels); }, (e) => setError(errorMessage(e))); }, []);
 
+  // Everything since the first campaign, the same period as the figures above it.
+  const visits = useVisits(campaigns.data.map((c) => c.startDate).sort()[0] || today(), today());
+  const counting = useCounting();
   const totals = (c) => {
     const own = items.data.filter((i) => i.campaignId === c.id && i.status !== 'cancelled');
     return {
@@ -61,9 +65,9 @@ export default function Campaigns({ openId, onOpen }) {
   return (
     <div className="space-y-6">
       <Panel className="p-4 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-stone-700 max-w-2xl">Reach, clicks and spend are entered by hand on each content item. Leads and won bookings are counted by this website from campaign links.</p>
+        <p className="text-sm text-stone-700 max-w-2xl">Reach, clicks and spend are entered by hand on each content item. Visits, leads and won bookings are counted by this website from campaign links.</p>
         <span className="flex flex-wrap gap-2">
-          <Button disabled={!rows.length || !report} onClick={() => downloadCsv('campaign-report', ['Campaign', 'Status', 'Start', 'End', 'Owner', 'Planned', 'Published', 'Late', ...Object.values(METRICS), 'Budget USD', 'Lead target', 'Website leads', 'Won', 'Won value USD'], rows.map((c) => [c.name, CAMPAIGN_STATUS[c.status], c.startDate, c.endDate, nameOf(c.ownerUid), c.t.planned, c.t.published, c.t.late, ...Object.keys(METRICS).map((k) => c.t[k]), c.budgetUsd, c.targetLeads, c.t.leads, c.t.won, c.t.wonUsd]))}>Download report</Button>
+          <Button disabled={!rows.length || !report} onClick={() => downloadCsv('campaign-report', ['Campaign', 'Status', 'Start', 'End', 'Owner', 'Planned', 'Published', 'Late', ...Object.values(METRICS), 'Budget USD', 'Lead target', 'Counted visits', 'Website leads', 'Won', 'Won value USD'], rows.map((c) => [c.name, CAMPAIGN_STATUS[c.status], c.startDate, c.endDate, nameOf(c.ownerUid), c.t.planned, c.t.published, c.t.late, ...Object.keys(METRICS).map((k) => c.t[k]), c.budgetUsd, c.targetLeads, visits.total.campaigns[c.id] ?? (counting ? 0 : null), c.t.leads, c.t.won, c.t.wonUsd]))}>Download report</Button>
           <Button variant="primary" onClick={() => onOpen('new')}><Plus className="w-4 h-4" aria-hidden="true" /> New campaign</Button>
         </span>
       </Panel>
@@ -73,7 +77,7 @@ export default function Campaigns({ openId, onOpen }) {
           ['Campaign', (c) => c.name], ['Status', (c) => <StatusBadge status={c.status} label={CAMPAIGN_STATUS[c.status]} />], ['Dates', (c) => `${formatDay(c.startDate)} to ${formatDay(c.endDate)}`], ['Owner', (c) => nameOf(c.ownerUid)],
           ['Published', (c) => <>{c.t.published} of {c.t.planned}{c.t.late > 0 && <strong className="block text-rose-800">{c.t.late} late</strong>}</>],
           ['Reach', (c) => c.t.reach ?? MISSING], ['Clicks', (c) => c.t.clicks ?? MISSING], ['Spend', (c) => `${c.t.spendUsd === null ? MISSING : money(c.t.spendUsd)}${c.budgetUsd ? ` of ${money(c.budgetUsd)}` : ''}`],
-          ['Website leads', (c) => <>{leadText(c.t)}{c.targetLeads ? ` of ${c.targetLeads}` : ''}</>], ['Won', (c) => (report ? `${c.t.won} (${money(c.t.wonUsd)})` : '...')],
+          ['Counted visits', (c) => visits.total.campaigns[c.id] ?? (counting ? 0 : 'Not counted')], ['Website leads', (c) => <>{leadText(c.t)}{c.targetLeads ? ` of ${c.targetLeads}` : ''}</>], ['Won', (c) => (report ? `${c.t.won} (${money(c.t.wonUsd)})` : '...')],
         ]} />
       </Results>
       <Panel className="p-5 space-y-3">
@@ -83,6 +87,7 @@ export default function Campaigns({ openId, onOpen }) {
           ['Website leads', (c) => (report ? c.leads : '...')], ['Won', (c) => (report ? `${c.won} (${money(c.wonUsd)})` : '...')],
         ]} />
       </Panel>
+      <div className="grid xl:grid-cols-2 gap-6 items-start"><VisitReports visits={visits} requests={report && channels} /></div>
       {(openId === 'new' || current) && (
         <RecordModal key={openId} type="campaigns" title={current ? current.name : 'New campaign'} subtitle={current && <StatusBadge status={current.status} label={CAMPAIGN_STATUS[current.status]} />} size="max-w-3xl" record={current} fields={FIELDS}
           onClose={() => onOpen(null)} onSaved={current ? undefined : onOpen} remove={{ name: current?.name }}

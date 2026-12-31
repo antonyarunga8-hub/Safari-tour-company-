@@ -22,7 +22,12 @@ export const importStarter = (data) => callFunction('importStarter', data);
 export const integrationStatus = () => callFunction('integrationStatus');
 export const checkConnections = () => callFunction('checkConnections');
 export const emailAction = (data) => callFunction('emailAction', data);
-export const campaignReport = () => callFunction('campaignReport');
+export const campaignReport = (period = {}) => callFunction('campaignReport', period);
+export const recordPayment = (data) => callFunction('recordPayment', data);
+export const voidPayment = (data) => callFunction('voidPayment', data);
+export const refundAction = (data) => callFunction('refundAction', data);
+export const reconcilePayments = (data) => callFunction('reconcilePayments', data);
+export const publishSocial = (data) => callFunction('publishSocial', data);
 export const runAutomation = () => callFunction('runAutomation');
 export const syncCrm = () => callFunction('syncCrm');
 
