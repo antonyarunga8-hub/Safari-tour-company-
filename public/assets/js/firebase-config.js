@@ -34,7 +34,7 @@ if (isLocal) {
   connectFunctionsEmulator(functions, '127.0.0.1', 5201);
 }
 
-export const callFunction = async (name, data) => (await httpsCallable(functions, name, { timeout: 30000 })(data)).data;
+export const callFunction = async (name, data, timeout = 30000) => (await httpsCallable(functions, name, { timeout })(data)).data;
 
 /** Our functions send messages written for customers; anything else gets a plain explanation. */
 export const functionErrorMessage = (error) => {
@@ -42,6 +42,7 @@ export const functionErrorMessage = (error) => {
   if (['invalid-argument', 'failed-precondition', 'resource-exhausted', 'permission-denied'].includes(code) && error.message) {
     return error.message;
   }
+  if (code === 'deadline-exceeded') return 'This is taking longer than usual and may still arrive. Please reload the page and check before you send it again.';
   return 'We could not send this. Nothing was submitted. Please try again, or contact us by phone, WhatsApp or email.';
 };
 

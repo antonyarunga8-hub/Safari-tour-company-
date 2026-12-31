@@ -1,5 +1,7 @@
 # Business operations: audit and result
 
+> Written for an earlier phase and kept as history. The current document is [FEATURE-COMPLETION-MATRIX.md](FEATURE-COMPLETION-MATRIX.md).
+
 Audit of the merged upgrade (`327d328`) against the seven business areas, and what this branch adds. "Works" means tested on local emulators. **Nothing here has been deployed or tested on the live project.**
 
 ## Summary
@@ -47,6 +49,6 @@ Administrators can do everything, and only they can delete records, manage acces
 - Demo people, bookings and staff are written only to the local emulator. The seed script refuses to write them to a live project.
 - Starter templates, destinations and the marketing plan are real working text, added on request, always unpublished.
 - Unconnected services say "not connected" and never report success.
-- Older testimonials and company claims were already on the site and still need the owner's confirmation. See [PRODUCTION_READINESS_ASSESSMENT.md](PRODUCTION_READINESS_ASSESSMENT.md).
+- Older testimonials and company claims were on the site. They are now held back until the owner confirms them, in [CLAIMS-REGISTER.md](CLAIMS-REGISTER.md). See also [PRODUCTION_READINESS_ASSESSMENT.md](PRODUCTION_READINESS_ASSESSMENT.md).
 
 Pictures of every screen: [snapshots](snapshots/README.md).

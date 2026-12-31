@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react';
-import { collection, doc, getDocs, onSnapshot } from 'firebase/firestore';
+import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../firebase';
 import { useAuth } from '../hooks/useAuth';
 import { saveKesRate, setAdminRole } from '../lib/api';
-import { downloadCsv, formatDateTime, millis } from '../lib/format';
+import { formatDateTime } from '../lib/format';
+import ExportButton from '../components/ExportButton';
 import { Fields, useRecordForm } from '../components/records';
 import { Button, Field, Panel, useFeedback } from '../components/ui';
 
 const CONTACT = [
   { name: 'phoneDisplay', label: 'Phone number', type: 'tel', maxLength: 20 }, { name: 'whatsapp', label: 'WhatsApp number', type: 'tel', maxLength: 20, hint: 'With country code.' },
   { name: 'email', label: 'Public email address', type: 'email', maxLength: 254 }, { name: 'address', label: 'Office address', type: 'textarea', rows: 2, maxLength: 300 },
-  ...['Facebook', 'Instagram', 'X', 'TikTok', 'YouTube'].map((label) => ({ name: label.toLowerCase(), label: `${label} page`, type: 'url', maxLength: 300, hint: 'Full address. Leave empty to hide the icon.' })),
+  ...['Facebook', 'Instagram', 'LinkedIn', 'X', 'TikTok', 'YouTube'].map((label) => ({ name: label.toLowerCase(), label: `${label} page`, type: 'url', maxLength: 300, hint: 'Full address. Leave empty to hide the icon.' })),
   { name: 'announcement', label: 'Announcement at the top of every page', maxLength: 200, wide: true, hint: 'Leave empty to show nothing.' },
 ];
 function ContactDetails({ saved }) {
@@ -38,10 +39,6 @@ export default function Settings() {
     setRate(snap.data()?.usdToKes || '');
   }, console.error), []);
 
-  const exportSubscribers = async () => {
-    const snap = await getDocs(collection(db, 'newsletterSubscribers'));
-    downloadCsv('newsletter', ['Email', 'Subscribed'], snap.docs.map((d) => [d.data().email, millis(d.data().createdAt) ? new Date(millis(d.data().createdAt)).toISOString() : '']));
-  };
   const access = (grant) => confirm({
     title: grant ? 'Give administrator access?' : 'Remove administrator access?',
     message: grant ? `${email} will be able to see customer details and change everything in this portal.` : `${email} will lose access to this portal within an hour.`,
@@ -81,7 +78,7 @@ export default function Settings() {
       <Panel className="p-5 space-y-4">
         <h2 className="font-bold">Newsletter</h2>
         <p className="text-sm text-stone-700">Addresses collected from the website. Newsletters are not sent from here.</p>
-        <Button disabled={busy} onClick={() => run(exportSubscribers, 'Subscriber list downloaded.')}>Download subscribers</Button>
+        <ExportButton kind="newsletterSubscribers" name="newsletter" headers={['Email', 'Subscribed']} label="Download subscribers" />
       </Panel>
     </div>
   );

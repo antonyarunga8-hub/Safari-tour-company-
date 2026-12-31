@@ -37,8 +37,8 @@ export const staticPackages = [
     duration: 5,
     price: 1500,
     image: '/assets/images/lion-pride.jpg',
-    description: 'Immerse yourself in Africa’s premier wildlife sanctuary with guaranteed sightings of lion prides, leopards, rhinos, elephants, and buffalos.',
-    highlights: ['Big Five guaranteed sightings', 'Mara River game drives', 'Traditional bush breakfast', 'Night game drive option'],
+    description: 'Immerse yourself in Africa’s premier wildlife sanctuary with the chance to see lion prides, leopards, rhinos, elephants, and buffalos.',
+    highlights: ['Big Five game drives', 'Mara River game drives', 'Traditional bush breakfast', 'Night game drive option'],
     itinerary: [
       { day: 1, title: 'Nairobi to Masai Mara', content: 'Depart Nairobi via the Great Rift Valley viewpoint to the world-famous Masai Mara. Afternoon predator tracking game drive.' },
       { day: 2, title: 'Full Day in Masai Mara Reserve', content: 'Full day game tracking across the rolling grasslands with a picnic lunch under an acacia tree.' },

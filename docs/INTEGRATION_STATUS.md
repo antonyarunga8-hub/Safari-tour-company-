@@ -1,5 +1,7 @@
 # Integration status
 
+> Written for an earlier phase and kept as history. The current document is [INTEGRATION-REGISTER.md](INTEGRATION-REGISTER.md).
+
 "Emulator" means proven against local Firebase emulators only. **Nothing here has been tested against the live project.**
 
 | Integration | Status | What is needed |

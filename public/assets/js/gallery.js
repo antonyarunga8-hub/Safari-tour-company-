@@ -57,8 +57,8 @@ const initGallery = async () => {
     if (photos.length) {
       grid.innerHTML = photos.map((p) => `
         <button type="button" class="gallery-item" data-tags="${escapeHtml(p.tags.join(' '))}">
-          <img ${imageAttrs(p.url, '(min-width: 768px) 33vw, 100vw')} alt="${escapeHtml(p.caption)}" class="gallery-img" loading="lazy">
-          <span class="gallery-overlay"><span class="gallery-caption">${escapeHtml(p.caption)}</span></span>
+          <img ${imageAttrs(p.url, '(min-width: 768px) 33vw, 100vw')} alt="${escapeHtml(p.alt)}" class="gallery-img" loading="lazy">
+          <span class="gallery-overlay"><span class="gallery-caption">${escapeHtml(p.caption)}${p.credit ? ` (photo: ${escapeHtml(p.credit)})` : ''}</span></span>
         </button>`).join('');
       items = [...grid.querySelectorAll('.gallery-item')];
       filters.find((b) => b.getAttribute('aria-pressed') === 'true').click();

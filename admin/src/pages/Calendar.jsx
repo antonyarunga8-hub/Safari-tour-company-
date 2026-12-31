@@ -6,7 +6,7 @@ import { Button, FilterTabs, Panel, Results, StatusBadge, inputClass } from '../
 import { useSorted } from '../hooks/useData';
 import { importStarter } from '../lib/api';
 import { addDays, downloadCsv, formatDay, mondayOf, today } from '../lib/format';
-import { CHANNELS, CONTENT_STATUS } from '../lib/options';
+import { CHANNELS, CONTENT_STATUS, METRICS } from '../lib/options';
 
 const WEEKS = 8;
 
@@ -39,7 +39,7 @@ export default function Calendar({ openId, onOpen }) {
           <Button onClick={() => setChosenStart(addDays(start, 7 * WEEKS))}>Next 8 weeks</Button>
           <select aria-label="Channel" className={`${inputClass} !w-auto`} value={channel} onChange={(e) => setChannel(e.target.value)}><option value="">All channels</option>{options(CHANNELS).map(([id, text]) => <option key={id} value={id}>{text}</option>)}</select>
           <span className="flex-1" />
-          <Button disabled={!shown.length} onClick={() => downloadCsv('content-calendar', ['Date', 'Time', 'Channel', 'Format', 'Title', 'Status', 'Owner', 'Campaign', 'Brief', 'Caption', 'Hashtags', 'Photo and video needs', 'Page'], shown.map((i) => [i.scheduledDate, i.scheduledTime, CHANNELS[i.channel], i.format, i.title, CONTENT_STATUS[i.status], nameOf(i.ownerUid), i.campaignName, i.brief, i.caption, i.hashtags, i.creative, i.linkPath]))}>Download</Button>
+          <Button disabled={!shown.length} onClick={() => downloadCsv('content-calendar', ['Date', 'Time', 'Channel', 'Format', 'Weekly theme', 'Title', 'Status', 'Audience', 'Owner', 'Reviewer', 'Campaign', 'Brief', 'Caption', 'Call to action', 'Hashtags', 'Photo and video needs', 'Page', 'Published address', ...Object.values(METRICS)], shown.map((i) => [i.scheduledDate, i.scheduledTime, CHANNELS[i.channel], i.format, i.theme, i.title, CONTENT_STATUS[i.status], i.audience, nameOf(i.ownerUid), nameOf(i.reviewerUid), i.campaignName, i.brief, i.caption, i.callToAction, i.hashtags, i.creative, i.linkPath, i.publishedUrl || i.publishedNote, ...Object.keys(METRICS).map((k) => i.metrics?.[k] ?? '')]))}>Download</Button>
           <Button onClick={() => setImporting(true)}>Add 8-week plan</Button>
           <Button variant="primary" onClick={() => onOpen('new')}><Plus className="w-4 h-4" aria-hidden="true" /> New item</Button>
         </div>
@@ -52,7 +52,7 @@ export default function Calendar({ openId, onOpen }) {
             const week = shown.filter((i) => i.scheduledDate >= monday && i.scheduledDate <= addDays(monday, 6));
             return (
               <section key={monday} aria-label={`Week ${w + 1}`}>
-                <h2 className="font-bold mb-2">Week {w + 1} <span className="font-normal text-sm text-stone-700">{formatDay(monday)} to {formatDay(addDays(monday, 6))}</span></h2>
+                <h2 className="font-bold mb-2">Week {w + 1}{week[0]?.theme && `: ${week[0].theme}`} <span className="font-normal text-sm text-stone-700">{formatDay(monday)} to {formatDay(addDays(monday, 6))}</span></h2>
                 {week.length === 0 ? <p className="text-sm text-stone-600">Nothing planned.</p> : (
                   <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
                     {week.map((i) => (
@@ -70,9 +70,9 @@ export default function Calendar({ openId, onOpen }) {
           })}
         </div>
       </Results>
-      {(openId === 'new' || current) && !campaigns.loading && <ContentModal key={openId} item={current} campaigns={campaigns.data} defaults={{ scheduledDate: today() }} onClose={() => onOpen(null)} onSaved={onOpen} />}
+      {(openId === 'new' || current) && !campaigns.loading && <ContentModal key={openId} item={current} campaigns={campaigns.data} items={items.data} defaults={{ scheduledDate: today() }} onClose={() => onOpen(null)} onSaved={onOpen} />}
       {importing && <AskModal title="Add the 8-week plan" button="Add drafts" success="The plan was added as drafts." onClose={() => setImporting(false)}
-        message="Adds two campaigns and 40 drafts written for our six safaris: briefs, captions, photo needs and dates. Nothing is approved or published. Check each fact, price and photo first."
+        message="Adds two campaigns and 64 drafts written for our six safaris, for Instagram, Facebook, LinkedIn, TikTok, YouTube, WhatsApp, email and the website: briefs, captions, photo needs and dates. Nothing is approved or published. Check each fact, price and photo first."
         fields={[{ name: 'startDate', label: 'First Monday', type: 'date', required: true, initial: addDays(mondayOf(today()), 7), hint: 'Must be a Monday.' }]}
         onSubmit={async (v) => { await importStarter({ kind: 'marketing', ...v }); setChosenStart(v.startDate); }} />}
     </div>

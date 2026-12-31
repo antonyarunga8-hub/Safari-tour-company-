@@ -4,103 +4,38 @@ const { onObjectFinalized } = require('firebase-functions/v2/storage');
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const logger = require('firebase-functions/logger');
 const admin = require('firebase-admin');
-const { FieldValue, Timestamp } = require('firebase-admin/firestore');
+const { FieldValue } = require('firebase-admin/firestore');
 const { Filter } = require('bad-words');
 const sharp = require('sharp');
 const path = require('path');
 
-const {
-  ValidationError, DOC_ID_RE, DAY_MS, validateBooking, validateInquiry, validateSubscription, text, email,
-} = require('./lib/validation');
-const { canTransition, endDateFor, maxGuestsFor, newReference, hash, fingerprint } = require('./lib/booking');
-const { clientIp, consume } = require('./lib/rateLimit');
+const { ValidationError, DOC_ID_RE, validateInquiry, validateSubscription, email } = require('./lib/validation');
+const { hash } = require('./lib/booking');
+const { PUBLIC_CALL, limitOrThrow } = require('./lib/publicCall');
+const links = require('./lib/links');
 const mail = require('./lib/email');
 const audit = require('./lib/audit');
-const { guarded, requireAdmin, requireStaff } = require('./lib/access');
+const { guarded, requireAdmin } = require('./lib/access');
 
 admin.initializeApp();
 const db = admin.firestore();
 const crm = require('./lib/crm');
 const { sendMail } = require('./lib/health');
+const { RECORDS } = require('./lib/records');
+const { revision } = require('./lib/saveRecord');
 
 // Caps cost and load if a public endpoint is flooded.
 setGlobalOptions({ maxInstances: 10 });
 
-Object.assign(exports, require('./operations'));
-
-// Set ENFORCE_APP_CHECK=true once App Check is registered for the web app in the Firebase console.
-const PUBLIC_CALL = { enforceAppCheck: process.env.ENFORCE_APP_CHECK === 'true' };
-
-const limitOrThrow = async (request, scope, emailAddress) => {
-  const allowed = await consume(db, [
-    { key: `${scope}:ip:${clientIp(request.rawRequest)}`, max: 10 },
-    { key: `${scope}:email:${emailAddress}`, max: 5 },
-  ]);
-  if (!allowed) {
-    logger.warn('Rate limit reached', { scope });
-    throw new HttpsError('resource-exhausted', 'Too many requests. Please try again in an hour or contact us directly.');
-  }
-};
+Object.assign(exports, require('./operations'), require('./bookings'), require('./customers'), require('./suppliers'));
+const { contentAction, restoreContent } = require('./content');
+Object.assign(exports, { contentAction, restoreContent });
 
 // ---------------------------------------------------------------- Public endpoints
 
-exports.createBooking = onCall(PUBLIC_CALL, guarded('createBooking', async (request) => {
-  const input = validateBooking(request.data);
-  const userId = request.auth ? request.auth.uid : null;
-  await limitOrThrow(request, 'booking', input.customer.email);
-
-  const packageSnap = await db.collection('packages').doc(input.packageId).get();
-  const pkg = packageSnap.data();
-  if (!pkg || pkg.isActive === false) {
-    throw new HttpsError('failed-precondition', 'This safari cannot be requested online right now. Please contact us directly.');
-  }
-  const isQuote = input.type === 'quote';
-  const maxGuests = maxGuestsFor(pkg);
-  if (!isQuote && input.guests > maxGuests) {
-    throw new HttpsError('invalid-argument', `This safari takes up to ${maxGuests} travellers. Request a custom quote for a larger group.`, { field: 'guests' });
-  }
-  const pricePerPerson = Number(pkg.priceFrom);
-  if (!isQuote && !(pricePerPerson > 0)) {
-    throw new HttpsError('failed-precondition', 'This safari has no published price. Please request a custom quote.');
-  }
-
-  const endDate = endDateFor(input.startDate, pkg.durationDays);
-  const lockRef = db.collection('submissionLocks').doc(fingerprint(input, userId));
-  const bookingRef = db.collection('bookings').doc();
-  const reference = newReference();
-
-  return db.runTransaction(async (tx) => {
-    const lock = (await tx.get(lockRef)).data();
-    if (lock && lock.expireAt.toMillis() > Date.now()) {
-      return { reference: lock.reference, duplicate: true, status: 'pending' };
-    }
-    tx.set(bookingRef, {
-      ...input,
-      reference,
-      packageTitle: pkg.title || input.packageId,
-      travelDates: `${input.startDate} to ${endDate}`,
-      endDate,
-      pricePerPerson: isQuote ? null : pricePerPerson,
-      totalPrice: isQuote ? null : pricePerPerson * input.guests,
-      currency: 'USD',
-      status: 'pending',
-      userId,
-      createdAt: FieldValue.serverTimestamp(),
-      updatedAt: FieldValue.serverTimestamp(),
-    });
-    tx.set(lockRef, { reference, expireAt: Timestamp.fromMillis(Date.now() + DAY_MS) });
-    return {
-      reference,
-      duplicate: false,
-      status: 'pending',
-      totalPrice: isQuote ? null : pricePerPerson * input.guests,
-    };
-  });
-}));
-
 exports.sendContactInquiry = onCall(PUBLIC_CALL, guarded('sendContactInquiry', async (request) => {
   const inquiry = validateInquiry(request.data);
-  await limitOrThrow(request, 'inquiry', inquiry.email);
+  await limitOrThrow(db, request, 'inquiry', inquiry.email);
 
   const ref = await db.collection('inquiries').add({
     ...inquiry,
@@ -117,7 +52,7 @@ exports.sendContactInquiry = onCall(PUBLIC_CALL, guarded('sendContactInquiry', a
 
 exports.subscribeNewsletter = onCall(PUBLIC_CALL, guarded('subscribeNewsletter', async (request) => {
   const { email: address } = validateSubscription(request.data);
-  await limitOrThrow(request, 'newsletter', address);
+  await limitOrThrow(db, request, 'newsletter', address);
   const ref = db.collection('newsletterSubscribers').doc(hash(address));
   // The answer is the same for new and existing addresses, so it cannot be used to look people up.
   if (!(await ref.get()).exists) {
@@ -128,66 +63,15 @@ exports.subscribeNewsletter = onCall(PUBLIC_CALL, guarded('subscribeNewsletter',
 
 // ---------------------------------------------------------------- Admin endpoints
 
-exports.updateBooking = onCall(guarded('updateBooking', async (request) => {
-  const actor = requireStaff(request, 'sales');
-  const data = request.data || {};
-  if (typeof data.bookingId !== 'string' || !DOC_ID_RE.test(data.bookingId)) {
-    throw new ValidationError('bookingId', 'Booking is required.');
-  }
-  const ref = db.collection('bookings').doc(data.bookingId);
-
-  return db.runTransaction(async (tx) => {
-    const booking = (await tx.get(ref)).data();
-    if (!booking) throw new HttpsError('not-found', 'This booking no longer exists.');
-    const from = booking.status || 'pending';
-    const changes = {};
-
-    if (data.totalPrice !== undefined) {
-      if (booking.type !== 'quote' || from !== 'pending') {
-        throw new HttpsError('failed-precondition', 'Only pending quotes can be priced.');
-      }
-      if (typeof data.totalPrice !== 'number' || !(data.totalPrice > 0) || data.totalPrice > 10000000) {
-        throw new ValidationError('totalPrice', 'Enter a valid quoted total.');
-      }
-      changes.totalPrice = data.totalPrice;
-    }
-    // Customers can read their own booking, so staff notes live in an admin-only collection.
-    const note = data.adminNote === undefined
-      ? undefined
-      : text(data, 'adminNote', { max: 2000, label: 'Note', multiline: true });
-    if (data.status !== undefined && data.status !== from) {
-      if (!canTransition(from, data.status)) {
-        throw new HttpsError('failed-precondition', `A ${from} booking cannot be changed to ${data.status}.`);
-      }
-      if (booking.type === 'quote' && data.status === 'confirmed' && !(changes.totalPrice || booking.totalPrice)) {
-        throw new HttpsError('failed-precondition', 'Enter the quoted total before confirming.');
-      }
-      changes.status = data.status;
-    }
-    const fields = [...Object.keys(changes), ...(note === undefined ? [] : ['adminNote'])];
-    if (fields.length === 0) return { status: from };
-
-    const stamp = { updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.actorUid };
-    if (Object.keys(changes).length > 0) tx.update(ref, { ...changes, ...stamp });
-    if (note !== undefined) tx.set(db.collection('bookingNotes').doc(data.bookingId), { note, ...stamp });
-    tx.set(db.collection('auditLogs').doc(), audit.entry({
-      ...actor,
-      action: changes.status ? `booking.${changes.status}` : 'booking.update',
-      target: `bookings/${data.bookingId}`,
-      details: {
-        reference: booking.reference || null,
-        fields,
-        ...(changes.status ? { from, to: changes.status } : {}),
-      },
-    }));
-    return { status: changes.status || from };
-  });
-}));
-
 const DELETABLE = [
   'bookings', 'inquiries', 'reviews', 'packages', 'gallery',
   'customers', 'leads', 'tasks', 'conversations', 'messageTemplates', 'suppliers', 'bookingServices', 'destinations', 'pages', 'campaigns', 'contentItems',
+  'faqs', 'teamProfiles', 'offers',
 ];
+/** Website content is kept as a last version, so a deletion can be undone. */
+const RECOVERABLE = ['packages', 'gallery', 'destinations', 'pages', 'faqs', 'teamProfiles', 'offers'];
+/** Values the server set, needed to bring the record back whole. */
+const KEEP = { packages: ['slug', 'heroImage', 'rating', 'reviewCount', 'price', 'destination', 'duration'], pages: ['builtIn'], offers: ['packageTitle', 'packageSlug'] };
 /** Records that would be left pointing at nothing. The deletion is refused until they are dealt with. */
 const BLOCKED_BY = {
   campaigns: ['contentItems', 'campaignId', 'This campaign still has content. Delete or move the content first, or cancel the campaign.'],
@@ -198,6 +82,7 @@ const removeLinked = async (collection, id) => {
   const writer = db.bulkWriter();
   if (collection === 'conversations') await db.recursiveDelete(db.collection('conversations').doc(id).collection('messages'), writer);
   if (collection === 'customers') {
+    (await crm.mergedInto(db, id)).forEach((doc) => writer.delete(doc.ref));
     for (const name of ['interactions', 'leads', 'conversations']) {
       const linked = await db.collection(name).where('customerId', '==', id).get();
       for (const doc of linked.docs) {
@@ -206,15 +91,20 @@ const removeLinked = async (collection, id) => {
       }
     }
   }
-  if (collection === 'bookings') (await db.collection('bookingServices').where('bookingId', '==', id).get()).docs.forEach((doc) => writer.delete(doc.ref));
+  if (collection === 'bookings') {
+    (await db.collection('bookingServices').where('bookingId', '==', id).get()).docs.forEach((doc) => writer.delete(doc.ref));
+    writer.delete(db.collection('bookingTravellers').doc(id));
+    writer.delete(links.keyRef(db, 'booking', id));
+  }
   if (['customers', 'leads', 'bookings', 'conversations', 'suppliers', 'campaigns', 'contentItems'].includes(collection)) {
     (await db.collection('tasks').where('relatedId', '==', id).get()).docs.forEach((doc) => writer.delete(doc.ref));
   }
-  if (collection === 'suppliers') await admin.storage().bucket().deleteFiles({ prefix: `supplier-docs/${id}/` });
-  if (['pages', 'destinations'].includes(collection)) {
-    const old = await db.collection('contentRevisions').where('recordId', '==', id).get();
-    old.docs.filter((doc) => doc.data().collection === collection).forEach((doc) => writer.delete(doc.ref));
+  if (collection === 'suppliers') {
+    await admin.storage().bucket().deleteFiles({ prefix: `supplier-docs/${id}/` });
+    writer.delete(links.keyRef(db, 'supplier', id));
+    for (const name of ['supplierEvents', 'supplierDocuments']) (await db.collection(name).where('supplierId', '==', id).get()).docs.forEach((doc) => writer.delete(doc.ref));
   }
+  if (RECOVERABLE.includes(collection)) writer.delete(db.collection('contentDrafts').doc(`${collection}_${id}`));
   await writer.close();
 };
 
@@ -233,6 +123,12 @@ exports.deleteRecord = onCall(guarded('deleteRecord', async (request) => {
     const record = (await tx.get(ref)).data();
     if (!record) throw new HttpsError('not-found', 'This record no longer exists.');
     tx.delete(ref);
+    if (RECOVERABLE.includes(collection)) {
+      tx.set(db.collection('contentRevisions').doc(), {
+        ...revision(collection, id, RECORDS[collection], record, actor.actorUid), deleted: true, label: record.title || record.name || record.question || record.caption || id,
+        extra: Object.fromEntries((KEEP[collection] || []).filter((k) => record[k] !== undefined).map((k) => [k, record[k]])),
+      });
+    }
     if (collection === 'bookings') tx.delete(db.collection('bookingNotes').doc(id));
     tx.set(db.collection('auditLogs').doc(), audit.entry({
       ...actor,
@@ -303,7 +199,7 @@ exports.onBookingCreate = onDocumentCreated('bookings/{bookingId}', async (event
   const booking = (await event.data.ref.get()).data();
   if (!booking || booking.notifications || !booking.customer || !booking.customer.email) return;
   const [customer, team] = await Promise.all([
-    sendMail(mail.bookingReceived(booking)),
+    links.linkFor(db, 'booking', event.params.bookingId).then((link) => sendMail(mail.bookingReceived(booking, link))),
     sendMail(mail.bookingAlert(booking)),
   ]);
   await event.data.ref.update({ notifications: { customer, admin: team } });
@@ -316,7 +212,7 @@ exports.onBookingStatusChange = onDocumentUpdated('bookings/{bookingId}', async 
   if (before.status === after.status) return;
   await crm.followBookingStatus(db, event.params.bookingId, after).catch((error) => logger.error('CRM update failed', error));
   if (!after.customer || !after.customer.email) return;
-  const message = mail.bookingStatus(after);
+  const message = mail.bookingStatus(after, after.status === 'confirmed' ? await links.linkFor(db, 'booking', event.params.bookingId) : null);
   if (!message) return;
   const result = await sendMail(message);
   logger.info('Booking status email', { bookingId: event.params.bookingId, status: after.status, result });
@@ -402,8 +298,6 @@ const auditEdits = (collection) => onDocumentWritten(`${collection}/{id}`, async
   }));
 });
 
-exports.auditPackages = auditEdits('packages');
-exports.auditGallery = auditEdits('gallery');
 exports.auditReviews = auditEdits('reviews');
 exports.auditInquiries = auditEdits('inquiries');
 exports.auditSettings = auditEdits('settings');

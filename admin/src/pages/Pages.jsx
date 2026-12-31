@@ -1,13 +1,13 @@
 import { Plus } from 'lucide-react';
-import { BODY_HINT, PublishButton, SEO_FIELDS, Versions } from '../components/Publishing';
-import { OpenLink, RecordModal, RecordTable } from '../components/records';
-import { Button, Panel, Results, StatusBadge } from '../components/ui';
+import { BODY_HINT, ContentEditor, ContentStatus, SEO_FIELDS } from '../components/Publishing';
+import { OpenLink, RecordTable } from '../components/records';
+import { Button, Panel, Results } from '../components/ui';
 import { useSorted } from '../hooks/useData';
 
 /** Pages that ship with the website. The third value says whether their main text can be replaced. */
 const BUILT_IN = [
   ['home', 'Home', false], ['packages', 'Safari packages', false], ['destinations', 'Destinations', false], ['gallery', 'Gallery', false], ['reviews', 'Reviews', false],
-  ['about', 'About us', true], ['contact', 'Contact', false], ['partners', 'Partner application', false], ['privacy', 'Privacy policy', true], ['terms', 'Terms and conditions', true],
+  ['about', 'About us', true], ['contact', 'Contact', false], ['faq', 'Questions and answers', false], ['partners', 'Partner application', false], ['privacy', 'Privacy policy', true], ['terms', 'Terms and conditions', true],
 ];
 const HERO = [
   { name: 'heroTitle', label: 'Heading', maxLength: 120, wide: true },
@@ -20,7 +20,7 @@ export default function Pages({ openId, onOpen }) {
   const pages = useSorted('pages');
   const saved = (id) => pages.data.find((p) => p.id === id);
   const rows = [
-    ...BUILT_IN.map(([id, name]) => ({ title: name, status: 'original', ...saved(id), id, builtIn: true })),
+    ...BUILT_IN.map(([id, name]) => ({ title: name, fresh: !saved(id), ...saved(id), id, builtIn: true })),
     ...pages.data.filter((p) => !p.builtIn),
   ];
   const definition = BUILT_IN.find(([id]) => id === openId);
@@ -35,25 +35,22 @@ export default function Pages({ openId, onOpen }) {
   return (
     <div className="space-y-6">
       <Panel className="p-4 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-stone-700 max-w-2xl">Built-in pages keep their design. Here you can change their heading, introduction, search details and, for some, the text. New pages are for things like travel tips or questions and answers.</p>
+        <p className="text-sm text-stone-700 max-w-2xl">Built-in pages keep their design. Here you can change their heading, introduction, search details and, for some, the text. New pages are for things like travel tips.</p>
         <Button variant="primary" onClick={() => onOpen('new')}><Plus className="w-4 h-4" aria-hidden="true" /> New page</Button>
       </Panel>
       <Results state={pages} count={rows.length} empty="">
         <RecordTable label="Pages" rows={rows} onOpen={onOpen} columns={[
           ['Page', (p) => p.title], ['Kind', (p) => (p.builtIn ? 'Built in' : 'Added')],
-          ['Status', (p) => <StatusBadge status={p.status} label={p.status === 'original' ? 'Original text' : p.builtIn && p.status === 'draft' ? 'Changes not published' : undefined} />],
+          ['Status', (p) => <ContentStatus type="pages" record={p} />],
           ['Website', (p) => (p.builtIn || p.status === 'published' ? <OpenLink href={address(p)}>View</OpenLink> : 'Not public')],
         ]} />
       </Results>
       {(openId === 'new' || (record && !pages.loading)) && (
-        <RecordModal key={`${openId}${Boolean(current)}`} type="pages" title={record ? record.title : 'New page'} size="max-w-3xl" record={openId === 'new' ? undefined : record} fields={fields}
-          subtitle={current ? <StatusBadge status={current.status} /> : 'Changes start as a draft. Publish them when they are ready.'}
+        <ContentEditor key={`${openId}${Boolean(current)}`} type="pages" title={record ? record.title : 'New page'} record={openId === 'new' ? undefined : record} fields={fields} builtIn={Boolean(definition)}
+          preview={record && address({ ...record, builtIn: Boolean(definition) })}
           onClose={() => onOpen(null)} onSaved={openId === 'new' ? onOpen : undefined}
           extra={record?.fresh ? { title: record.title } : {}}
-          remove={current && { name: current.title, message: definition ? 'Your changes are removed and the page shows its original text.' : undefined }}
-          actions={({ changed }) => current && <PublishButton type="pages" record={current} changed={changed} builtIn={Boolean(definition)} />}>
-          {current && <Versions type="pages" record={current} onRestored={() => onOpen(null)} />}
-        </RecordModal>
+          remove={current && { name: current.title, message: definition ? 'Your changes are removed and the page shows its original text.' : 'It disappears from the website. An administrator can bring it back from the Publishing page.' }} />
       )}
     </div>
   );

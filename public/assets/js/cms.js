@@ -5,18 +5,23 @@
  */
 import { collection, doc, getDoc, getDocs, query, where } from 'firebase/firestore';
 import { db } from './firebase-config.js';
+import { isPreview, previewRecords } from './preview.js';
 import { SITE, whatsappLink } from './site-config.js';
 import { escapeHtml, safeImageUrl } from './ui.js';
 
-const published = async (name) => (await getDocs(query(collection(db, name), where('status', '==', 'published')))).docs.map((d) => ({ ...d.data(), id: d.id }));
-let destinationsPromise;
-export const fetchDestinations = () => {
-  destinationsPromise ??= published('destinations').then((list) => list.sort((a, b) => (a.order || 0) - (b.order || 0) || a.name.localeCompare(b.name)));
-  return destinationsPromise;
+const published = async (name) => await previewRecords(name) || (await getDocs(query(collection(db, name), where('status', '==', 'published')))).docs.map((d) => ({ ...d.data(), id: d.id }));
+const lists = {};
+/** Published records in the order staff chose. */
+export const fetchPublishedList = (name) => {
+  lists[name] ??= published(name).then((list) => list.sort((a, b) => (a.order || 0) - (b.order || 0) || String(a.name || a.title || '').localeCompare(String(b.name || b.title || ''))));
+  return lists[name];
 };
+export const fetchDestinations = () => fetchPublishedList('destinations');
 /** Published record, or null when it does not exist or is not public. */
 export const fetchPublished = async (name, id) => {
   if (!/^[a-z0-9-]{1,100}$/.test(id || '')) return null;
+  const draft = isPreview && (await previewRecords(name))?.find((r) => r.id === id);
+  if (draft) return draft;
   try {
     const data = (await getDoc(doc(db, name, id))).data();
     return data?.status === 'published' ? { ...data, id } : null;
@@ -57,12 +62,12 @@ export const richText = (text) => String(text || '').split(/\n\s*\n/).map((block
   return parts.join('');
 }).join('');
 
-export const setMeta = ({ title, description, image, path }) => {
+export const setMeta = ({ title, description, image, path, socialTitle, socialDescription }) => {
   const set = (selector, value) => { if (value) document.querySelector(selector)?.setAttribute('content', value); };
   if (title) document.title = title.includes(SITE.name) ? title : `${title} | ${SITE.name}`;
-  set('meta[property="og:title"]', title);
+  set('meta[property="og:title"]', socialTitle || title);
   set('meta[name="description"]', description);
-  set('meta[property="og:description"]', description);
+  set('meta[property="og:description"]', socialDescription || description);
   if (image) set('meta[property="og:image"]', new URL(image, SITE.url).href);
   if (path) {
     set('meta[property="og:url"]', SITE.url + path);
@@ -119,7 +124,7 @@ const applyPage = async () => {
   if (page.heroText && intro?.tagName === 'P') intro.textContent = page.heroText;
   const body = document.querySelector('[data-cms-body]');
   if (page.body && body) body.innerHTML = richText(page.body);
-  setMeta({ title: page.seoTitle, description: page.seoDescription });
+  setMeta({ title: page.seoTitle, description: page.seoDescription, socialTitle: page.socialTitle, socialDescription: page.socialDescription, image: page.socialImage });
 };
 
 const applyFooter = async () => {

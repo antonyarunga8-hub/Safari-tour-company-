@@ -9,8 +9,11 @@ const ROLES = {
   content: ['content'],
   marketing: ['marketing'],
   marketing_lead: ['marketing', 'marketing_lead'],
+  operations: ['operations'],
+  // Runs every team and approves their work. Access, settings and deletions stay with administrators.
+  manager: ['manager', 'sales', 'suppliers', 'content', 'marketing', 'marketing_lead', 'operations'],
 };
-const AREAS = ['sales', 'suppliers', 'content', 'marketing'];
+const AREAS = ['sales', 'suppliers', 'content', 'marketing', 'operations'];
 
 /** Turns validation problems into clear client errors and hides everything unexpected. */
 const guarded = (name, handler) => async (request) => {

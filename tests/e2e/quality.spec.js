@@ -2,7 +2,7 @@ const Axe = require('@axe-core/playwright').default;
 const { test, expect, db, logInAdmin } = require('./helpers');
 const { build } = require('../../functions/data/marketing-plan');
 
-const PAGES = ['', 'packages.html', 'package-detail.html?slug=kenya-big-five', 'gallery.html', 'reviews.html', 'about.html', 'contact.html', 'destinations.html', 'destination.html?slug=quality-place', 'page.html?slug=quality-page', 'partners.html', 'login.html', 'signup.html', 'terms.html', 'privacy.html', '404.html'];
+const PAGES = ['', 'packages.html', 'package-detail.html?slug=kenya-big-five', 'gallery.html', 'reviews.html', 'about.html', 'contact.html', 'destinations.html', 'destination.html?slug=quality-place', 'page.html?slug=quality-page', 'partners.html', 'faq.html', 'trip.html', 'partner-documents.html', 'login.html', 'signup.html', 'terms.html', 'privacy.html', '404.html'];
 const scan = async (page) => {
   const { violations } = await new Axe({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   return violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`);
@@ -73,7 +73,7 @@ for (const viewport of [{ width: 1366, height: 850 }, { width: 375, height: 812 
     expect.soft(await scan(page), 'sign in').toEqual([]);
     await logInAdmin(page);
     for (const id of ['dashboard', 'tasks', 'tasks/t1', 'bookings', 'bookings/demo1', 'inquiries', 'leads', 'leads/l1', 'customers', 'customers/c1', 'care', 'care/wa_254700000099', 'suppliers', 'suppliers/s1',
-      'packages', 'destinations', 'destinations/quality-place', 'pages', 'pages/about', 'gallery', 'reviews', 'calendar', 'calendar/new', 'campaigns', 'team', 'automation', 'activity', 'settings']) {
+      'packages', 'destinations', 'destinations/quality-place', 'pages', 'pages/about', 'gallery', 'reviews', 'calendar', 'calendar/new', 'campaigns', 'team', 'automation', 'activity', 'settings', 'notifications', 'reports', 'faqs', 'faqs/new', 'people', 'people/new', 'offers', 'offers/new', 'media', 'publishing', 'department']) {
       await page.goto(`/admin/#${id}`);
       await expect(page.getByText('Loading...')).toHaveCount(0);
       await page.waitForTimeout(400);
@@ -82,7 +82,7 @@ for (const viewport of [{ width: 1366, height: 850 }, { width: 375, height: 812 
       expect.soft(await fits(page), `${id} scrolls sideways`).toBe(true);
     }
     await page.goto('/admin/#packages');
-    await page.getByRole('button', { name: 'Edit Amboseli Elephant Safari' }).click();
+    await page.getByRole('button', { name: 'Amboseli Elephant Safari' }).click();
     expect.soft(await scan(page), 'package editor').toEqual([]);
   });
 }

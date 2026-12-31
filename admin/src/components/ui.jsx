@@ -147,7 +147,7 @@ export function Modal({ title, subtitle, onClose, footer, size = 'max-w-lg', chi
   }, []);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-stone-900/60">
+    <div className="fixed inset-0 !m-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-stone-900/60">
       <div ref={box} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className={`bg-white rounded-2xl w-full ${size} max-h-[92vh] flex flex-col shadow-2xl focus:outline-none`}>
         <div className="p-5 border-b border-stone-200 flex items-start justify-between gap-3">
           <div>

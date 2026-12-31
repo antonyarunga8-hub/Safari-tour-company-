@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { onIdTokenChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { auth } from '../firebase';
+import { ROLE_AREAS } from '../lib/options';
 
 const AuthContext = createContext(null);
 
@@ -35,11 +36,10 @@ export function AuthProvider({ children }) {
 
   const { isAdmin, roles } = state;
   const access = useMemo(() => {
-    const areas = new Set(roles.map((role) => (role === 'marketing_lead' ? 'marketing' : role)));
+    const areas = new Set(roles.flatMap((role) => ROLE_AREAS[role] || []));
     return {
       isStaff: isAdmin || areas.size > 0,
       can: (area) => isAdmin || areas.has(area),
-      canApprove: isAdmin || roles.includes('marketing_lead'),
     };
   }, [isAdmin, roles]);
 

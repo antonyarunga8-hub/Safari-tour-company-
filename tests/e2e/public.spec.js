@@ -34,6 +34,7 @@ test('a visitor sends a booking request that is stored as pending, not confirmed
   await page.locator('#terms-agree').check();
   await page.locator('#btn-submit').click();
   await expect(page.locator('#booking-done-view')).toContainText('not confirmed yet');
+  await expect(page.locator('#trip-link')).toHaveAttribute('href', /^\/trip\.html#.+\..+/);
   const reference = await page.locator('.booking-reference').textContent();
   const [stored, ...others] = await bookingsFor('traveller@example.test');
   expect(others).toHaveLength(0);
@@ -120,6 +121,19 @@ test('a customer sees only their own trips', async ({ page }) => {
   await expect(page.locator('#trips')).not.toContainText('Test Traveller');
 });
 
+test('only approved reviews and confirmed facts are published', async ({ page }) => {
+  await page.goto('/');
+  const cards = page.locator('#guest-reviews-list .review-card');
+  await expect(cards.first()).toBeVisible();
+  const approved = (await db.collection('reviews').where('status', '==', 'approved').get()).docs.map((d) => d.data().comment);
+  for (const text of await cards.locator('p:first-of-type').allTextContents()) expect(approved).toContain(text);
+  // Held back until the owner confirms them: see docs/CLAIMS-REGISTER.md.
+  for (const path of ['/', '/about.html', '/contact.html', '/reviews.html', '/package-detail.html?slug=kenya-big-five']) {
+    await page.goto(path);
+    await expect(page.locator('main')).not.toContainText(/5000\+|award|guaranteed sighting|since 2010|Founded in|123 Safari/i);
+  }
+});
+
 test('a review waits for approval and cannot be repeated', async ({ page }) => {
   await logIn(page);
   await expect(page).not.toHaveURL(/login/);
@@ -167,4 +181,43 @@ test('the site still shows safaris when the database is unreachable', async ({ p
   await page.route('http://127.0.0.1:8280/**', (route) => route.abort());
   await page.goto('/packages.html');
   await expect(page.locator('.card-title')).toHaveCount(6);
+});
+
+test('extras are priced, closed dates are refused, and built-in questions show', async ({ page }) => {
+  const ref = db.doc('packages/package-kenya-big-five');
+  await ref.set({ extras: [{ name: 'Balloon flight', priceUsd: 450, per: 'person', description: '' }, { name: 'Private guide', priceUsd: 200, per: 'group', description: '' }], unavailable: [{ from: '2027-05-01', to: '2027-05-20', note: '' }] }, { merge: true });
+  await openPackage(page);
+  await expect(page.locator('#package-extras li')).toHaveCount(2);
+  // A custom quote may ask for closed dates; a booking may not.
+  await page.locator('#start-quote-btn').click();
+  await page.locator('#start-date').fill('2027-04-29');
+  await page.locator('#btn-next').click();
+  await expect(page.locator('#guest-count')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.locator('#start-booking-btn').click();
+  await page.locator('#start-date').fill('2027-04-29');
+  await page.locator('#btn-next').click();
+  await expect(page.locator('#step-1 .field-error')).toContainText('not available on these dates');
+  await page.locator('#start-date').fill('2027-09-10');
+  await page.locator('#btn-next').click();
+  await page.locator('#guest-count').fill('2');
+  await page.getByLabel(/Balloon flight/).check();
+  await page.getByLabel(/Private guide/).check();
+  await page.locator('#btn-next').click();
+  await page.locator('#contact-name').fill('Extra Person');
+  await page.locator('#contact-email').fill('extra@example.test');
+  await page.locator('#contact-phone').fill('+254 711 222 444');
+  await page.locator('#btn-next').click();
+  await expect(page.locator('#booking-total-price')).toHaveText('$4,100');
+  await page.locator('#terms-agree').check();
+  await page.locator('#btn-submit').click();
+  await expect(page.locator('#booking-done-view')).toContainText('not confirmed yet');
+  expect((await bookingsFor('extra@example.test'))[0]).toMatchObject({ totalPrice: 4100, guests: 2 });
+  await page.locator('#trip-link').click();
+  await expect(page.locator('#trip')).toContainText('Balloon flight, Private guide');
+  await ref.update({ extras: [], unavailable: [] });
+  await page.goto('/faq.html');
+  await expect(page.locator('#faq-list details')).toHaveCount(5);
+  await page.goto('/packages.html?preview=1');
+  await expect(page.locator('#preview-bar')).toContainText('Sign in to the staff portal');
 });

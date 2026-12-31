@@ -4,7 +4,8 @@ export const errorMessage = (error) => {
   if (['permission-denied', 'unauthenticated', 'unauthorized'].includes(code)) {
     return 'The server refused this. Your role may not include this, or your access has changed.';
   }
-  return 'This did not work and nothing was changed. Check your connection and try again.';
+  if (code === 'deadline-exceeded') return 'This is taking longer than usual and may still finish. Reload the page and check before you try again.';
+  return 'This did not work. Check your connection, reload the page to see what was saved, and try again.';
 };
 
 export const millis = (value) => {
@@ -88,5 +89,3 @@ export const phoneDigits = (value) => {
 
 /** Only secure web addresses and files on this site may be used as images. */
 export const isImageUrl = (url) => /^https:\/\/[^\s"'<>]+$/.test(url) || /^\/(?!\/)[^\s"'<>]+$/.test(url);
-
-export const slugify = (title) => title.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 100);

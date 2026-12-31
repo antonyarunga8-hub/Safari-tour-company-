@@ -8,7 +8,8 @@ const { FieldValue, Timestamp } = require('firebase-admin/firestore');
 
 const { ValidationError, DOC_ID_RE, text, email } = require('./lib/validation');
 const { F, clean, phoneDigits, isDate } = require('./lib/fields');
-const { RECORDS, SUPPLIER_TYPES } = require('./lib/records');
+const { SUPPLIER_TYPES, FUNCTIONS } = require('./lib/records');
+const { saveRecord } = require('./lib/saveRecord');
 const { ROLES, guarded, requireAdmin, requireStaff } = require('./lib/access');
 const { today, addDays } = require('./lib/dates');
 const { hash } = require('./lib/booking');
@@ -16,8 +17,11 @@ const { clientIp, consume } = require('./lib/rateLimit');
 const audit = require('./lib/audit');
 const mail = require('./lib/email');
 const crm = require('./lib/crm');
+const { SITE } = require('./lib/links');
+const { isLive, RECORDS } = require('./lib/records');
 const whatsapp = require('./lib/whatsapp');
-const { runDaily } = require('./lib/automation');
+const { runDaily, runHourly } = require('./lib/automation');
+const { publishDue } = require('./content');
 const { recordHealth, sendMail } = require('./lib/health');
 
 const db = admin.firestore();
@@ -32,117 +36,6 @@ const idOf = (data, field, label) => {
 
 // ---------------------------------------------------------------- Records
 
-const canWrite = (definition, actor, record) => {
-  const areas = typeof definition.areas === 'function' ? definition.areas(record) : definition.areas;
-  return areas.length === 0 || areas.some((area) => (area === 'admin' ? actor.isAdmin : actor.can(area)));
-};
-
-/** Reads every linked record and checks that it exists; staff must be active and hold the right role. */
-const loadLinks = async (tx, definition, next, changes) => {
-  const refs = {};
-  for (const [name, field] of Object.entries(definition.fields)) {
-    if (!next[name]) continue;
-    if (field.collection) {
-      const snap = await tx.get(db.collection(field.collection).doc(next[name]));
-      if (!snap.exists && changes[name]) throw new ValidationError(name, `${field.label} no longer exists.`);
-      refs[name] = snap.data() || {};
-    } else if (field.area && changes[name]) {
-      const person = (await tx.get(db.collection('staff').doc(next[name]))).data();
-      const area = typeof field.area === 'function' ? field.area(next) : field.area;
-      const allowed = person && person.active && (person.admin || area === 'general' || (person.roles || []).some((r) => (ROLES[r] || []).includes(area)));
-      if (!allowed) throw new ValidationError(name, `${field.label}: this person is not active on that team.`);
-    }
-  }
-  return refs;
-};
-
-const saveRecord = async (actor, input) => {
-  const { type, id: givenId, data } = input || {};
-  const definition = Object.prototype.hasOwnProperty.call(RECORDS, type) ? RECORDS[type] : null;
-  if (!definition) throw new ValidationError('type', 'This record type cannot be saved.');
-  if (givenId !== undefined && givenId !== null) idOf(input, 'id', 'Record');
-  const collection = db.collection(definition.collection || type);
-  const fixed = definition.fixedId || givenId || null;
-
-  const result = await db.runTransaction(async (tx) => {
-    let ref = fixed ? collection.doc(fixed) : null;
-    let snap = ref && await tx.get(ref);
-    const creating = !snap || !snap.exists;
-    const ownId = Boolean(definition.fixedId || (definition.allowId && givenId && definition.allowId(givenId)));
-    if (creating && fixed && !ownId) throw new HttpsError('not-found', 'This record no longer exists.');
-    if (creating && definition.noCreate) refuse('This record cannot be created here.');
-
-    const before = creating ? null : snap.data();
-    const changes = clean(definition.fields, data, creating);
-    if (definition.adjust) definition.adjust({ before, changes });
-    const next = { ...(before || {}), ...changes };
-    if ((before && !canWrite(definition, actor, before)) || !canWrite(definition, actor, next)) {
-      throw new HttpsError('permission-denied', 'Your role does not include this.');
-    }
-    const { steps } = definition;
-    if (creating && definition.startsAs && !definition.startsAs.includes(next.status)) refuse(`A new record starts as ${definition.startsAs[0]}.`);
-    if (before && steps && changes.status && changes.status !== before.status && !(steps[before.status] || []).includes(changes.status)) {
-      refuse(`This cannot go from ${before.status.replace(/_/g, ' ')} to ${changes.status.replace(/_/g, ' ')}.`);
-    }
-    if (!ref) {
-      const newId = definition.newId && definition.newId(next);
-      if (definition.newId && !newId) throw new ValidationError('name', 'Use a name with letters or numbers.');
-      ref = newId ? collection.doc(newId) : collection.doc();
-      if (newId && (await tx.get(ref)).exists) refuse(definition.duplicate);
-    }
-    if (type === 'customers' && (creating || changes.email || changes.phone)) await refuseTwin(tx, next, ref.id);
-
-    const refs = await loadLinks(tx, definition, next, changes);
-    let siblings = [];
-    if (definition.siblings) {
-      const [field, value] = definition.siblings(next);
-      siblings = (await tx.get(collection.where(field, '==', value))).docs.filter((d) => d.id !== ref.id).map((d) => d.data());
-    }
-    const context = { id: ref.id, before, next, changes, actor, creating, ownId, refs, siblings };
-    if (definition.guard) definition.guard(context);
-    const derived = definition.derive ? definition.derive(context) : {};
-
-    const fields = audit.changedFields(before, { ...(before || {}), ...changes });
-    if (!creating && fields.length === 0) return { id: ref.id, before, next, unchanged: true };
-    if (definition.revisions && before) {
-      tx.set(db.collection('contentRevisions').doc(), { collection: ref.parent.id, recordId: ref.id, data: Object.fromEntries(Object.keys(definition.fields).map((k) => [k, before[k] === undefined ? null : before[k]])), savedAt: now(), savedBy: actor.actorUid });
-    }
-    const stamp = { updatedAt: now(), updatedBy: actor.actorUid };
-    if (creating) tx.set(ref, { ...(definition.defaults || {}), ...changes, ...derived, createdAt: now(), createdBy: actor.actorUid, ...stamp });
-    else tx.update(ref, { ...changes, ...derived, ...stamp });
-    const moved = before && (changes.status || changes.stage) && (before.status !== next.status || before.stage !== next.stage);
-    tx.set(db.collection('auditLogs').doc(), audit.entry({
-      ...actorFields(actor),
-      action: `${type}.${creating ? 'create' : 'update'}`,
-      target: `${ref.parent.id}/${ref.id}`,
-      details: {
-        label: (definition.label && definition.label({ ...next, ...derived })) || null,
-        fields,
-        ...(moved ? { from: before.status || before.stage || null, to: next.status || next.stage || null } : {}),
-      },
-    }));
-    return { id: ref.id, before, next, creating };
-  });
-  if (type === 'tasks' && !result.unchanged) await announceTask(actor, result);
-  return { id: result.id };
-};
-
-const refuseTwin = async (tx, next, id) => {
-  const customers = db.collection('customers');
-  const matches = [];
-  if (next.email) matches.push(...(await tx.get(customers.where('email', '==', next.email).limit(2))).docs);
-  if (next.phone) matches.push(...(await tx.get(customers.where('phoneDigits', '==', phoneDigits(next.phone)).limit(2))).docs);
-  if (matches.some((d) => d.id !== id)) refuse('Another customer already has this email or phone number.');
-};
-
-const announceTask = async (actor, { id, before, next }) => {
-  const { assigneeUid } = next;
-  if (!assigneeUid || assigneeUid === actor.actorUid || (before && before.assigneeUid === assigneeUid)) return;
-  const person = (await db.collection('staff').doc(assigneeUid).get()).data();
-  const assigneeEmail = person && person.email ? await sendMail(mail.taskAssigned(person, next)) : 'no_address';
-  await db.collection('tasks').doc(id).update({ assigneeEmail });
-};
-
 exports.saveRecord = onCall(guarded('saveRecord', (request) => saveRecord(requireStaff(request), request.data)));
 
 // ---------------------------------------------------------------- Team
@@ -156,6 +49,7 @@ exports.setStaffAccess = onCall(guarded('setStaffAccess', async (request) => {
     title: F.text('Job title', { max: 100 }),
     responsibilities: F.text('Responsibilities', { max: 2000, multiline: true }),
     roles: F.list('Roles', { of: Object.keys(ROLES) }),
+    functions: F.list('Marketing functions', { of: FUNCTIONS }),
     admin: F.flag('Administrator'),
     active: F.flag('Active', { initial: true }),
   }, Object.fromEntries(Object.entries(data).filter(([k]) => k !== 'email')), true);
@@ -219,8 +113,9 @@ exports.logInteraction = onCall(guarded('logInteraction', async (request) => {
   return { saved: true };
 }));
 
-const conversationFor = async (customer) => {
-  const digits = phoneDigits(customer.phone);
+/** One conversation per phone number. `from`: the number a message really came from. */
+const conversationFor = async (customer, from = null) => {
+  const digits = from || phoneDigits(customer.phone);
   if (!digits) refuse('Add a phone number to this customer first.');
   const ref = db.collection('conversations').doc(`wa_${digits}`);
   const settings = await crm.automationSettings(db);
@@ -228,7 +123,15 @@ const conversationFor = async (customer) => {
     channel: 'whatsapp', phoneDigits: digits, customerId: customer.id, customerName: customer.name, subject: '', status: 'waiting_customer',
     assigneeUid: customer.ownerUid || settings.salesUid || null, followUpDate: null, lastInboundAt: null, lastMessageAt: now(), lastMessage: '', createdAt: now(), updatedAt: now(), updatedBy: null,
   }).catch((error) => { if (error.code !== 6) throw error; });
+  if ((await ref.get()).data().customerId !== customer.id) refuse('This phone number already has a conversation with another customer. Record the message there, or ask a manager to merge the two profiles if they are the same person.');
   return ref;
+};
+/** Who a WhatsApp number belongs to: the customer it already has a conversation with, or a match by phone. */
+const customerForNumber = async (digits, name) => {
+  const conversation = (await db.collection('conversations').doc(`wa_${digits}`).get()).data();
+  const known = conversation && await db.collection('customers').doc(conversation.customerId).get();
+  if (known && known.exists) return { id: known.id, ...known.data() };
+  return crm.upsertCustomer(db, { name, phone: `+${digits}`, source: 'whatsapp' });
 };
 
 /** Adds one message and moves the conversation, history and lead with it. Returns false for a repeat. */
@@ -239,6 +142,12 @@ const addMessage = async (ref, messageId, { direction, body, delivery, by = null
     if (message.exists) return null;
     const sentAt = Timestamp.fromMillis(sentMs);
     const { customerId, lastInboundAt } = conversation.data();
+    if (direction === 'internal') {
+      // A note for colleagues: the customer still waits for the same reply as before.
+      tx.set(messageRef, { direction, body, delivery, by, waMessageId: null, sentAt, createdAt: now() });
+      tx.update(ref, { updatedAt: now(), updatedBy: by });
+      return customerId;
+    }
     const inboundMs = direction === 'in' ? Math.max(sentMs, lastInboundAt ? lastInboundAt.toMillis() : 0) : 0;
     tx.set(messageRef, { direction, body, delivery, by, waMessageId, sentAt, createdAt: now() });
     tx.update(ref, {
@@ -250,7 +159,7 @@ const addMessage = async (ref, messageId, { direction, body, delivery, by = null
     tx.set(customerRef, { lastContactAt: now() }, { merge: true });
     return customerId;
   });
-  if (!added) return false;
+  if (!added || direction === 'internal') return Boolean(added);
   const lead = await crm.openLeadOf(db, added);
   if (direction === 'out' && lead && lead.data().stage === 'new') {
     await lead.ref.update({ stage: 'contacted', stageChangedAt: now(), updatedAt: now() });
@@ -261,6 +170,7 @@ const addMessage = async (ref, messageId, { direction, body, delivery, by = null
 
 /**
  * mode "record": staff used the WhatsApp app themselves and note what was said.
+ * mode "note":   a remark for colleagues, never sent to the customer.
  * mode "send":   the server sends through the WhatsApp Cloud API. Refused when it is not connected.
  */
 exports.careMessage = onCall(guarded('careMessage', async (request) => {
@@ -269,11 +179,19 @@ exports.careMessage = onCall(guarded('careMessage', async (request) => {
   const customerSnap = await db.collection('customers').doc(idOf(data, 'customerId', 'Customer')).get();
   if (!customerSnap.exists) throw new HttpsError('not-found', 'This customer no longer exists.');
   const body = text(data, 'body', { min: 1, max: 4096, label: 'Message', multiline: true });
-  if (!['record', 'send'].includes(data.mode)) throw new ValidationError('mode', 'Choose how the message was sent.');
+  if (!['record', 'send', 'note'].includes(data.mode)) throw new ValidationError('mode', 'Choose how the message was sent.');
   if (data.mode === 'record' && !['in', 'out'].includes(data.direction)) throw new ValidationError('direction', 'Say who sent the message.');
   if (data.mode === 'send' && !whatsapp.canSend()) refuse('WhatsApp sending is not connected. Send it from the WhatsApp app, then record it here.');
 
-  const ref = await conversationFor({ id: customerSnap.id, ...customerSnap.data() });
+  const customer = { id: customerSnap.id, ...customerSnap.data() };
+  // A customer can write from a second number. The answer goes to the conversation staff have open.
+  const open = data.conversationId ? (await db.collection('conversations').doc(idOf(data, 'conversationId', 'Conversation')).get()).data() : null;
+  if (data.conversationId && (!open || open.customerId !== customer.id)) throw new ValidationError('conversationId', 'This conversation belongs to another customer.');
+  const ref = await conversationFor(customer, open && open.phoneDigits);
+  if (data.mode === 'note') {
+    await addMessage(ref, null, { direction: 'internal', body, delivery: 'note', by: actor.actorUid });
+    return { conversationId: ref.id, delivery: 'note' };
+  }
   if (data.mode === 'record') {
     await addMessage(ref, null, { direction: data.direction, body, delivery: 'recorded', by: actor.actorUid });
     return { conversationId: ref.id, delivery: 'recorded' };
@@ -298,8 +216,9 @@ exports.whatsappWebhook = onRequest(async (req, res) => {
   try {
     const { messages, statuses } = whatsapp.parseEvents(req.body);
     for (const m of messages) {
-      const customer = await crm.upsertCustomer(db, { name: m.name, phone: `+${phoneDigits(m.from)}`, source: 'whatsapp' });
-      const ref = await conversationFor(customer);
+      const from = phoneDigits(m.from);
+      const customer = await customerForNumber(from, m.name);
+      const ref = await conversationFor(customer, from);
       const isNew = await addMessage(ref, hash(m.id).slice(0, 40), { direction: 'in', body: m.body, delivery: 'received', sentMs: m.sentMs, waMessageId: m.id });
       if (isNew && !(await crm.openLeadOf(db, customer.id))) {
         await db.collection('leads').doc(`wa_${hash(m.id).slice(0, 30)}`).set(crm.newLead(customer, { title: 'WhatsApp message', source: 'whatsapp', ownerUid: customer.ownerUid || null }));
@@ -372,10 +291,13 @@ exports.importStarter = onCall(guarded('importStarter', async (request) => {
   let records;
   if (kind === 'templates') {
     actor = requireStaff(request, 'sales');
-    records = require('./data/message-templates').map(({ id, ...t }) => ['messageTemplates', id, { ...t, isActive: true }]);
+    records = require('./data/message-templates').map(({ id, ...t }) => ['messageTemplates', id, { ...t, isActive: true, approved: false }]);
   } else if (kind === 'destinations') {
     actor = requireStaff(request, 'content');
     records = require('./data/destinations').map(({ id, ...d }) => ['destinations', id, { ...d, status: 'draft' }]);
+  } else if (kind === 'faqs') {
+    actor = requireStaff(request, 'content');
+    records = require('./data/faqs').map(({ id, ...f }, order) => ['faqs', id, { ...f, order, status: 'draft' }]);
   } else if (kind === 'marketing') {
     actor = requireStaff(request, 'marketing');
     if (!isDate(startDate) || new Date(`${startDate}T00:00:00Z`).getUTCDay() !== 1) throw new ValidationError('startDate', 'Choose a Monday to start on.');
@@ -400,32 +322,37 @@ exports.importStarter = onCall(guarded('importStarter', async (request) => {
 /** Website leads per campaign, as totals only: marketing staff do not see customer details. */
 exports.campaignReport = onCall(guarded('campaignReport', async (request) => {
   requireStaff(request, 'marketing');
-  const leads = await db.collection('leads').where('campaign', '>', '').get();
-  const report = {};
-  for (const doc of leads.docs) {
-    const { campaign, stage, valueUsd } = doc.data();
-    const row = report[campaign] = report[campaign] || { leads: 0, won: 0, wonUsd: 0 };
+  const [report, channels] = [{}, {}];
+  const count = (group, key, { stage, valueUsd }) => {
+    const row = group[key] = group[key] || { leads: 0, won: 0, wonUsd: 0 };
     row.leads++;
-    if (stage === 'won') {
-      row.won++;
-      row.wonUsd += valueUsd || 0;
-    }
+    if (stage !== 'won') return;
+    row.won++;
+    row.wonUsd += valueUsd || 0;
+  };
+  for (const doc of (await db.collection('leads').get()).docs) {
+    const lead = doc.data();
+    if (lead.campaign) count(report, lead.campaign, lead);
+    if (lead.channel) count(channels, lead.channel, lead);
   }
-  return { report };
+  return { report, channels };
 }));
 
 // ---------------------------------------------------------------- Automation
 
-exports.dailyAutomation = onSchedule({ schedule: '0 6 * * *', timeZone: 'Africa/Nairobi', timeoutSeconds: 300 }, async () => {
-  const outcome = await runDaily(db, { trigger: 'schedule' });
-  logger.info('Daily automation finished', outcome);
-  if (outcome.failedRules && outcome.failedRules.length) throw new Error(`Rules failed: ${outcome.failedRules.join(', ')}`);
+// Every hour: publishes scheduled website content, and once a day, at the hour chosen on the
+// Automation page, runs the daily rules. A failed rule is tried again in the next two hours.
+exports.dailyAutomation = onSchedule({ schedule: '0 * * * *', timeZone: 'Africa/Nairobi', timeoutSeconds: 300 }, async () => {
+  const outcome = await runHourly(db, { publishDue });
+  logger.info('Hourly automation finished', outcome);
+  const failed = [...(outcome.content === 'failed' ? ['scheduled_content'] : []), ...(outcome.failedRules || [])];
+  if (failed.length) throw new Error(`Rules failed: ${failed.join(', ')}`);
 });
 
 exports.runAutomation = onCall({ timeoutSeconds: 300 }, guarded('runAutomation', async (request) => {
   const actor = requireAdmin(request);
-  const { tasksCreated, rules, failedRules } = await runDaily(db, { trigger: 'manual', actorUid: actor.actorUid });
-  return { tasksCreated, rules, failedRules };
+  const { tasksCreated, rules, failedRules, summary } = await runDaily(db, { trigger: 'manual', actorUid: actor.actorUid });
+  return { tasksCreated, rules, failedRules, summary };
 }));
 
 exports.onInquiryCreate = onDocumentCreated('inquiries/{inquiryId}', async (event) => {
@@ -451,8 +378,7 @@ exports.integrationStatus = onCall(guarded('integrationStatus', async (request) 
 
 // ---------------------------------------------------------------- Search engines
 
-const SITE_URL = 'https://safari-tour-701eb.web.app';
-const STATIC_PAGES = ['/', '/packages.html', '/destinations.html', '/gallery.html', '/reviews.html', '/about.html', '/contact.html', '/partners.html', '/privacy.html', '/terms.html'];
+const STATIC_PAGES = ['/', '/packages.html', '/destinations.html', '/gallery.html', '/reviews.html', '/about.html', '/contact.html', '/faq.html', '/partners.html', '/privacy.html', '/terms.html'];
 exports.sitemap = onRequest(async (req, res) => {
   const [packages, destinations, pages] = await Promise.all([
     db.collection('packages').get(),
@@ -467,5 +393,36 @@ exports.sitemap = onRequest(async (req, res) => {
     ...pages.docs.filter((d) => !d.data().builtIn).map((d) => link('/page.html', d.id)),
   ];
   res.set('Cache-Control', 'public, max-age=3600').type('application/xml')
-    .send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${SITE_URL}${mail.escapeHtml(u)}</loc></url>`).join('\n')}\n</urlset>\n`);
+    .send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${SITE}${mail.escapeHtml(u)}</loc></url>`).join('\n')}\n</urlset>\n`);
+});
+
+const SHARED = {
+  safari: { collection: 'packages', find: async (slug) => (await db.collection('packages').where('slug', '==', slug).limit(1).get()).docs[0] || db.collection('packages').doc(`package-${slug}`).get(), page: '/package-detail.html', read: (d) => [d.title, d.description, d.heroImage || (d.images || [])[0]] },
+  destination: { collection: 'destinations', find: (slug) => db.collection('destinations').doc(slug).get(), page: '/destination.html', read: (d) => [`${d.name}, ${d.country}`, d.summary, d.heroImage] },
+  page: { collection: 'pages', find: (slug) => db.collection('pages').doc(slug).get(), page: '/page.html', read: (d) => [d.title, d.heroText, d.heroImage] },
+};
+/**
+ * Address used by the share buttons. Social networks do not run scripts, so they need the title,
+ * text and photo in the page itself. People are sent straight on to the real page.
+ */
+exports.share = onRequest(async (req, res) => {
+  const [kind, slug] = req.path.split('/').filter(Boolean).slice(-2);
+  const shared = Object.prototype.hasOwnProperty.call(SHARED, kind) ? SHARED[kind] : null;
+  const snap = shared && DOC_ID_RE.test(slug || '') ? await shared.find(slug) : null;
+  const data = snap && snap.exists ? snap.data() : null;
+  if (!data || !isLive(RECORDS[shared.collection], data)) return res.redirect(302, '/404.html');
+  const [title, description, image] = shared.read(data);
+  const target = `${shared.page}?slug=${encodeURIComponent(slug)}`;
+  const e = mail.escapeHtml;
+  const photo = data.socialImage || image || '/assets/images/hero-safari.jpg';
+  const tags = {
+    'og:type': 'website', 'og:site_name': 'Wild Safari Tours', 'og:title': data.socialTitle || data.seoTitle || title,
+    'og:description': (data.socialDescription || data.seoDescription || description || '').slice(0, 200), 'og:image': photo.startsWith('/') ? SITE + photo : photo, 'og:url': `${SITE}/share/${kind}/${slug}`,
+  };
+  return res.set('Cache-Control', 'public, max-age=600').set('X-Robots-Tag', 'noindex').type('html').send(`<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>${e(tags['og:title'])}</title>
+${Object.entries(tags).map(([k, v]) => `<meta property="${k}" content="${e(v)}">`).join('\n')}
+<meta name="twitter:card" content="summary_large_image"><link rel="canonical" href="${SITE}${e(target)}">
+<meta http-equiv="refresh" content="0; url=${e(target)}"></head>
+<body><p><a href="${e(target)}">${e(tags['og:title'])}</a></p></body></html>`);
 });

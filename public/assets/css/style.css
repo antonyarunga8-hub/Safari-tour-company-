@@ -1566,6 +1566,14 @@ body:not(.has-hero) main { padding-top: 5rem; }
 .review-card:hover, .trip-card:hover { transform: none; }
 .review-name, .trip-title { font-size: 1.25rem; margin-bottom: 0; }
 .review-card p, .trip-card > p { margin: var(--spacing-sm) 0 0; }
+.pre-line { white-space: pre-line; overflow-wrap: anywhere; }
+.history li { padding: var(--spacing-sm) 0; border-top: 1px solid var(--color-border); overflow-wrap: anywhere; }
+.traveller-row { border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--spacing-md); margin-bottom: var(--spacing-md); min-width: 0; }
+.form-inset { padding: var(--spacing-md); }
+.extra-choice { display: flex; gap: var(--spacing-sm); align-items: flex-start; padding: 6px 0; }
+.share-row { display: flex; flex-wrap: wrap; gap: var(--spacing-md); margin-top: var(--spacing-md); }
+.share-row button { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
+.preview-bar { position: fixed; inset: auto 0 0; z-index: 2000; margin: 0; padding: 0.75rem 1rem; background: #1b320d; color: #fff; text-align: center; font-weight: 600; }
 .rating-average { font-size: 2.25rem; font-weight: 700; margin-bottom: var(--spacing-sm); }
 .rating-average .stars { font-size: 1.25rem; }
 .trip-facts, .summary-box dl { display: grid; gap: var(--spacing-sm); }
@@ -1628,3 +1636,7 @@ main section[style*="color: white"] p { color: #fff; }
 .page-status { padding-top: 140px; min-height: 50vh; }
 .steps-list { list-style: decimal; padding-left: 1.25rem; }
 .steps-list li { margin-bottom: 12px; }
+
+#booking-extras { border: 0; margin-inline: 0; padding: 0; min-width: 0; }
+.extra-choice { display: flex; align-items: center; gap: .6rem; padding: .35rem 0; cursor: pointer; }
+.extra-choice input { width: 1.1rem; height: 1.1rem; margin: 0; flex: none; }

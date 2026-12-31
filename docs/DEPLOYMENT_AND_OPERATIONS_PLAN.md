@@ -89,7 +89,7 @@ Until step 4 succeeds, treat it as not connected.
 7. Send a partner application; it appears under Suppliers with a task.
 8. Sign in as a person with one role; only that team's pages show.
 9. Open `/sitemap.xml`.
-10. The next morning, Automation lists a run at 06:00.
+10. The next morning, Automation lists a run at the hour you set.
 11. Delete the test records.
 
 ## Roll back
@@ -111,4 +111,4 @@ Roll back website and rules together: the old website writes directly, which the
 - **Email failures:** bookings store `notifications.customer`. `failed` means contact that customer by hand.
 - **Someone leaves:** untick "Has access" on the Team page; access ends within an hour. Reassign their open tasks.
 - **Failed automation rules** are shown in red under Automation and raise a function error.
-- **Privacy requests:** delete the person's bookings, inquiries, reviews, leads and customer record in the portal, and their account and subscription in the console.
+- **Privacy requests:** use **Erase on request** on the customer's profile (administrators), then delete their website account in the console. See [DATA-PROTECTION.md](DATA-PROTECTION.md).

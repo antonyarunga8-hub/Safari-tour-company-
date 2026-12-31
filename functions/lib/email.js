@@ -45,11 +45,16 @@ const bookingRows = (booking) => {
     ['Travellers', booking.guests],
     ['Travel dates', booking.travelDates],
   ];
-  if (booking.totalPrice) rows.push(['Estimated total', money(booking.totalPrice)]);
+  for (const extra of booking.extras || []) rows.push(['Optional extra', extra.name]);
+  if (booking.totalPrice) rows.push([booking.type === 'quote' ? 'Quoted total' : 'Estimated total', money(booking.totalPrice)]);
   return `<ul>${rows.map(([k, v]) => `<li><strong>${k}:</strong> ${escapeHtml(v)}</li>`).join('')}</ul>`;
 };
 
-const bookingReceived = (booking) => {
+const button = (link, label) => `<p><a href="${escapeHtml(link)}" style="background:#2D5016;color:#fff;padding:12px 18px;border-radius:8px;text-decoration:none;">${escapeHtml(label)}</a></p>
+  <p>This link is private to you. Please do not forward it.</p>`;
+const paragraphs = (value) => escapeHtml(value).split(/\n+/).filter(Boolean).map((line) => `<p>${line}</p>`).join('');
+
+const bookingReceived = (booking, link) => {
   const quote = booking.type === 'quote';
   return {
     to: booking.customer.email,
@@ -58,7 +63,7 @@ const bookingReceived = (booking) => {
       <p>Dear ${escapeHtml(booking.customer.name)},</p>
       <p>Thank you for choosing Wild Safari Tours. This is not a confirmation yet:
       our team will check availability and contact you.</p>
-      ${bookingRows(booking)}`),
+      ${bookingRows(booking)}${link ? button(link, 'Follow your request') : ''}`),
   };
 };
 
@@ -76,15 +81,36 @@ const STATUS_COPY = {
   cancelled: ['Your safari request has been cancelled', 'Your request has been cancelled. If you did not expect this, please contact us.'],
 };
 
-const bookingStatus = (booking) => {
+const bookingStatus = (booking, link) => {
   const copy = STATUS_COPY[booking.status];
   if (!copy) return null;
   return {
     to: booking.customer.email,
     subject: `${copy[0]}: ${booking.packageTitle}`,
-    html: layout(copy[0], `<p>Dear ${escapeHtml(booking.customer.name)},</p><p>${copy[1]}</p>${bookingRows(booking)}`),
+    html: layout(copy[0], `<p>Dear ${escapeHtml(booking.customer.name)},</p><p>${copy[1]}</p>${bookingRows(booking)}${link && booking.status === 'confirmed' ? `<p>Please add the names and needs of everyone travelling.</p>${button(link, 'Open your trip')}` : ''}`),
   };
 };
+
+const quoteSent = (booking, link) => ({
+  to: booking.customer.email,
+  subject: `Your quote: ${booking.packageTitle}`,
+  html: layout('Your quote is ready', `
+    <p>Dear ${escapeHtml(booking.customer.name)},</p>${paragraphs(booking.quote.message)}${bookingRows(booking)}
+    <p>You can accept or decline this quote until ${escapeHtml(booking.quote.validUntil)}. Your safari is confirmed only when we tell you so.</p>
+    ${button(link, 'Read and answer the quote')}`),
+});
+const bookingChanged = (booking, reason, link) => ({
+  to: booking.customer.email,
+  subject: `Your trip details have changed: ${booking.packageTitle}`,
+  html: layout('Your trip details have changed', `<p>Dear ${escapeHtml(booking.customer.name)},</p>${paragraphs(reason)}${bookingRows(booking)}${button(link, 'Open your trip')}`),
+});
+const requestDeclined = (booking, answer, link) => ({
+  to: booking.customer.email,
+  subject: `About your request: ${booking.packageTitle}`,
+  html: layout('We could not make this change', `<p>Dear ${escapeHtml(booking.customer.name)},</p>${paragraphs(answer)}${button(link, 'Open your trip')}`),
+});
+/** To the team. The reference is enough; details stay in the portal. */
+const customerAnswered = (title) => ({ to: adminEmail(), subject: title, text: `${title}\n\n${PORTAL}#bookings` });
 
 const inquiryReceived = (inquiry) => ({
   to: inquiry.email,
@@ -113,6 +139,21 @@ const supplierAlert = (supplier) => ({
   text: `${supplier.name} (${supplier.type}), ${supplier.location}, ${supplier.country}
 
 Review it at ${PORTAL}#suppliers`,
+});
+const supplierRequest = (supplier, message, link) => ({
+  to: supplier.email,
+  subject: `We need a little more information: ${supplier.name}`,
+  html: layout('We need a little more information', `<p>Dear ${escapeHtml(supplier.contactName || supplier.name)},</p>${paragraphs(message)}${button(link, 'Send documents')}`),
+});
+const SUMMARY = {
+  newInquiries: 'New website messages since yesterday', newBookings: 'New booking and quote requests since yesterday', pendingBookings: 'Requests waiting for an answer', acceptedQuotes: 'Accepted quotes to confirm',
+  openRequests: 'Changes or cancellations customers asked for', departures: 'Departures in the next 7 days', waitingConversations: 'Conversations waiting for us', lateTasks: 'Late tasks',
+  supplierApplications: 'Supplier applications to review', expiringDocuments: 'Supplier documents that expire soon', contentDue: 'Marketing items due in 7 days, not approved', websiteReview: 'Website changes to review',
+};
+const dailySummary = (person, summary, date) => ({
+  to: person.email,
+  subject: `Daily summary, ${date}`,
+  text: `Hello ${person.name},\n\n${Object.entries(SUMMARY).map(([key, label]) => `${label}: ${summary[key]}`).join('\n')}\n\n${PORTAL}`,
 });
 // Task emails carry titles only. Customer details stay in the portal.
 const taskAssigned = (person, task) => ({
@@ -143,6 +184,6 @@ const reviewRequest = (booking) => ({
 });
 
 module.exports = {
-  configured, supplierReceived, supplierAlert, taskAssigned, taskDigest, reviewRequest,
+  configured, quoteSent, bookingChanged, requestDeclined, customerAnswered, supplierRequest, dailySummary, SUMMARY, supplierReceived, supplierAlert, taskAssigned, taskDigest, reviewRequest,
   escapeHtml, send, bookingReceived, bookingAlert, bookingStatus, inquiryReceived, inquiryAlert,
 };

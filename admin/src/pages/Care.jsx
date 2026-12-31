@@ -2,21 +2,22 @@ import { useEffect, useMemo, useState } from 'react';
 import { collection } from 'firebase/firestore';
 import { Plus } from 'lucide-react';
 import { db } from '../firebase';
-import { Due, OpenLink, RecordModal, options, useStaffNames } from '../components/records';
-import { Button, Field, FilterTabs, Panel, Results, StatusBadge, inputClass, useFeedback } from '../components/ui';
+import { AskModal, Due, OpenLink, RecordModal, options, roleHolds, useStaffNames } from '../components/records';
+import { Button, Field, FilterTabs, Panel, Results, SearchBox, StatusBadge, inputClass, useFeedback } from '../components/ui';
+import { useAuth } from '../hooks/useAuth';
 import { useData, useLive, useSorted } from '../hooks/useData';
 import { careMessage, importStarter, integrationStatus, saveRecord } from '../lib/api';
 import { formatDateTime, millis, phoneDigits } from '../lib/format';
 import { CARE_STATUS, TEMPLATE_CATEGORIES, TEMPLATE_CHANNELS } from '../lib/options';
 
-const DELIVERY = { recorded: 'Recorded by staff', received: 'Received', accepted: 'Accepted by WhatsApp', sent: 'Sent', delivered: 'Delivered', read: 'Read', failed: 'Not delivered' };
+const DELIVERY = { note: 'Staff note, not sent', recorded: 'Recorded by staff', received: 'Received', accepted: 'Accepted by WhatsApp', sent: 'Sent', delivered: 'Delivered', read: 'Read', failed: 'Not delivered' };
 
 function Composer({ customer, conversation, templates, canSend }) {
   const { run, busy } = useFeedback();
   const [body, setBody] = useState('');
   const windowOpen = conversation && millis(conversation.lastInboundAt) > Date.now() - 24 * 3600000;
-  const submit = (mode, direction, success) => run(async () => { await careMessage({ customerId: customer.id, mode, direction, body }); setBody(''); }, success);
-  const usable = templates.filter((t) => t.isActive && t.channel === 'whatsapp');
+  const submit = (mode, direction, success) => run(async () => { await careMessage({ customerId: customer.id, ...(conversation ? { conversationId: conversation.id } : {}), mode, direction, body }); setBody(''); }, success);
+  const usable = templates.filter((t) => t.isActive && t.approved && t.channel === 'whatsapp');
   // A template still holding {date} or {amount} is not ready to go to a customer.
   const unfinished = body.match(/\{[^}]+\}/g);
   return (
@@ -29,10 +30,11 @@ function Composer({ customer, conversation, templates, canSend }) {
       <div className="flex flex-wrap gap-2">
         {canSend && <Button variant="primary" disabled={busy || !body.trim() || unfinished || !windowOpen} onClick={() => submit('send', 'out', 'WhatsApp accepted the message.')}>Send now</Button>}
         {body.trim() && !unfinished
-          ? <a className="inline-flex items-center px-4 py-2.5 rounded-xl text-xs font-bold bg-white hover:bg-stone-100 text-stone-800 border border-stone-300" target="_blank" rel="noopener noreferrer" href={`https://wa.me/${phoneDigits(customer.phone)}?text=${encodeURIComponent(body)}`}>Open in WhatsApp</a>
+          ? <a className="inline-flex items-center px-4 py-2.5 rounded-xl text-xs font-bold bg-white hover:bg-stone-100 text-stone-800 border border-stone-300" target="_blank" rel="noopener noreferrer" href={`https://wa.me/${conversation?.phoneDigits || phoneDigits(customer.phone)}?text=${encodeURIComponent(body)}`}>Open in WhatsApp</a>
           : <Button disabled>Open in WhatsApp</Button>}
         <Button disabled={busy || !body.trim() || unfinished} onClick={() => submit('record', 'out', 'Recorded as sent by you.')}>I sent this</Button>
         <Button disabled={busy || !body.trim()} onClick={() => submit('record', 'in', 'Customer message recorded.')}>The customer wrote this</Button>
+        {conversation && <Button disabled={busy || !body.trim()} onClick={() => submit('note', undefined, 'Note saved for your team.')}>Save as staff note</Button>}
       </div>
       <p className="text-xs text-stone-600">
         {canSend
@@ -53,7 +55,7 @@ function Thread({ conversation }) {
       <Results state={live} count={messages.length} empty="No messages yet.">
         <ol className="space-y-3">
           {messages.map((m) => (
-            <li key={m.id} className={`max-w-[85%] p-3 rounded-2xl text-sm ${m.direction === 'out' ? 'ml-auto bg-safari-800 text-white' : 'bg-stone-100 text-stone-900'}`}>
+            <li key={m.id} className={`max-w-[85%] p-3 rounded-2xl text-sm ${m.direction === 'out' ? 'ml-auto bg-safari-800 text-white' : m.direction === 'internal' ? 'mx-auto bg-amber-50 border border-amber-300 text-stone-900' : 'bg-stone-100 text-stone-900'}`}>
               <p className="whitespace-pre-line break-words">{m.body}</p>
               <p className={`text-[11px] mt-1 ${m.direction === 'out' ? 'text-stone-100' : 'text-stone-700'}`}>{formatDateTime(m.sentAt)} · {DELIVERY[m.delivery] || m.delivery}{m.by && ` · ${nameOf(m.by)}`}</p>
             </li>
@@ -73,21 +75,23 @@ const TEMPLATE_FIELDS = [
 ];
 function Templates({ templates }) {
   const { run, busy } = useFeedback();
+  const { can } = useAuth();
   const [editing, setEditing] = useState(null);
   const current = templates.data.find((t) => t.id === editing);
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap gap-2 justify-end">
-        <Button disabled={busy} onClick={() => run(() => importStarter({ kind: 'templates' }), 'Starter templates are in place. Your own changes were kept.')}>Add starter templates</Button>
+        <Button disabled={busy} onClick={() => run(() => importStarter({ kind: 'templates' }), 'Starter templates are in place. A manager has to approve each one before it can be used.')}>Add starter templates</Button>
         <Button variant="primary" onClick={() => setEditing('new')}><Plus className="w-4 h-4" aria-hidden="true" /> New template</Button>
       </div>
       <Results state={templates} count={templates.data.length} empty="No templates yet.">
         <div className="grid md:grid-cols-2 gap-4">
           {templates.data.map((t) => (
             <Panel key={t.id} className="p-4 space-y-2">
-              <div className="flex justify-between gap-2"><button type="button" className="font-bold text-safari-800 underline text-left" onClick={() => setEditing(t.id)}>{t.name}</button>{!t.isActive && <StatusBadge status="off" label="Not in use" />}</div>
+              <div className="flex justify-between gap-2"><button type="button" className="font-bold text-safari-800 underline text-left" onClick={() => setEditing(t.id)}>{t.name}</button><span className="flex gap-1">{!t.isActive && <StatusBadge status="off" label="Not in use" />}<StatusBadge status={t.approved ? 'approved' : 'pending'} label={t.approved ? 'Approved' : 'Not approved'} /></span></div>
               <p className="text-xs text-stone-600">{TEMPLATE_CHANNELS[t.channel]} · {TEMPLATE_CATEGORIES[t.category]}</p>
               <p className="text-sm whitespace-pre-line">{t.body}</p>
+              {can('manager') && <Button disabled={busy} aria-label={`${t.approved ? 'Withdraw approval' : 'Approve'}: ${t.name}`} onClick={() => run(() => saveRecord('messageTemplates', { approved: !t.approved }, t.id), t.approved ? 'Approval withdrawn.' : 'Template approved. The team can use it now.')}>{t.approved ? 'Withdraw approval' : 'Approve'}</Button>}
             </Panel>
           ))}
         </div>
@@ -106,6 +110,8 @@ export default function Care({ openId, onOpen }) {
   const [chosen, setView] = useState('waiting_staff');
   // An open conversation always wins over the templates list.
   const view = chosen === 'templates' && openId ? 'all' : chosen;
+  const [search, setSearch] = useState('');
+  const { user } = useAuth();
   const [status, setStatus] = useState(null);
   useEffect(() => { integrationStatus().then(setStatus, console.error); }, []);
 
@@ -113,14 +119,19 @@ export default function Care({ openId, onOpen }) {
   const newCustomer = starting && customers.data.find((c) => c.id === openId.split(':')[1]);
   // A customer with an existing thread goes straight to it.
   const current = conversations.data.find((c) => c.id === (newCustomer ? `wa_${phoneDigits(newCustomer.phone)}` : openId));
-  const customer = newCustomer || (current && customers.data.find((c) => c.id === current.customerId));
-  const shown = conversations.data.filter((c) => view === 'all' || c.status === view);
-  const count = (s) => conversations.data.filter((c) => c.status === s).length;
+  // Two people can share a phone. The conversation belongs to the one it was started with.
+  const customer = current ? customers.data.find((c) => c.id === current.customerId) : newCustomer;
+  const shared = current && newCustomer && customer && customer.id !== newCustomer.id;
+  const VIEWS = { all: () => true, mine: (c) => c.assigneeUid === user.uid && c.status !== 'resolved', escalated: (c) => c.escalated && c.status !== 'resolved' };
+  const inView = (v) => conversations.data.filter(VIEWS[v] || ((c) => c.status === v));
+  const shown = (VIEWS[view] || CARE_STATUS[view] ? inView(view) : []).filter((c) => `${c.customerName} ${c.subject || ''} ${c.lastMessage || ''}`.toLowerCase().includes(search.trim().toLowerCase()));
+  const count = (s) => inView(s).length;
 
   return (
     <div className="space-y-6">
       <Panel className="p-4 flex flex-wrap items-center justify-between gap-3">
-        <FilterTabs label="Show" value={view} onChange={(next) => { setView(next); if (next === 'templates') onOpen(null); }} options={[...options(CARE_STATUS).map(([id, text]) => [id, text, count(id)]), ['all', 'All', conversations.data.length], ['templates', 'Templates', templates.data.length]]} />
+        <FilterTabs label="Show" value={view} onChange={(next) => { setView(next); if (next === 'templates') onOpen(null); }} options={[...options(CARE_STATUS).map(([id, text]) => [id, text, count(id)]), ['mine', 'Mine', count('mine')], ['escalated', 'With a manager', count('escalated')], ['all', 'All', conversations.data.length], ['templates', 'Templates', templates.data.length]]} />
+        {view !== 'templates' && <SearchBox label="Search conversations" value={search} onChange={setSearch} />}
         <Button variant="primary" onClick={() => onOpen('new')}><Plus className="w-4 h-4" aria-hidden="true" /> New conversation</Button>
       </Panel>
       {view === 'templates' ? <Templates templates={templates} /> : (
@@ -130,6 +141,7 @@ export default function Care({ openId, onOpen }) {
               {shown.slice(0, 100).map((c) => (
                 <li key={c.id}><button type="button" aria-current={current?.id === c.id || undefined} className={`w-full text-left p-4 ${current?.id === c.id ? 'bg-stone-100' : 'hover:bg-stone-50'}`} onClick={() => onOpen(c.id)}>
                   <span className="flex justify-between gap-2"><span className="font-bold text-sm truncate">{c.customerName}</span><StatusBadge status={c.status} label={CARE_STATUS[c.status]} /></span>
+                  {(c.escalated || c.priority === 'urgent') && <span className="flex gap-1 mt-1">{c.escalated && <StatusBadge status="lost" label="With a manager" />}{c.priority === 'urgent' && <StatusBadge status="high" label="Urgent" />}</span>}
                   <span className="block text-xs text-stone-600 truncate mt-1">{c.lastMessage}</span>
                   <span className="block text-xs text-stone-600 mt-1">{nameOf(c.assigneeUid)}{c.followUpDate && <> · Follow up <Due date={c.followUpDate} /></>}</span>
                 </button></li>
@@ -145,6 +157,7 @@ export default function Care({ openId, onOpen }) {
             <Panel className="overflow-hidden min-w-0">
               <div className="p-4 border-b border-stone-200 space-y-3">
                 <div className="flex flex-wrap justify-between gap-2"><h2 className="font-bold">{customer.name} <span className="font-normal text-stone-600">{customer.phone}</span></h2><OpenLink href={`#customers/${customer.id}`}>Customer profile</OpenLink></div>
+                {shared && <p className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-sm">{newCustomer.name} uses the same phone number as {customer.name}, so their messages are kept here. If they are one person, ask a manager to merge the profiles.</p>}
                 {current && <Handling key={`${current.id}${millis(current.updatedAt)}`} conversation={current} run={run} busy={busy} />}
               </div>
               {current && <Thread conversation={current} />}
@@ -161,12 +174,19 @@ export default function Care({ openId, onOpen }) {
 function Handling({ conversation, run, busy }) {
   const { staff } = useData();
   const save = (changes) => run(() => saveRecord('conversations', changes, conversation.id), 'Conversation updated.');
-  const people = staff.data.filter((p) => p.id === conversation.assigneeUid || (p.active && (p.admin || (p.roles || []).includes('sales'))));
+  const people = staff.data.filter((p) => p.id === conversation.assigneeUid || roleHolds(p, 'sales'));
+  const [asking, setAsking] = useState(false);
   return (
-    <div className="grid sm:grid-cols-3 gap-3 text-xs">
+    <div className="space-y-3">
+    {conversation.escalated && <p className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-sm"><strong>With a manager:</strong> {conversation.escalationNote}</p>}
+    <div className="grid sm:grid-cols-4 gap-3 text-xs">
       <label className="font-bold">Assigned to<select className={`${inputClass} mt-1`} disabled={busy} value={conversation.assigneeUid || ''} onChange={(e) => save({ assigneeUid: e.target.value || null })}><option value="">Nobody yet</option>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
       <label className="font-bold">Status<select className={`${inputClass} mt-1`} disabled={busy} value={conversation.status} onChange={(e) => save({ status: e.target.value })}>{options(CARE_STATUS).map(([id, text]) => <option key={id} value={id}>{text}</option>)}</select></label>
       <label className="font-bold">Follow up on<input type="date" className={`${inputClass} mt-1`} disabled={busy} defaultValue={conversation.followUpDate || ''} onBlur={(e) => { if (e.target.value !== (conversation.followUpDate || '')) save({ followUpDate: e.target.value || null }); }} /></label>
+      <label className="font-bold">Priority<select className={`${inputClass} mt-1`} disabled={busy} value={conversation.priority || 'normal'} onChange={(e) => save({ priority: e.target.value })}><option value="normal">Normal</option><option value="urgent">Urgent</option></select></label>
+    </div>
+    {conversation.escalated ? <Button disabled={busy} onClick={() => save({ escalated: false })}>Manager is done</Button> : <Button disabled={busy} onClick={() => setAsking(true)}>Ask a manager</Button>}
+    {asking && <AskModal title="Ask a manager" button="Ask" success="Managers were notified in the portal." onClose={() => setAsking(false)} fields={[{ name: 'escalationNote', label: 'What do they need to decide?', type: 'textarea', required: true, maxLength: 1000 }]} onSubmit={(v) => saveRecord('conversations', { ...v, escalated: true }, conversation.id)} />}
     </div>
   );
 }

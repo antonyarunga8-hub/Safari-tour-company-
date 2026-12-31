@@ -133,6 +133,13 @@
     </div>
     </section>
 
+  <section class="section hidden" id="offers-section">
+    <div class="container">
+      <h2 class="text-center mb-4">Current Offers</h2>
+      <div id="offers-grid" class="grid-3"></div>
+    </div>
+  </section>
+
   <!-- Popular Packages -->
   <section class="section animate-on-scroll" data-animation="fade-in-up">
     <div class="container">
@@ -268,7 +275,7 @@
         <div class="feature-card text-center" style="padding: 2rem; background: var(--surface); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm);">
           <div aria-hidden="true" style="font-size: 2.5rem; margin-bottom: 1rem;">🚙</div>
           <h3>Expert Guides</h3>
-          <p>Our local guides have years of experience and deep knowledge of the wildlife and terrain.</p>
+          <p>Travel with local guides who know the wildlife and the terrain.</p>
         </div>
         <div class="feature-card text-center" style="padding: 2rem; background: var(--surface); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm);">
           <div aria-hidden="true" style="font-size: 2.5rem; margin-bottom: 1rem;">⛺</div>
@@ -347,30 +354,15 @@
     </div>
   </section>
 
-  <!-- Testimonials -->
-  <section class="section bg-light animate-on-scroll" data-animation="fade-in-up">
+  <!-- Approved reviews from the staff portal. Hidden while there are none. -->
+  <section id="guest-reviews" class="section bg-light hidden">
     <div class="container">
       <div class="section-header text-center">
         <h2>What Our Guests Say</h2>
-        <p>Read about the experiences of our happy travelers</p>
+        <p>Reviews written by travellers and approved by our team</p>
       </div>
-      <div class="grid grid-3">
-        <div style="background: var(--surface); padding: 2rem; border-radius: var(--radius-lg); box-shadow: var(--shadow-sm);">
-          <div class="star-filled" role="img" aria-label="5 out of 5 stars">★★★★★</div>
-          <p style="font-style: italic; margin-bottom: 1.5rem;">"The Serengeti Explorer was an absolute dream. Our guide knew exactly where to find the big cats. Truly unforgettable!"</p>
-          <div style="font-weight: 600;">- Rose Kadembeki</div>
-        </div>
-        <div style="background: var(--surface); padding: 2rem; border-radius: var(--radius-lg); box-shadow: var(--shadow-sm);">
-          <div class="star-filled" role="img" aria-label="5 out of 5 stars">★★★★★</div>
-          <p style="font-style: italic; margin-bottom: 1.5rem;">"Seeing the mountain gorillas in Rwanda was a life-changing experience. Wild Safari Tours organized every detail to perfection."</p>
-          <div style="font-weight: 600;">- Maureen Ambasa</div>
-        </div>
-        <div style="background: var(--surface); padding: 2rem; border-radius: var(--radius-lg); box-shadow: var(--shadow-sm);">
-          <div class="star-filled" role="img" aria-label="5 out of 5 stars">★★★★★</div>
-          <p style="font-style: italic; margin-bottom: 1.5rem;">"Fantastic Masai Mara Big Five expedition. Professional guides, luxury tented suites, and breathtaking sunrise views."</p>
-          <div style="font-weight: 600;">- Jeremy Okutoyi</div>
-        </div>
-      </div>
+      <div id="guest-reviews-list" class="grid grid-3"></div>
+      <div class="text-center" style="margin-top: 3rem;"><a href="/reviews.html" class="btn btn-outline">Read All Reviews</a></div>
     </div>
   </section>
 
@@ -392,10 +384,11 @@
     <div class="footer-top">
       <div>
         <a href="/" class="footer-logo"><span aria-hidden="true">🦁</span> Wild Safari Tours</a>
-        <p class="footer-desc">Crafting unforgettable African safari adventures since 2010.</p>
+        <p class="footer-desc">Crafting unforgettable African safari adventures.</p>
         <div class="social-links">
           <a class="social-link hidden" data-social="facebook" target="_blank" rel="noopener" aria-label="Facebook">FB</a>
           <a class="social-link hidden" data-social="instagram" target="_blank" rel="noopener" aria-label="Instagram">IG</a>
+          <a class="social-link hidden" data-social="linkedin" target="_blank" rel="noopener" aria-label="LinkedIn">IN</a>
           <a class="social-link hidden" data-social="x" target="_blank" rel="noopener" aria-label="X">X</a>
           <a class="social-link hidden" data-social="tiktok" target="_blank" rel="noopener" aria-label="TikTok">TT</a>
           <a class="social-link hidden" data-social="youtube" target="_blank" rel="noopener" aria-label="YouTube">YT</a>
@@ -411,6 +404,7 @@
           <li><a href="/reviews.html">Reviews</a></li>
           <li><a href="/about.html">About</a></li>
           <li><a href="/contact.html">Contact</a></li>
+          <li><a href="/faq.html">Questions</a></li>
           <li><a href="/partners.html">Work With Us</a></li>
         </ul>
       </div>
@@ -457,5 +451,6 @@
 
 <script type="module" src="/assets/js/main.js"></script>
 <script type="module" src="/assets/js/packages.js"></script>
+<script type="module" src="/assets/js/content.js"></script>
 </body>
 </html>

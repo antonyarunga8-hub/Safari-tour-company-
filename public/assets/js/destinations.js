@@ -1,5 +1,6 @@
 /** The destinations list and one destination's page. */
 import { fetchDestinations, fetchPublished, heroImage, richText, setMeta } from './cms.js';
+import { showShare } from './share.js';
 import { fetchPackages } from './data.js';
 import { escapeHtml, formatCurrency, imageAttrs } from './ui.js';
 
@@ -50,6 +51,7 @@ const initDetail = async () => {
   if (!place) {
     showProblem('We could not find this destination.');
     document.title = 'Destination not found | Wild Safari Tours';
+    document.body.classList.remove('has-hero'); // No photo behind the menu here, so it needs its plain style.
     return;
   }
   byId('page-status').remove();
@@ -62,7 +64,9 @@ const initDetail = async () => {
   byId('highlights-card').classList.toggle('hidden', !place.highlights?.length);
   byId('best-time').textContent = place.bestTime || '';
   byId('best-time-card').classList.toggle('hidden', !place.bestTime);
-  setMeta({ title: place.seoTitle || `${place.name}, ${place.country}`, description: place.seoDescription || place.summary, image: place.heroImage, path: `/destination.html?slug=${encodeURIComponent(place.id)}` });
+  setMeta({ title: place.seoTitle || `${place.name}, ${place.country}`, description: place.seoDescription || place.summary, image: place.socialImage || place.heroImage, socialTitle: place.socialTitle, socialDescription: place.socialDescription, path: `/destination.html?slug=${encodeURIComponent(place.id)}` });
+
+  if (place.status === 'published') showShare(byId('share'), 'destination', place.id, place.name);
 
   const word = (place.searchTerm || place.name).toLowerCase();
   const safaris = (await fetchPackages()).filter((p) => JSON.stringify([p.destination, p.title, p.itinerary]).toLowerCase().includes(word));

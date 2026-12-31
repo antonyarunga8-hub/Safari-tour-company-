@@ -31,6 +31,7 @@ const card = (b) => {
         <div><dt>${b.type === 'quote' ? 'Quoted total' : 'Estimated total'}</dt><dd>${price}</dd></div>
       </dl>
       <div class="button-row">
+        <a class="btn btn-primary" href="/trip.html#${encodeURIComponent(b.id)}" aria-label="Open ${escapeHtml(b.packageTitle || 'safari')}, ${escapeHtml(reference)}">${b.quote?.status === 'sent' && status === 'pending' ? 'See your quote' : 'Open trip'}</a>
         <a class="btn btn-outline" target="_blank" rel="noopener" href="${whatsappLink(`Hello, I have a question about my safari. My reference is ${reference}.`)}">Ask about this trip</a>
         ${status === 'completed' ? '<a class="btn btn-outline" href="/reviews.html">Write a review</a>' : ''}
       </div>

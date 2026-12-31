@@ -6,16 +6,19 @@
 const { addDays } = require('../lib/dates');
 
 const CAMPAIGNS = {
-  safaris: { name: 'Six safaris', objective: 'leads', channels: ['instagram', 'facebook', 'tiktok', 'whatsapp', 'email'], weeks: [2, 7], audience: 'Travellers choosing an East African safari in the next 3 to 12 months', goal: 'Bring visitors to each safari page and turn them into booking or quote requests.' },
-  planning: { name: 'Plan with confidence', objective: 'awareness', channels: ['instagram', 'facebook', 'tiktok', 'whatsapp', 'email'], weeks: [1, 8], audience: 'People planning their first safari, and past customers', goal: 'Answer the questions people ask before they book and grow the newsletter.' },
+  safaris: { name: 'Six safaris', objective: 'leads', channels: ['instagram', 'facebook', 'linkedin', 'tiktok', 'youtube', 'whatsapp', 'email', 'website'], weeks: [2, 7], audience: 'Travellers choosing an East African safari in the next 3 to 12 months', goal: 'Bring visitors to each safari page and turn them into booking or quote requests.' },
+  planning: { name: 'Plan with confidence', objective: 'awareness', channels: ['instagram', 'facebook', 'linkedin', 'tiktok', 'youtube', 'whatsapp', 'email', 'website'], weeks: [1, 8], audience: 'People planning their first safari, and past customers', goal: 'Answer the questions people ask before they book and grow the newsletter.' },
 };
 
 const DAYS = {
   instagram: { day: 0, time: '18:00', format: 'Carousel' },
+  linkedin: { day: 0, time: '08:30', format: 'Text post with one photo' },
   facebook: { day: 1, time: '12:00', format: 'Photo post' },
   tiktok: { day: 2, time: '18:30', format: 'Short video, 20 to 40 seconds' },
+  website: { day: 2, time: '09:00', format: 'Page or question and answer' },
   email: { day: 3, time: '09:00', format: 'Newsletter' },
-  whatsapp: { day: 4, time: '10:00', format: 'Status update' },
+  youtube: { day: 3, time: '17:00', format: 'Video, 3 to 6 minutes' },
+  whatsapp: { day: 4, time: '10:00', format: 'Status and channel update' },
 };
 
 const WEEKS = [
@@ -77,6 +80,51 @@ const WEEKS = [
   } },
 ];
 
+/** Who each week speaks to, what we ask them to do, and the slower formats that need more preparation. */
+const MORE = [
+  { audience: 'People planning their first safari', cta: 'Compare the safaris and send your dates', items: {
+    linkedin: ['How we handle a booking request', 'A safari has many moving parts: guides, vehicles, park entry, lodges. That is why a request on our website is not an instant booking. A person checks availability first, and only then do we confirm. It takes a little longer, and it avoids surprises.', 'Photo of the team at work, with consent. No stock office pictures.'],
+    youtube: ['Your first safari: how to start planning', 'In this video we answer the first questions people ask: when to travel, how many days to take, and what happens after you send a request on our website.', 'A guide or planner speaks to camera, with chapters: dates, days, request, confirmation. Add captions.'],
+    website: ['New question: what happens after I send a request?', 'After you send a request we check availability with our guides and lodges, then contact you. Your trip is confirmed only when we tell you so. No payment is taken on the website.', 'Add as a question under Questions and answers. A manager checks it against the booking terms.'],
+  } },
+  { audience: 'First-time visitors who want to see the Big Five', cta: 'Read the five-day plan', items: {
+    linkedin: ['What a guide does before sunrise', 'Before guests wake up, a guide has checked the vehicle, the weather and the route for the day. Good guiding in the Masai Mara starts long before the first animal is seen.', 'Interview a guide we work with. Publish only with their written consent and approved words.'],
+    youtube: ['Five days in the Masai Mara, day by day', 'Follow the plan of our Kenya Big Five Safari from the first game drive to the last breakfast. Wildlife is wild, so every trip is different.', 'One chapter per day, in the same order as the itinerary on the website. Own footage only.'],
+    website: ['Check the Kenya Big Five Safari page', 'Five days in the Masai Mara with game drives along the Mara River. Read the plan for each day, see what is included, and send us your dates.', 'Update the summary, photos and included list on the safari page. Check the price with a manager.'],
+  } },
+  { audience: 'Travellers with less than a week, and photographers', cta: 'See the four-day itinerary', items: {
+    linkedin: ['Travelling well in a dry landscape', 'Amboseli depends on swamps fed by water from Kilimanjaro. Staying on the tracks and keeping a distance protects the ground that elephants need. It is the first thing we explain to guests.', 'Landscape photo of Amboseli. Ask a guide to check the facts.'],
+    youtube: ['Amboseli in four days', 'Elephants, swamps and, on a clear morning, Kilimanjaro. This video shows what four days in Amboseli look like and when the mountain is usually visible.', 'Open with natural sound. Chapters: arrival, morning drive, Observation Hill, nature walk.'],
+    website: ['Check the Amboseli destination page', 'Amboseli is known for its elephants and its view of Kilimanjaro. Mornings are usually the clearest time to see the mountain.', 'Update the best time to visit, the highlights and the main photo.'],
+  } },
+  { audience: 'Travellers who can choose their dates around the herds', cta: 'Tell us when you can travel', items: {
+    linkedin: ['Why we do not promise a river crossing', 'It would be easy to promise guests a river crossing. We do not, because the herds decide. We explain where they usually are in each season and plan enough days to give people a fair chance.', 'One wide herd photo. No crowded vehicle pictures.'],
+    youtube: ['The Great Migration, month by month', 'Where are the herds in February, and where in August? A guide explains the yearly route through the Serengeti and the Masai Mara, and what changes from year to year.', 'Simple animated map drawn by us. A guide checks every month before publishing.'],
+    website: ['New question: when should I travel for the migration?', 'The herds move all year. River crossings are usually seen between about July and October, and young animals are born in the southern Serengeti early in the year. The exact days change every year.', 'Add as a question and link to the Great Migration Safari.'],
+  } },
+  { audience: 'Travellers with about a week who want two landscapes', cta: 'Ask for the seven-day itinerary', items: {
+    linkedin: ['Two countries, many partners', 'A trip in northern Tanzania depends on local drivers, guides and lodges. If you run a tourism business there and care about safety and fair rates, you can apply to work with us through our website.', 'Link to the partner page. Do not name partners without permission.'],
+    youtube: ['Inside the Ngorongoro Crater', 'What does a full day in the Ngorongoro Crater look like? We start on the rim, go down with the morning light and stop by the lake.', 'Own footage. Mention park rules on vehicles and picnic places.'],
+    website: ['Check the Serengeti Explorer page', 'Seven days with the Serengeti plains, a full day in the Ngorongoro Crater and a visit to a Maasai village.', 'Check that the balloon flight is listed as an optional extra with a current price.'],
+  } },
+  { audience: 'Couples and families who want wildlife and rest', cta: 'Ask which months suit both parts', items: {
+    linkedin: ['Planning for a group that wants different things', 'Half of the group wants wildlife, the other half wants the sea. We often solve this with order: early mornings on safari first, slow days on Zanzibar after. Rest at the end works better than rest in the middle.', 'One photo of the coast. Keep the text personal and signed by a team member who agreed.'],
+    youtube: ['From the Serengeti to Zanzibar', 'Eight days, two very different places. See how the days fit together, from the last game drive to the first walk through Stone Town.', 'Chapters: Serengeti, flight, Stone Town, spice farm, beach. Use music licensed for business accounts.'],
+    website: ['Check the Zanzibar destination page', 'Zanzibar combines beaches with Stone Town, a UNESCO World Heritage Site. It works well after a safari in the Serengeti.', 'Update the text, best time to visit and photos.'],
+  } },
+  { audience: 'Experienced travellers who can walk on steep ground', cta: 'Send your dates early', items: {
+    linkedin: ['Small groups, strict rules', 'Gorilla trekking works because access is limited. Permits, small groups and a minimum distance protect the animals, and that is why we ask guests for their dates early.', 'Confirm the current rules with the park authority before publishing.'],
+    youtube: ['How to prepare for a gorilla trek', 'Boots, gloves, rain jacket and patience. We go through what to pack, how the day starts and which rules protect the gorillas.', 'Filmed packing guide plus a talk with a guide. No close-up gorilla footage without the right to use it.'],
+    website: ['New question: how old must trekkers be?', 'Gorilla trekkers must be at least 15 years old, need a permit, and should stay home if they are ill.', 'Add as a question. Check the rules with the park authority first.'],
+  } },
+  { audience: 'People about to travel, and past customers', cta: 'Send us your last questions, or write a review', items: {
+    linkedin: ['Three things to settle before you book', 'Before a safari, three things are worth settling early: when you travel, who is coming, and what to pack. Our website has answers on each. Which question would you add?', 'If you want to say what customers asked, use the questions you really received.'],
+    youtube: ['Packing for a safari', 'Neutral colours, warm layers, a soft bag. We pack a real bag on camera and explain why each item is in it, and what to leave at home.', 'Top-down table shot. No brand names.'],
+    website: ['Check the questions and answers page', 'Read answers about booking, travel and life on safari. If yours is missing, send us a message.', 'Add the questions customers asked during the last eight weeks.'],
+  } },
+];
+const PLAN = WEEKS.map((week, i) => ({ ...week, audience: MORE[i].audience, cta: MORE[i].cta, items: { ...week.items, ...MORE[i].items } }));
+
 const build = (startDate) => {
   const id = (name) => `plan-${startDate}-${name}`;
   const records = Object.entries(CAMPAIGNS).map(([key, { weeks, name, ...campaign }]) => ['campaigns', id(key), {
@@ -85,14 +133,17 @@ const build = (startDate) => {
     startDate: addDays(startDate, (weeks[0] - 1) * 7), endDate: addDays(startDate, weeks[1] * 7 - 1),
     ownerUid: null, status: 'planned', budgetUsd: null, targetLeads: null, results: '', utmCampaign: id(key),
   }]);
-  WEEKS.forEach((week, index) => {
+  PLAN.forEach((week, index) => {
     for (const [channel, [title, caption, creative]] of Object.entries(week.items)) {
       const { day, time, format } = DAYS[channel];
       records.push(['contentItems', id(`w${index + 1}-${channel}`), {
         title, caption, creative, channel, format, campaignId: id(week.campaign), campaignName: `${CAMPAIGNS[week.campaign].name} (${startDate})`,
         scheduledDate: addDays(startDate, index * 7 + day), scheduledTime: time, ownerUid: null,
+        theme: week.theme, audience: week.audience, callToAction: week.cta,
+        // Text and pictures are due before the approval reminder.
+        copyDue: addDays(startDate, index * 7 + day - 7), visualDue: addDays(startDate, index * 7 + day - 5),
         brief: `Week ${index + 1}: ${week.theme}. Goal: ${week.campaign === 'safaris' ? 'send people to the safari page' : 'help people plan and start a conversation'}. Check every fact against the website before review.`,
-        hashtags: ['whatsapp', 'email'].includes(channel) ? '' : week.tags, imageUrl: `/assets/images/${week.image}.jpg`, linkPath: week.link,
+        hashtags: ['whatsapp', 'email', 'website'].includes(channel) ? '' : week.tags, imageUrl: `/assets/images/${week.image}.jpg`, linkPath: week.link,
         status: 'draft', reviewNote: '', publishedUrl: '', publishedNote: '', metrics: {},
       }]);
     }
@@ -100,4 +151,4 @@ const build = (startDate) => {
   return records;
 };
 
-module.exports = { build, WEEKS };
+module.exports = { build, WEEKS: PLAN };

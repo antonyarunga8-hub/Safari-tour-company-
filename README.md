@@ -89,7 +89,17 @@ Local work uses emulators and a demo project. It never touches live data.
 | `npm run snapshots` | Takes JPEG pictures of every screen into `docs/snapshots` |
 | `npm run build` | Builds the staff portal into `public/admin` |
 
-Business areas and what is still blocked: [docs/BUSINESS_OPERATIONS_AUDIT.md](docs/BUSINESS_OPERATIONS_AUDIT.md).
+## 📚 Guides
+
+| For | Read |
+|---|---|
+| What works and what does not | [Feature matrix](docs/FEATURE-COMPLETION-MATRIX.md), [acceptance report](docs/ACCEPTANCE-REPORT.md) |
+| Sales, operations and WhatsApp | [Staff guide](docs/guides/STAFF-OPERATIONS.md) |
+| Website editors | [Content guide](docs/guides/CONTENT.md) |
+| Supplier team | [Supplier guide](docs/guides/SUPPLIERS.md) |
+| Marketing | [Marketing guide](docs/guides/MARKETING.md), [eight-week calendar](docs/EIGHT-WEEK-CALENDAR.md) |
+| Developers | [System reference](docs/SYSTEM-REFERENCE.md), [testing](docs/TESTING_AND_QA_STRATEGY.md) |
+| The owner, before going live | [Production readiness](docs/PRODUCTION-READINESS.md), [data protection](docs/DATA-PROTECTION.md), [integrations](docs/INTEGRATION-REGISTER.md) |
 
 Stop `npm run dev` before running the tests that start emulators.
 
@@ -108,7 +118,7 @@ Stop `npm run dev` before running the tests that start emulators.
 
 ## 🚀 Deployment
 
-Merging does not deploy. Read [docs/PRODUCTION_READINESS_ASSESSMENT.md](docs/PRODUCTION_READINESS_ASSESSMENT.md), then follow [docs/DEPLOYMENT_AND_OPERATIONS_PLAN.md](docs/DEPLOYMENT_AND_OPERATIONS_PLAN.md).
+Merging does not deploy. Read [docs/PRODUCTION-READINESS.md](docs/PRODUCTION-READINESS.md), then follow [docs/DEPLOYMENT_AND_OPERATIONS_PLAN.md](docs/DEPLOYMENT_AND_OPERATIONS_PLAN.md).
 
 ## 📜 License
 

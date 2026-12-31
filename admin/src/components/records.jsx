@@ -1,15 +1,16 @@
 /** Shared pieces for every operating record: one form, one dialog, one table, one way to change status. */
 import { useState } from 'react';
-import { Link2 } from 'lucide-react';
+import { Link2, Plus, Trash2, X } from 'lucide-react';
 import { deleteRecord, saveRecord } from '../lib/api';
 import { useAuth } from '../hooks/useAuth';
 import { useData } from '../hooks/useData';
 import { today } from '../lib/format';
+import { ROLE_AREAS } from '../lib/options';
 import ImagePicker from './ImagePicker';
-import { Button, Field, Modal, Panel, inputClass, useFeedback } from './ui';
+import { Button, Field, IconButton, Modal, Panel, inputClass, useFeedback } from './ui';
 
 export const options = (labels) => Object.entries(labels);
-const roleHolds = (person, area) => person.active && (person.admin || area === 'general' || (person.roles || []).some((r) => r === area || (r === 'marketing_lead' && area === 'marketing')));
+export const roleHolds = (person, area) => person.active && (person.admin || area === 'general' || (person.roles || []).some((r) => ROLE_AREAS[r]?.includes(area)));
 
 export function useStaffNames() {
   const { staff } = useData();
@@ -20,18 +21,23 @@ const toForm = (fields, record) => Object.fromEntries(fields.map(({ name, type }
   const value = record?.[name];
   if (type === 'checkbox') return [name, value === true];
   if (type === 'lines') return [name, (value || []).join('\n')];
-  if (type === 'checks') return [name, value || []];
+  if (['checks', 'periods', 'items', 'images'].includes(type)) return [name, value || []];
   return [name, value ?? ''];
 }));
-const toValue = ({ type }, value) => {
+const toValue = ({ type, of }, value) => {
   if (type === 'number') return value === '' ? null : Number(value);
   if (type === 'lines') return value.split('\n').map((line) => line.trim()).filter(Boolean);
+  if (type === 'periods') return value.filter((p) => p.from || p.to);
+  if (type === 'items') return value.map((item) => Object.fromEntries(of.map((f) => [f.name, toValue(f, item[f.name] ?? '')]))).filter((item) => Object.values(item).some((v) => v !== '' && v !== null));
   if (typeof value === 'string') return value.trim() === '' && type !== 'text' && type !== 'textarea' ? null : value;
   return value;
 };
 
-/** Only what the person changed is sent, so two people editing different fields do not undo each other. */
-export function useRecordForm(type, fields, record, defaults) {
+/**
+ * Only what the person changed is sent, so two people editing different fields do not undo each other.
+ * `send` replaces the normal way of saving, for example to keep a draft.
+ */
+export function useRecordForm(type, fields, record, defaults, send) {
   const start = toForm(fields, record || defaults);
   const [form, setForm] = useState(start);
   const [saved, setSaved] = useState(record ? start : {});
@@ -40,17 +46,62 @@ export function useRecordForm(type, fields, record, defaults) {
     .map((field) => [field.name, toValue(field, form[field.name])])
     .filter(([, value]) => record || (value !== null && value !== '')));
   const save = async (extra = {}) => {
-    const result = await saveRecord(type, { ...extra, ...changes() }, record?.id);
+    const data = { ...extra, ...changes() };
+    const result = send ? await send(data) : await saveRecord(type, data, record?.id);
     setSaved(form);
     return result;
   };
   return { form, set: (name, value) => setForm((f) => ({ ...f, [name]: value })), save, changed: Object.keys(changes()).length > 0 };
 }
 
-function StaffSelect({ area, value, onChange, ...props }) {
+export function StaffSelect({ area, value, onChange, ...props }) {
   const { staff } = useData();
   const people = staff.data.filter((p) => roleHolds(p, area) || p.id === value);
   return <select {...props} value={value} onChange={onChange}><option value="">Nobody yet</option>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>;
+}
+
+/** Rows of small records, such as itinerary days, extras or closed dates. */
+function Rows({ label, rowName, addLabel, hint, of, value, onChange }) {
+  const change = (index, name, next) => onChange(value.map((row, i) => (i === index ? { ...row, [name]: next } : row)));
+  return (
+    <fieldset className="sm:col-span-2 space-y-2 min-w-0">
+      <legend className="text-xs font-bold text-stone-700 mb-1.5">{label}</legend>
+      {hint && <p className="text-xs text-stone-600">{hint}</p>}
+      {value.map((row, i) => (
+        <div key={i} className="flex gap-2 items-start bg-stone-50 p-3 rounded-xl border border-stone-200">
+          <div className="flex-1 grid sm:grid-cols-2 gap-2 min-w-0">
+            {of.map(({ name, label: text, type = 'text', options: list, ...rest }) => {
+              const props = { 'aria-label': `${rowName} ${i + 1}: ${text}`, placeholder: text, className: inputClass, value: row[name] ?? '', onChange: (e) => change(i, name, e.target.value), ...rest };
+              if (type === 'select') return <select key={name} {...props}>{list.map(([id, t]) => <option key={id} value={id}>{t}</option>)}</select>;
+              if (type === 'textarea') return <textarea key={name} rows="2" {...props} className={`${inputClass} sm:col-span-2`} />;
+              return <input key={name} type={type} {...props} />;
+            })}
+          </div>
+          <IconButton label={`Remove ${rowName.toLowerCase()} ${i + 1}`} onClick={() => onChange(value.filter((_, n) => n !== i))}><Trash2 className="w-4 h-4" /></IconButton>
+        </div>
+      ))}
+      <Button onClick={() => onChange([...value, Object.fromEntries(of.map((f) => [f.name, f.initial ?? '']))])}><Plus className="w-4 h-4" aria-hidden="true" /> {addLabel}</Button>
+    </fieldset>
+  );
+}
+const PERIOD = [{ name: 'from', label: 'From', type: 'date', required: true }, { name: 'to', label: 'To', type: 'date', required: true }, { name: 'note', label: 'Reason', maxLength: 200 }];
+
+function Images({ label, folder, value, onChange }) {
+  return (
+    <fieldset className="sm:col-span-2 space-y-2 min-w-0">
+      <legend className="text-xs font-bold text-stone-700 mb-1.5">{label}</legend>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        {value.map((url, i) => (
+          <div key={url} className="relative rounded-xl overflow-hidden border border-stone-200 aspect-video bg-stone-100">
+            <img src={url} alt={`Photo ${i + 1}`} className="w-full h-full object-cover" />
+            {i > 0 && <button type="button" className="absolute bottom-1 left-1 px-2 py-1 rounded-lg bg-stone-900 text-white text-[11px] font-bold" onClick={() => onChange([url, ...value.filter((u) => u !== url)])}>Make main</button>}
+            <button type="button" aria-label={`Remove photo ${i + 1}`} className="absolute top-1 right-1 p-1.5 rounded-lg bg-stone-900 text-white" onClick={() => onChange(value.filter((u) => u !== url))}><X className="w-3.5 h-3.5" /></button>
+          </div>
+        ))}
+      </div>
+      <ImagePicker folder={folder} onAdd={(url) => onChange([...new Set([...value, url])])} />
+    </fieldset>
+  );
 }
 
 export function Fields({ fields, form, set, disabled }) {
@@ -72,6 +123,9 @@ export function Fields({ fields, form, set, disabled }) {
             </fieldset>
           );
         }
+        if (type === 'periods') return <Rows key={name} label={label} hint={hint} rowName="Period" addLabel="Add dates" of={PERIOD} value={form[name]} onChange={(v) => set(name, v)} />;
+        if (type === 'items') return <Rows key={name} label={label} hint={hint} {...rest} value={form[name]} onChange={(v) => set(name, v)} />;
+        if (type === 'images') return <Images key={name} label={label} folder={folder} value={form[name]} onChange={(v) => set(name, v)} />;
         if (type === 'image') {
           return (
             <div key={name} className={span}>
@@ -101,10 +155,10 @@ export function Fields({ fields, form, set, disabled }) {
  * Dialog for one record. `actions` adds buttons to the footer and receives { save, busy }.
  * `children` shows below the form.
  */
-export function RecordModal({ type, title, subtitle, fields, record, defaults, onClose, onSaved, success = 'Saved.', size = 'max-w-2xl', readOnly, extra, remove, top, children, actions }) {
+export function RecordModal({ type, title, subtitle, fields, record, defaults, send, saveLabel, onClose, onSaved, success = 'Saved.', size = 'max-w-2xl', readOnly, extra, remove, top, children, actions }) {
   const { run, confirm, busy } = useFeedback();
   const { isAdmin } = useAuth();
-  const { form, set, save, changed } = useRecordForm(type, fields, record, defaults);
+  const { form, set, save, changed } = useRecordForm(type, fields, record, defaults, send);
   const submit = async (e) => {
     e.preventDefault();
     let result;
@@ -122,7 +176,7 @@ export function RecordModal({ type, title, subtitle, fields, record, defaults, o
       <>
         {remove && record && isAdmin && <Button className="mr-auto" disabled={busy} onClick={erase}>Delete</Button>}
         {actions?.({ changed, busy })}
-        {!readOnly && <Button type="submit" form={`${type}-form`} variant="primary" disabled={busy || (record && !changed)}>{busy ? 'Saving...' : record ? 'Save changes' : 'Save'}</Button>}
+        {!readOnly && <Button type="submit" form={`${type}-form`} variant="primary" disabled={busy || (record && !changed)}>{busy ? 'Saving...' : saveLabel || (record ? 'Save changes' : 'Save')}</Button>}
       </>
     )}>
       {top}
