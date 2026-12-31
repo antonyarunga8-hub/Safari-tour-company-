@@ -1,6 +1,6 @@
 # Testing and QA
 
-## Results: 2026-12-30, GitHub check on commit fe2e25a, Ubuntu, Node 22, Chromium
+## Results: 2026-12-30, GitHub check on commit b0872e2, Ubuntu, Node 22, Chromium
 
 | Check | Command | Result |
 |---|---|---|
@@ -9,7 +9,7 @@
 | Staff portal build | `npm run build` | Pass |
 | Unit tests | `npm run test:unit` | 30 of 30 |
 | Security rules and functions | `npm run test:emulator` | 94 of 94 |
-| Browser tests | `npm run test:e2e` | 44 of 44 in one run (15 website, 13 portal, 9 workflows, 7 quality) |
+| Browser tests | `npm run test:e2e` | 45 of 45 in one run |
 
 **On the owner's computer.** The computer ran out of memory when the whole browser suite ran at once beside other projects, so it was run in parts and each part repeated until it had a clean result. On 2026-12-30 it was too busy to finish every suite ("The paging file is too small"), so the GitHub check, which runs everything together, is the result to trust.
 

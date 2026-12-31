@@ -19,7 +19,7 @@ In the "Now" column, **V** means verified on local emulators, not on the live pr
 | Email/password sign-in | S | Failures are reported as success. | **V** |
 | Google sign-in | S | Failure signs the visitor in as "Google Traveler". | **U** failures now reported; never tested against Google |
 | Customer booking history | M | Promised in login page copy; no page exists. | **V** account page |
-| Reviews: display | S | Hardcoded list. Header "4.9 / 250+ reviews" is static text. | **V** approved reviews; older testimonials until the first approval |
+| Reviews: display | S | Hardcoded list. Header "4.9 / 250+ reviews" is static text. | **V** approved reviews only; older testimonials are held back until confirmed |
 | Reviews: submit | P | Writes `package`/`date` where the backend and admin expect `packageId`/`createdAt`, so ordered admin queries omit it. | **V** |
 | Gallery | P | Static images; ignores the `gallery` collection. The lightbox has no closed state and sits on the page. | **V** |
 | Admin: served page | U | Hand-written single file, vulnerable to XSS (S1). | Replaced by the React app |
