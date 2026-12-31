@@ -11,3 +11,7 @@ admin/node_modules/
 admin/dist/
 test-results/
 playwright-report/
+
+# Staging copy and its project settings
+.staging/
+staging.config.json

@@ -1,8 +1,6 @@
 {
   "projects": {
     "default": "safari-tour-701eb",
-    "dev": "safari-tour-701eb",
-    "staging": "safari-tour-701eb",
     "production": "safari-tour-701eb"
   }
 }

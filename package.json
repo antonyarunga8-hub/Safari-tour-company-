@@ -18,7 +18,9 @@
     "test:e2e": "firebase emulators:exec --project demo-wild-safari \"playwright test\"",
     "snapshots": "firebase emulators:exec --project demo-wild-safari \"node scripts/capture-snapshots.js\"",
     "lint": "npm --prefix functions run lint",
-    "layout": "node scripts/sync-layout.js"
+    "layout": "node scripts/sync-layout.js",
+    "staging:prepare": "npm run build && node scripts/staging.js",
+    "staging:deploy": "npm run build && node scripts/staging.js --deploy"
   },
   "engines": {
     "node": ">=22"
