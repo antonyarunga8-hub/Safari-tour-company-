@@ -1,7 +1,7 @@
-import { auth, db, onAuthChange } from './firebase-config.js';
+import { auth, callFunction, db, onAuthChange } from './firebase-config.js';
 import {
   signInWithEmailAndPassword, createUserWithEmailAndPassword, signInWithPopup, GoogleAuthProvider,
-  signOut as firebaseSignOut, updateProfile, sendPasswordResetEmail, sendEmailVerification,
+  signOut as firebaseSignOut, updateProfile, linkWithPopup, sendPasswordResetEmail, sendEmailVerification,
 } from 'firebase/auth';
 import { doc, getDoc, setDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { showToast } from './ui.js';
@@ -17,6 +17,10 @@ const MESSAGES = {
   'auth/network-request-failed': 'We could not reach the server. Check your connection and try again.',
   'auth/popup-blocked': 'Your browser blocked the Google window. Allow pop-ups and try again.',
   'auth/operation-not-allowed': 'This sign-in method is not available right now.',
+  'auth/account-exists-with-different-credential': 'You already have an account with this email. Log in the way you did before, then connect Google on your account page.',
+  'auth/credential-already-in-use': 'That Google account already belongs to another login here.',
+  'auth/provider-already-linked': 'Google is already connected.',
+  'auth/requires-recent-login': 'For your safety, log out and in again first.',
   'auth/user-disabled': 'This account has been disabled. Please contact us.',
 };
 const messageFor = (error) => MESSAGES[error.code] || 'Something went wrong. Please try again.';
@@ -101,6 +105,30 @@ export const signInWithGoogle = async () => {
     if (!['auth/popup-closed-by-user', 'auth/cancelled-popup-request'].includes(error.code)) {
       showToast(messageFor(error), 'error');
     }
+    return false;
+  }
+};
+
+/** Adds Google to the account that is logged in. Trips and details stay with that account. */
+export const connectGoogle = async () => {
+  try {
+    await linkWithPopup(auth.currentUser, new GoogleAuthProvider());
+    showToast('Google is connected. You can log in either way.', 'success');
+    return true;
+  } catch (error) {
+    if (!['auth/popup-closed-by-user', 'auth/cancelled-popup-request'].includes(error.code)) showToast(messageFor(error), 'error');
+    return false;
+  }
+};
+
+/** Ends every session of this account, on every device. */
+export const signOutEverywhere = async () => {
+  try {
+    await callFunction('signOutEverywhere');
+    await firebaseSignOut(auth);
+    return true;
+  } catch {
+    showToast('We could not log out your other devices. Please try again.', 'error');
     return false;
   }
 };

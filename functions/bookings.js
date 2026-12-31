@@ -30,6 +30,7 @@ const usd = (value) => {
   if (typeof value !== 'number' || !(value > 0) || value > 10000000) throw new ValidationError('totalPrice', 'Enter a valid quoted total.');
   return Math.round(value * 100) / 100;
 };
+const aboutBooking = (id, kind, emailId = null) => ({ id: emailId, kind, area: 'sales', relatedType: 'bookings', relatedId: id });
 const range = (start, end) => ({ startDate: start, endDate: end, travelDates: `${start} to ${end}` });
 
 exports.createBooking = onCall(PUBLIC_CALL, guarded('createBooking', async (request) => {
@@ -214,7 +215,7 @@ exports.sendQuote = onCall(guarded('sendQuote', async (request) => {
   });
   const link = await links.linkFor(db, 'booking', ref.id);
   const contact = booking.customer || {};
-  const email = contact.email ? await sendMail(mail.quoteSent(booking, link)) : 'no_address';
+  const email = contact.email ? await sendMail(mail.quoteSent(booking, link), aboutBooking(ref.id, 'quote', `quote_${ref.id}_${booking.quote.version}`)) : 'no_address';
   await ref.update({ 'quote.email': email });
   await crm.quoteSent(db, ref.id, booking, actor.actorUid);
   return { link, email };
@@ -293,7 +294,7 @@ exports.amendBooking = onCall(guarded('amendBooking', async (request) => {
     tx.set(db.collection('auditLogs').doc(), logEntry(actor, 'booking.amend', ref.id, { reference: booking.reference || null, fields }));
     return { ...next, ...changes, moved: Boolean(changes.startDate) };
   });
-  const email = amended.customer && amended.customer.email ? await sendMail(mail.bookingChanged(amended, reason, await links.linkFor(db, 'booking', ref.id))) : 'no_address';
+  const email = amended.customer && amended.customer.email ? await sendMail(mail.bookingChanged(amended, reason, await links.linkFor(db, 'booking', ref.id)), aboutBooking(ref.id, 'booking_changed')) : 'no_address';
   await crm.bookingAmended(db, ref.id, amended);
   await crm.closeBookingTasks(db, ref.id, [...(amended.changeRequest && amended.changeRequest.status === 'open' ? [] : ['trip_request']), ...(amended.moved ? ['pre_trip'] : [])]);
   // Places at lodges and activities are counted from the group size.
@@ -314,7 +315,7 @@ exports.declineRequest = onCall(guarded('declineRequest', async (request) => {
     tx.set(db.collection('auditLogs').doc(), logEntry(actor, 'booking.request_declined', ref.id, { reference: current.reference || null }));
     return current;
   });
-  const email = booking.customer && booking.customer.email ? await sendMail(mail.requestDeclined(booking, answer, await links.linkFor(db, 'booking', ref.id))) : 'no_address';
+  const email = booking.customer && booking.customer.email ? await sendMail(mail.requestDeclined(booking, answer, await links.linkFor(db, 'booking', ref.id)), aboutBooking(ref.id, 'request_declined')) : 'no_address';
   await crm.closeBookingTasks(db, ref.id, ['trip_request']);
   return { email };
 }));
@@ -428,7 +429,7 @@ exports.updateTrip = onCall(PUBLIC_CALL, guarded('updateTrip', async (request) =
   if (outcome.close) await crm.closeBookingTasks(db, ref.id, outcome.close);
   if (outcome.task) {
     await crm.addTask(db, ...outcome.task);
-    await sendMail(mail.customerAnswered(outcome.title));
+    await sendMail(mail.customerAnswered(outcome.title), { kind: 'team_alert', relatedType: 'bookings', relatedId: ref.id });
     if (outcome.booking.customerId) await crm.addInteraction(db, null, { customerId: outcome.booking.customerId, bookingId: ref.id, channel: 'website', direction: 'in', summary: `${outcome.title}.${data.message ? ` ${String(data.message).slice(0, 1500)}` : ''}` });
   }
   return { saved: true };

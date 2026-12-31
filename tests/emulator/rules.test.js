@@ -225,6 +225,24 @@ test('a manager can list what the portal shows them', async () => {
   for (const name of ['auditLogs', 'customerMerges', 'users', 'accessKeys']) await assertFails(getDocs(collection(manager, name)));
 });
 
+test('emails: each team sees its own, and nobody sees their text', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    for (const area of ['sales', 'suppliers', 'staff']) await setDoc(doc(db, `emails/${area}`), { area, to: 'x@example.test', state: 'accepted' });
+    for (const name of ['emailContents', 'emailBlocks', 'whatsappStatuses']) await setDoc(doc(db, `${name}/x`), { a: 1 });
+  });
+  const of = (role, area) => getDocs(query(collection(as(role).firestore(), 'emails'), where('area', '==', area)));
+  await assertSucceeds(of('sales', 'sales'));
+  await assertSucceeds(of('operations', 'sales'));
+  await assertSucceeds(of('suppliers', 'suppliers'));
+  await assertFails(of('suppliers', 'sales'));
+  await assertFails(of('sales', 'staff'));
+  await assertFails(of('content', 'sales'));
+  await assertSucceeds(getDocs(collection(as('manager').firestore(), 'emails')));
+  for (const db of [guest, alice, boss, as('manager').firestore()]) for (const name of ['emailContents', 'emailBlocks', 'whatsappStatuses']) await assertFails(getDoc(doc(db, `${name}/x`)));
+  await assertFails(setDoc(doc(boss, 'emails/x'), { state: 'delivered' }));
+});
+
 test('private link keys are closed to everyone', async () => {
   for (const db of [guest, alice, boss, as('manager').firestore()]) {
     await assertFails(getDoc(doc(db, 'accessKeys/booking_b1')));

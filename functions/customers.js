@@ -9,6 +9,7 @@ const { hash } = require('./lib/booking');
 const links = require('./lib/links');
 const audit = require('./lib/audit');
 const { mergedInto } = require('./lib/crm');
+const { eraseEmails } = require('./lib/outbox');
 
 const db = admin.firestore();
 const now = () => FieldValue.serverTimestamp();
@@ -126,9 +127,13 @@ exports.eraseCustomer = onCall({ timeoutSeconds: 300 }, guarded('eraseCustomer',
   const dropped = new Set();
   const drop = (doc) => { if (!dropped.has(doc.ref.path)) { dropped.add(doc.ref.path); writer.delete(doc.ref); count.records++; } };
   const dropNotices = async (link) => (await db.collection('notifications').where('link', '==', link).get()).docs.forEach(drop);
+  /** Everything an email can be about, also under an address that was corrected later. */
+  const about = new Set(ids);
   const dropTasks = async (relatedId) => {
+    about.add(relatedId);
     for (const task of (await db.collection('tasks').where('relatedId', '==', relatedId).get()).docs) {
       drop(task);
+      about.add(task.id);
       await dropNotices(`#tasks/${encodeURIComponent(task.id)}`);
     }
   };
@@ -163,8 +168,10 @@ exports.eraseCustomer = onCall({ timeoutSeconds: 300 }, guarded('eraseCustomer',
     }
   }
   for (const one of ids) await dropTasks(one);
+  for (const inquiryId of inquiries) await dropTasks(`inquiry_${inquiryId}`);
   for (const inquiryId of inquiries) writer.delete(db.collection('inquiries').doc(inquiryId));
   count.inquiries = inquiries.size;
+  count.records += await eraseEmails(db, { addresses: emails, relatedIds: about }, writer);
   await writer.close();
   // The profile and its merged copies go last: if anything above is interrupted, it can be run again.
   for (const merge of merges) await merge.ref.delete();

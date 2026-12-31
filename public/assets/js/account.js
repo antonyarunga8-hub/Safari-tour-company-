@@ -3,7 +3,7 @@ import { collection, getDocs, limit, orderBy, query, where } from 'firebase/fire
 import { sendEmailVerification } from 'firebase/auth';
 import { escapeHtml, formatCurrency, formatDate, showToast } from './ui.js';
 import { whatsappLink } from './site-config.js';
-import { loginUrl } from './auth.js';
+import { connectGoogle, loginUrl, resetPassword, signOutEverywhere } from './auth.js';
 
 const STATUS = {
   pending: ['Awaiting confirmation', 'Our team is checking availability. This safari is not confirmed yet.'],
@@ -52,6 +52,20 @@ const load = async (user) => {
   }
 };
 
+const showLogin = (user) => {
+  const has = (id) => user.providerData.some((p) => p.providerId === id);
+  document.getElementById('login-methods').textContent = `You can log in with ${[has('password') && 'your email and password', has('google.com') && 'Google'].filter(Boolean).join(' or ') || 'your email'}.`;
+  document.getElementById('connect-google').classList.toggle('hidden', has('google.com'));
+  document.getElementById('set-password').textContent = has('password') ? 'Change password' : 'Add a password';
+};
+document.getElementById('connect-google').addEventListener('click', async () => { if (await connectGoogle()) showLogin(auth.currentUser); });
+// Firebase sends a link, so nobody can change the password from an unlocked phone.
+document.getElementById('set-password').addEventListener('click', () => resetPassword(auth.currentUser.email));
+document.getElementById('logout-everywhere').addEventListener('click', async (e) => {
+  e.currentTarget.disabled = true;
+  if (!(await signOutEverywhere())) document.getElementById('logout-everywhere').disabled = false;
+});
+
 onAuthChange((user) => {
   if (!user) {
     window.location.replace(loginUrl());
@@ -59,6 +73,7 @@ onAuthChange((user) => {
   }
   document.getElementById('account-email').textContent = user.email;
   document.getElementById('verify-banner').classList.toggle('hidden', user.emailVerified);
+  showLogin(user);
   load(user);
 });
 

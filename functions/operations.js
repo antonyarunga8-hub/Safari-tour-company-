@@ -4,10 +4,10 @@ const { onDocumentCreated } = require('firebase-functions/v2/firestore');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const logger = require('firebase-functions/logger');
 const admin = require('firebase-admin');
-const { FieldValue, Timestamp } = require('firebase-admin/firestore');
+const { FieldValue } = require('firebase-admin/firestore');
 
-const { ValidationError, DOC_ID_RE, text, email } = require('./lib/validation');
-const { F, clean, phoneDigits, isDate } = require('./lib/fields');
+const { ValidationError, DOC_ID_RE, email } = require('./lib/validation');
+const { F, clean, isDate } = require('./lib/fields');
 const { SUPPLIER_TYPES, FUNCTIONS } = require('./lib/records');
 const { saveRecord } = require('./lib/saveRecord');
 const { ROLES, guarded, requireAdmin, requireStaff } = require('./lib/access');
@@ -19,10 +19,11 @@ const mail = require('./lib/email');
 const crm = require('./lib/crm');
 const { SITE } = require('./lib/links');
 const { isLive, RECORDS } = require('./lib/records');
-const whatsapp = require('./lib/whatsapp');
+const care = require('./care');
+const { retryEmails } = require('./lib/outbox');
 const { runDaily, runHourly } = require('./lib/automation');
 const { publishDue } = require('./content');
-const { recordHealth, sendMail } = require('./lib/health');
+const { sendMail } = require('./lib/health');
 
 const db = admin.firestore();
 const now = () => FieldValue.serverTimestamp();
@@ -113,132 +114,7 @@ exports.logInteraction = onCall(guarded('logInteraction', async (request) => {
   return { saved: true };
 }));
 
-/** One conversation per phone number. `from`: the number a message really came from. */
-const conversationFor = async (customer, from = null) => {
-  const digits = from || phoneDigits(customer.phone);
-  if (!digits) refuse('Add a phone number to this customer first.');
-  const ref = db.collection('conversations').doc(`wa_${digits}`);
-  const settings = await crm.automationSettings(db);
-  await ref.create({
-    channel: 'whatsapp', phoneDigits: digits, customerId: customer.id, customerName: customer.name, subject: '', status: 'waiting_customer',
-    assigneeUid: customer.ownerUid || settings.salesUid || null, followUpDate: null, lastInboundAt: null, lastMessageAt: now(), lastMessage: '', createdAt: now(), updatedAt: now(), updatedBy: null,
-  }).catch((error) => { if (error.code !== 6) throw error; });
-  if ((await ref.get()).data().customerId !== customer.id) refuse('This phone number already has a conversation with another customer. Record the message there, or ask a manager to merge the two profiles if they are the same person.');
-  return ref;
-};
-/** Who a WhatsApp number belongs to: the customer it already has a conversation with, or a match by phone. */
-const customerForNumber = async (digits, name) => {
-  const conversation = (await db.collection('conversations').doc(`wa_${digits}`).get()).data();
-  const known = conversation && await db.collection('customers').doc(conversation.customerId).get();
-  if (known && known.exists) return { id: known.id, ...known.data() };
-  return crm.upsertCustomer(db, { name, phone: `+${digits}`, source: 'whatsapp' });
-};
-
-/** Adds one message and moves the conversation, history and lead with it. Returns false for a repeat. */
-const addMessage = async (ref, messageId, { direction, body, delivery, by = null, sentMs = Date.now(), waMessageId = null }) => {
-  const added = await db.runTransaction(async (tx) => {
-    const messageRef = messageId ? ref.collection('messages').doc(messageId) : ref.collection('messages').doc();
-    const [message, conversation] = await tx.getAll(messageRef, ref);
-    if (message.exists) return null;
-    const sentAt = Timestamp.fromMillis(sentMs);
-    const { customerId, lastInboundAt } = conversation.data();
-    if (direction === 'internal') {
-      // A note for colleagues: the customer still waits for the same reply as before.
-      tx.set(messageRef, { direction, body, delivery, by, waMessageId: null, sentAt, createdAt: now() });
-      tx.update(ref, { updatedAt: now(), updatedBy: by });
-      return customerId;
-    }
-    const inboundMs = direction === 'in' ? Math.max(sentMs, lastInboundAt ? lastInboundAt.toMillis() : 0) : 0;
-    tx.set(messageRef, { direction, body, delivery, by, waMessageId, sentAt, createdAt: now() });
-    tx.update(ref, {
-      status: direction === 'in' ? 'waiting_staff' : 'waiting_customer', lastMessage: body.slice(0, 140), lastMessageAt: sentAt,
-      ...(inboundMs ? { lastInboundAt: Timestamp.fromMillis(inboundMs) } : {}), updatedAt: now(), ...(by ? { updatedBy: by } : {}),
-    });
-    const customerRef = db.collection('customers').doc(customerId);
-    tx.set(db.collection('interactions').doc(), { customerId, leadId: null, bookingId: null, conversationId: ref.id, channel: 'whatsapp', direction, summary: body.slice(0, 2000), by, createdAt: now() });
-    tx.set(customerRef, { lastContactAt: now() }, { merge: true });
-    return customerId;
-  });
-  if (!added || direction === 'internal') return Boolean(added);
-  const lead = await crm.openLeadOf(db, added);
-  if (direction === 'out' && lead && lead.data().stage === 'new') {
-    await lead.ref.update({ stage: 'contacted', stageChangedAt: now(), updatedAt: now() });
-    if (lead.id.startsWith('inquiry_')) await crm.closeTask(db, `reply_${lead.id}`);
-  }
-  return true;
-};
-
-/**
- * mode "record": staff used the WhatsApp app themselves and note what was said.
- * mode "note":   a remark for colleagues, never sent to the customer.
- * mode "send":   the server sends through the WhatsApp Cloud API. Refused when it is not connected.
- */
-exports.careMessage = onCall(guarded('careMessage', async (request) => {
-  const actor = requireStaff(request, 'sales');
-  const data = request.data || {};
-  const customerSnap = await db.collection('customers').doc(idOf(data, 'customerId', 'Customer')).get();
-  if (!customerSnap.exists) throw new HttpsError('not-found', 'This customer no longer exists.');
-  const body = text(data, 'body', { min: 1, max: 4096, label: 'Message', multiline: true });
-  if (!['record', 'send', 'note'].includes(data.mode)) throw new ValidationError('mode', 'Choose how the message was sent.');
-  if (data.mode === 'record' && !['in', 'out'].includes(data.direction)) throw new ValidationError('direction', 'Say who sent the message.');
-  if (data.mode === 'send' && !whatsapp.canSend()) refuse('WhatsApp sending is not connected. Send it from the WhatsApp app, then record it here.');
-
-  const customer = { id: customerSnap.id, ...customerSnap.data() };
-  // A customer can write from a second number. The answer goes to the conversation staff have open.
-  const open = data.conversationId ? (await db.collection('conversations').doc(idOf(data, 'conversationId', 'Conversation')).get()).data() : null;
-  if (data.conversationId && (!open || open.customerId !== customer.id)) throw new ValidationError('conversationId', 'This conversation belongs to another customer.');
-  const ref = await conversationFor(customer, open && open.phoneDigits);
-  if (data.mode === 'note') {
-    await addMessage(ref, null, { direction: 'internal', body, delivery: 'note', by: actor.actorUid });
-    return { conversationId: ref.id, delivery: 'note' };
-  }
-  if (data.mode === 'record') {
-    await addMessage(ref, null, { direction: data.direction, body, delivery: 'recorded', by: actor.actorUid });
-    return { conversationId: ref.id, delivery: 'recorded' };
-  }
-  const conversation = (await ref.get()).data();
-  if (!whatsapp.windowOpen(conversation.lastInboundAt && conversation.lastInboundAt.toMillis())) {
-    refuse('WhatsApp only allows a free reply within 24 hours of the customer\'s last message. Use the WhatsApp app instead.');
-  }
-  const sent = await whatsapp.sendText(conversation.phoneDigits, body);
-  await recordHealth('whatsapp', sent.ok ? 'sent' : 'failed');
-  if (!sent.ok) throw new HttpsError('unavailable', 'WhatsApp did not accept the message. Nothing was sent.');
-  await addMessage(ref, hash(sent.messageId).slice(0, 40), { direction: 'out', body, delivery: 'accepted', by: actor.actorUid, waMessageId: sent.messageId });
-  return { conversationId: ref.id, delivery: 'accepted' };
-}));
-
-const DELIVERY_ORDER = ['accepted', 'sent', 'delivered', 'read'];
-exports.whatsappWebhook = onRequest(async (req, res) => {
-  if (!whatsapp.canReceive()) return res.status(503).send('Not configured');
-  if (req.method === 'GET') return whatsapp.validChallenge(req.query) ? res.status(200).type('text/plain').send(String(req.query['hub.challenge'])) : res.status(403).send('Forbidden');
-  if (req.method !== 'POST') return res.status(405).send('Method not allowed');
-  if (!whatsapp.validSignature(req.rawBody, req.get('x-hub-signature-256'))) return res.status(403).send('Forbidden');
-  try {
-    const { messages, statuses } = whatsapp.parseEvents(req.body);
-    for (const m of messages) {
-      const from = phoneDigits(m.from);
-      const customer = await customerForNumber(from, m.name);
-      const ref = await conversationFor(customer, from);
-      const isNew = await addMessage(ref, hash(m.id).slice(0, 40), { direction: 'in', body: m.body, delivery: 'received', sentMs: m.sentMs, waMessageId: m.id });
-      if (isNew && !(await crm.openLeadOf(db, customer.id))) {
-        await db.collection('leads').doc(`wa_${hash(m.id).slice(0, 30)}`).set(crm.newLead(customer, { title: 'WhatsApp message', source: 'whatsapp', ownerUid: customer.ownerUid || null }));
-      }
-    }
-    for (const s of statuses) {
-      const message = (await db.collectionGroup('messages').where('waMessageId', '==', s.id).limit(1).get()).docs[0];
-      if (!message) continue;
-      const current = message.data().delivery;
-      const forward = DELIVERY_ORDER.indexOf(s.status) > DELIVERY_ORDER.indexOf(current);
-      if (forward || s.status === 'failed') await message.ref.update({ delivery: s.status });
-    }
-    if (messages.length || statuses.length) await recordHealth('whatsapp', 'received');
-    return res.status(200).send('OK');
-  } catch (error) {
-    // A 500 makes Meta deliver the event again; repeats are recognised by message id.
-    logger.error('WhatsApp webhook failed', error);
-    return res.status(500).send('Error');
-  }
-});
+Object.assign(exports, { careMessage: care.careMessage, whatsappWebhook: care.whatsappWebhook });
 
 // ---------------------------------------------------------------- Suppliers
 
@@ -275,7 +151,10 @@ exports.submitSupplierApplication = onCall(PUBLIC_CALL, guarded('submitSupplierA
       title: `Review supplier application: ${input.name}`, area: 'suppliers', type: 'supplier_application', assigneeUid: settings.suppliersUid,
       dueDate: addDays(today(), 3), relatedType: 'suppliers', relatedId: ref.id,
     });
-    const [applicant, team] = [await sendMail(mail.supplierReceived(input)), await sendMail(mail.supplierAlert(input))];
+    const [applicant, team] = [
+      await sendMail(mail.supplierReceived(input), { id: `supplier_${ref.id}`, kind: 'supplier_received', area: 'suppliers', relatedType: 'suppliers', relatedId: ref.id }),
+      await sendMail(mail.supplierAlert(input), { id: `supplier_${ref.id}_team`, kind: 'team_alert', relatedType: 'suppliers', relatedId: ref.id }),
+    ];
     await ref.update({ notifications: { applicant, admin: team } });
   }
   return { message: 'Application received.' };
@@ -343,9 +222,9 @@ exports.campaignReport = onCall(guarded('campaignReport', async (request) => {
 // Every hour: publishes scheduled website content, and once a day, at the hour chosen on the
 // Automation page, runs the daily rules. A failed rule is tried again in the next two hours.
 exports.dailyAutomation = onSchedule({ schedule: '0 * * * *', timeZone: 'Africa/Nairobi', timeoutSeconds: 300 }, async () => {
-  const outcome = await runHourly(db, { publishDue });
+  const outcome = await runHourly(db, { publishDue, retries: { email_retries: retryEmails, whatsapp_retries: care.retryMessages } });
   logger.info('Hourly automation finished', outcome);
-  const failed = [...(outcome.content === 'failed' ? ['scheduled_content'] : []), ...(outcome.failedRules || [])];
+  const failed = [...(outcome.content === 'failed' ? ['scheduled_content'] : []), ...(outcome.failedRetries || []), ...(outcome.failedRules || [])];
   if (failed.length) throw new Error(`Rules failed: ${failed.join(', ')}`);
 });
 
@@ -368,12 +247,6 @@ exports.syncCrm = onCall({ timeoutSeconds: 540 }, guarded('syncCrm', async (requ
   }
   await db.collection('auditLogs').add(audit.entry({ ...actorFields(actor), action: 'crm.sync', target: 'customers', details: count }));
   return count;
-}));
-
-/** Which connections have credentials. Never returns the credentials themselves. */
-exports.integrationStatus = onCall(guarded('integrationStatus', async (request) => {
-  requireStaff(request);
-  return { email: mail.configured(), whatsappSend: whatsapp.canSend(), whatsappReceive: whatsapp.canReceive() };
 }));
 
 // ---------------------------------------------------------------- Search engines

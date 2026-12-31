@@ -42,6 +42,7 @@ Administrators open everything. Managers open everything except Automation, Acti
 | Dashboard, Tasks, Notifications, Team | `#dashboard`, `#tasks`, `#notifications`, `#team` | All staff |
 | Reports | `#reports` | Manager |
 | Bookings and quotes | `#bookings` | Sales. Operations may read and add trip information |
+| Email delivery | `#emails` | Manager |
 | Inquiries, Leads, Customers, WhatsApp care | `#inquiries`, `#leads`, `#customers`, `#care` | Sales |
 | Suppliers | `#suppliers` | Suppliers. Sales and operations read |
 | Packages, Destinations, Pages, Gallery, Questions, Team profiles, Offers, Publishing, Reviews | `#packages` and so on | Content |
@@ -76,6 +77,8 @@ The role is in the signed-in person's token (`admin`, `roles`). Hiding a page is
 | `bookings` | Requests, quotes, trips, history | The customer who made it, sales, operations |
 | `bookingNotes`, `bookingTravellers` | Staff notes, traveller details | Sales, operations |
 | `inquiries`, `customers`, `leads`, `interactions`, `conversations` (+ `messages`), `messageTemplates` | CRM and care | Sales |
+| `emails` | What is known about each email we sent, never its text | Manager. Sales and operations: booking and customer emails. Suppliers: supplier emails |
+| `emailContents`, `emailBlocks`, `whatsappStatuses` | Text waiting for another attempt; addresses that refused us; early WhatsApp reports | Nobody |
 | `suppliers`, `bookingServices` | Partners and their work on trips | Suppliers, sales, operations |
 | `supplierDocuments`, `supplierEvents` | Papers and history | Suppliers |
 | `campaigns`, `contentItems` | Marketing | Marketing |
@@ -107,8 +110,10 @@ Managers can read everything their included roles can.
 | By role of the record | `saveRecord`, `importStarter`, `exportRecords` |
 | Manager | `mergeCustomers` |
 | Administrator | `restoreContent`, `eraseCustomer`, `deleteRecord`, `setStaffAccess`, `setAdminRole`, `syncCrm`, `runAutomation` |
-| Staff | `integrationStatus` |
-| Web addresses | `whatsappWebhook` (signed calls only), `sitemap`, `share` |
+| Staff | `integrationStatus`, `emailAction` (the team the email belongs to; allowing a blocked address: manager) |
+| Administrator | `checkConnections` |
+| Anyone logged in | `signOutEverywhere` |
+| Web addresses | `whatsappWebhook`, `emailWebhook` (signed calls only), `sitemap`, `share` |
 | Database and storage events | `onBookingCreate`, `onBookingStatusChange`, `onInquiryCreate`, `onReviewCreate`, `onReviewUpdate`, `onReviewDelete`, `resizeImage`, `syncSearchIndex`, `auditInquiries`, `auditReviews`, `auditSettings` |
 | Clock | `dailyAutomation`, every hour |
 

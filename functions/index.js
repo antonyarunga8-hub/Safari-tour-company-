@@ -21,13 +21,14 @@ admin.initializeApp();
 const db = admin.firestore();
 const crm = require('./lib/crm');
 const { sendMail } = require('./lib/health');
+const { eraseEmails } = require('./lib/outbox');
 const { RECORDS } = require('./lib/records');
 const { revision } = require('./lib/saveRecord');
 
 // Caps cost and load if a public endpoint is flooded.
 setGlobalOptions({ maxInstances: 10 });
 
-Object.assign(exports, require('./operations'), require('./bookings'), require('./customers'), require('./suppliers'));
+Object.assign(exports, require('./operations'), require('./bookings'), require('./customers'), require('./suppliers'), require('./integrations'), require('./account'));
 const { contentAction, restoreContent } = require('./content');
 Object.assign(exports, { contentAction, restoreContent });
 
@@ -43,8 +44,8 @@ exports.sendContactInquiry = onCall(PUBLIC_CALL, guarded('sendContactInquiry', a
     createdAt: FieldValue.serverTimestamp(),
   });
   const [customer, team] = await Promise.all([
-    sendMail(mail.inquiryReceived(inquiry)),
-    sendMail(mail.inquiryAlert(inquiry)),
+    sendMail(mail.inquiryReceived(inquiry), { id: `inquiry_${ref.id}`, kind: 'inquiry_received', area: 'sales', relatedType: 'leads', relatedId: `inquiry_${ref.id}` }),
+    sendMail(mail.inquiryAlert(inquiry), { id: `inquiry_${ref.id}_team`, kind: 'team_alert', relatedType: 'leads', relatedId: `inquiry_${ref.id}` }),
   ]);
   await ref.update({ notifications: { customer, admin: team } });
   return { message: 'Inquiry received.' };
@@ -80,6 +81,7 @@ const BLOCKED_BY = {
 /** Personal history that goes with the record. Bookings and inquiries stay until they are deleted themselves. */
 const removeLinked = async (collection, id) => {
   const writer = db.bulkWriter();
+  const about = new Set([collection === 'inquiries' ? `inquiry_${id}` : id]);
   if (collection === 'conversations') await db.recursiveDelete(db.collection('conversations').doc(id).collection('messages'), writer);
   if (collection === 'customers') {
     (await crm.mergedInto(db, id)).forEach((doc) => writer.delete(doc.ref));
@@ -88,9 +90,11 @@ const removeLinked = async (collection, id) => {
       for (const doc of linked.docs) {
         if (name === 'conversations') await db.recursiveDelete(doc.ref);
         else writer.delete(doc.ref);
+        about.add(doc.id);
       }
     }
   }
+  if (['bookings', 'suppliers', 'customers', 'leads', 'inquiries'].includes(collection)) await eraseEmails(db, { relatedIds: about }, writer);
   if (collection === 'bookings') {
     (await db.collection('bookingServices').where('bookingId', '==', id).get()).docs.forEach((doc) => writer.delete(doc.ref));
     writer.delete(db.collection('bookingTravellers').doc(id));
@@ -199,8 +203,8 @@ exports.onBookingCreate = onDocumentCreated('bookings/{bookingId}', async (event
   const booking = (await event.data.ref.get()).data();
   if (!booking || booking.notifications || !booking.customer || !booking.customer.email) return;
   const [customer, team] = await Promise.all([
-    links.linkFor(db, 'booking', event.params.bookingId).then((link) => sendMail(mail.bookingReceived(booking, link))),
-    sendMail(mail.bookingAlert(booking)),
+    links.linkFor(db, 'booking', event.params.bookingId).then((link) => sendMail(mail.bookingReceived(booking, link), { id: `booking_${event.params.bookingId}`, kind: 'booking_received', area: 'sales', relatedType: 'bookings', relatedId: event.params.bookingId })),
+    sendMail(mail.bookingAlert(booking), { id: `booking_${event.params.bookingId}_team`, kind: 'team_alert', relatedType: 'bookings', relatedId: event.params.bookingId }),
   ]);
   await event.data.ref.update({ notifications: { customer, admin: team } });
   logger.info('Booking processed', { bookingId: event.params.bookingId, customer, admin: team });
@@ -214,7 +218,7 @@ exports.onBookingStatusChange = onDocumentUpdated('bookings/{bookingId}', async 
   if (!after.customer || !after.customer.email) return;
   const message = mail.bookingStatus(after, after.status === 'confirmed' ? await links.linkFor(db, 'booking', event.params.bookingId) : null);
   if (!message) return;
-  const result = await sendMail(message);
+  const result = await sendMail(message, { id: `booking_${event.params.bookingId}_${after.status}`, kind: 'booking_status', area: 'sales', relatedType: 'bookings', relatedId: event.params.bookingId });
   logger.info('Booking status email', { bookingId: event.params.bookingId, status: after.status, result });
 });
 

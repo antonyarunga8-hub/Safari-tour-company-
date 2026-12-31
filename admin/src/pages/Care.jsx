@@ -3,20 +3,25 @@ import { collection } from 'firebase/firestore';
 import { Plus } from 'lucide-react';
 import { db } from '../firebase';
 import { AskModal, Due, OpenLink, RecordModal, options, roleHolds, useStaffNames } from '../components/records';
-import { Button, Field, FilterTabs, Panel, Results, SearchBox, StatusBadge, inputClass, useFeedback } from '../components/ui';
+import { Button, Field, FilterTabs, Modal, Panel, Results, SearchBox, StatusBadge, inputClass, useFeedback } from '../components/ui';
 import { useAuth } from '../hooks/useAuth';
 import { useData, useLive, useSorted } from '../hooks/useData';
 import { careMessage, importStarter, integrationStatus, saveRecord } from '../lib/api';
 import { formatDateTime, millis, phoneDigits } from '../lib/format';
 import { CARE_STATUS, TEMPLATE_CATEGORIES, TEMPLATE_CHANNELS } from '../lib/options';
 
-const DELIVERY = { note: 'Staff note, not sent', recorded: 'Recorded by staff', received: 'Received', accepted: 'Accepted by WhatsApp', sent: 'Sent', delivered: 'Delivered', read: 'Read', failed: 'Not delivered' };
+const DELIVERY = { sending: 'Being sent', retry: 'Will be tried again', unknown: 'Not clear: look in WhatsApp', note: 'Staff note, not sent', recorded: 'Recorded by staff', received: 'Received', accepted: 'Accepted by WhatsApp', sent: 'Sent', delivered: 'Delivered', read: 'Read', failed: 'Not delivered' };
 
 function Composer({ customer, conversation, templates, canSend }) {
   const { run, busy } = useFeedback();
-  const [body, setBody] = useState('');
+  const [body, setText] = useState('');
+  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
+  // Other words are another message. Only the very same one counts as a repeat.
+  const setBody = (text) => { setText(text); setRequestId(crypto.randomUUID()); };
+  const [chosen, setChosen] = useState(null);
   const windowOpen = conversation && millis(conversation.lastInboundAt) > Date.now() - 24 * 3600000;
-  const submit = (mode, direction, success) => run(async () => { await careMessage({ customerId: customer.id, ...(conversation ? { conversationId: conversation.id } : {}), mode, direction, body }); setBody(''); }, success);
+  const submit = (mode, direction, success) => run(async () => { await careMessage({ customerId: customer.id, ...(conversation ? { conversationId: conversation.id } : {}), mode, direction, body, ...(mode === 'send' ? { requestId } : {}) }).then((answer) => { setBody(''); told(answer); }); }, success);
+  const told = (answer) => { if (answer.notice) throw Object.assign(new Error(answer.notice), { code: 'failed-precondition' }); };
   const usable = templates.filter((t) => t.isActive && t.approved && t.channel === 'whatsapp');
   // A template still holding {date} or {amount} is not ready to go to a customer.
   const unfinished = body.match(/\{[^}]+\}/g);
@@ -25,6 +30,8 @@ function Composer({ customer, conversation, templates, canSend }) {
       <Field label="Start from a template">
         {(p) => <select {...p} value="" onChange={(e) => setBody(usable.find((t) => t.id === e.target.value).body.replaceAll('{name}', customer.name.split(' ')[0]))}><option value="">Choose a template</option>{usable.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>}
       </Field>
+      {canSend && <Button onClick={() => setChosen('')}>Send a template approved by Meta</Button>}
+      {chosen !== null && <MetaTemplate customer={customer} conversation={conversation} templates={usable.filter((t) => t.metaApproved)} onClose={() => setChosen(null)} />}
       <Field label="Message">{(p) => <textarea {...p} rows="4" maxLength="4096" value={body} onChange={(e) => setBody(e.target.value)} />}</Field>
       {unfinished && <p className="text-xs font-bold text-amber-900">Fill in {[...new Set(unfinished)].join(', ')} first.</p>}
       <div className="flex flex-wrap gap-2">
@@ -38,14 +45,43 @@ function Composer({ customer, conversation, templates, canSend }) {
       </div>
       <p className="text-xs text-stone-600">
         {canSend
-          ? windowOpen ? 'Free replies are open until 24 hours after the customer\'s last message.' : 'WhatsApp allows free replies only within 24 hours of the customer\'s last message. Use the WhatsApp app for now.'
+          ? windowOpen ? 'Free replies are open until 24 hours after the customer\'s last message.' : 'WhatsApp allows free replies only within 24 hours of the customer\'s last message. Send an approved template, or use the WhatsApp app.'
           : 'Sending from here is not connected. Open WhatsApp, send the message there, then press "I sent this" to keep the record.'}
       </p>
     </div>
   );
 }
 
-function Thread({ conversation }) {
+/** Outside the 24 hours Meta accepts only its approved templates, word for word, with the values filled in. */
+function MetaTemplate({ customer, conversation, templates, onClose }) {
+  const { run, busy } = useFeedback();
+  const [id, setId] = useState('');
+  const [values, setFilled] = useState({});
+  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
+  const setValues = (filled) => { setFilled(filled); setRequestId(crypto.randomUUID()); };
+  const template = templates.find((t) => t.id === id);
+  const words = template ? [...new Set((template.body.match(/\{[^{}]+\}/g) || []).map((w) => w.slice(1, -1)))] : [];
+  const given = { name: customer.name.split(' ')[0], ...values };
+  const send = async (e) => {
+    e.preventDefault();
+    if (await run(() => careMessage({ customerId: customer.id, ...(conversation ? { conversationId: conversation.id } : {}), mode: 'template', templateId: id, values: Object.fromEntries(words.map((w) => [w, given[w] || ''])), requestId })
+      .then((answer) => { if (answer.notice) throw Object.assign(new Error(answer.notice), { code: 'failed-precondition' }); }), 'WhatsApp accepted the message.')) onClose();
+  };
+  return (
+    <Modal title="Send an approved template" onClose={onClose} footer={<><Button onClick={onClose}>Close</Button><Button type="submit" form="meta-template" variant="primary" disabled={busy || !template || words.some((w) => !given[w]?.trim())}>Send now</Button></>}>
+      {templates.length === 0 ? <p>No template is approved by Meta yet. A manager adds this on the Templates tab.</p> : (
+        <form id="meta-template" onSubmit={send} className="space-y-4">
+          <Field label="Template">{(p) => <select {...p} value={id} onChange={(e) => { setId(e.target.value); setValues({}); }}><option value="">Choose a template</option>{templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>}</Field>
+          {words.map((w) => <Field key={w} label={w}>{(p) => <input {...p} required maxLength="300" value={given[w] || ''} onChange={(e) => setValues({ ...values, [w]: e.target.value })} />}</Field>)}
+          {template && <p className="p-3 rounded-xl bg-stone-50 border border-stone-200 whitespace-pre-line">{template.body.replace(/\{([^{}]+)\}/g, (all, w) => given[w] || all)}</p>}
+        </form>
+      )}
+    </Modal>
+  );
+}
+
+function Thread({ conversation, canSend }) {
+  const { run, busy } = useFeedback();
   const nameOf = useStaffNames();
   const source = useMemo(() => collection(db, 'conversations', conversation.id, 'messages'), [conversation.id]);
   const live = useLive(source);
@@ -58,6 +94,8 @@ function Thread({ conversation }) {
             <li key={m.id} className={`max-w-[85%] p-3 rounded-2xl text-sm ${m.direction === 'out' ? 'ml-auto bg-safari-800 text-white' : m.direction === 'internal' ? 'mx-auto bg-amber-50 border border-amber-300 text-stone-900' : 'bg-stone-100 text-stone-900'}`}>
               <p className="whitespace-pre-line break-words">{m.body}</p>
               <p className={`text-[11px] mt-1 ${m.direction === 'out' ? 'text-stone-100' : 'text-stone-700'}`}>{formatDateTime(m.sentAt)} · {DELIVERY[m.delivery] || m.delivery}{m.by && ` · ${nameOf(m.by)}`}</p>
+              {m.failure && <p className="text-[11px] mt-1 font-bold">{m.failure}</p>}
+              {canSend && !m.waMessageId && ['failed', 'retry', 'unknown'].includes(m.delivery) && <Button className="mt-2" disabled={busy} onClick={() => run(() => careMessage({ customerId: conversation.customerId, conversationId: conversation.id, mode: 'again', messageId: m.id }), 'Tried again. See the result under the message.')}>Try again</Button>}
             </li>
           ))}
         </ol>
@@ -71,6 +109,8 @@ const TEMPLATE_FIELDS = [
   { name: 'channel', label: 'Channel', type: 'select', required: true, options: options(TEMPLATE_CHANNELS) },
   { name: 'category', label: 'Used for', type: 'select', required: true, options: options(TEMPLATE_CATEGORIES) },
   { name: 'body', label: 'Message', type: 'textarea', rows: 7, required: true, maxLength: 2000, hint: '{name} is filled in for you. Other words in brackets, such as {date}, must be replaced before sending.' },
+  { name: 'metaName', label: 'Name at Meta', maxLength: 120, hint: 'Only for sending from the portal. Small letters, digits and _.' },
+  { name: 'metaLanguage', label: 'Language at Meta', maxLength: 10, hint: 'For example en or en_US.' },
   { name: 'isActive', label: 'In use', type: 'checkbox', wide: true },
 ];
 function Templates({ templates }) {
@@ -88,10 +128,11 @@ function Templates({ templates }) {
         <div className="grid md:grid-cols-2 gap-4">
           {templates.data.map((t) => (
             <Panel key={t.id} className="p-4 space-y-2">
-              <div className="flex justify-between gap-2"><button type="button" className="font-bold text-safari-800 underline text-left" onClick={() => setEditing(t.id)}>{t.name}</button><span className="flex gap-1">{!t.isActive && <StatusBadge status="off" label="Not in use" />}<StatusBadge status={t.approved ? 'approved' : 'pending'} label={t.approved ? 'Approved' : 'Not approved'} /></span></div>
+              <div className="flex justify-between gap-2"><button type="button" className="font-bold text-safari-800 underline text-left" onClick={() => setEditing(t.id)}>{t.name}</button><span className="flex gap-1">{!t.isActive && <StatusBadge status="off" label="Not in use" />}<StatusBadge status={t.approved ? 'approved' : 'pending'} label={t.approved ? 'Approved' : 'Not approved'} />{t.metaApproved && <StatusBadge status="approved" label="Approved by Meta" />}</span></div>
               <p className="text-xs text-stone-600">{TEMPLATE_CHANNELS[t.channel]} · {TEMPLATE_CATEGORIES[t.category]}</p>
               <p className="text-sm whitespace-pre-line">{t.body}</p>
               {can('manager') && <Button disabled={busy} aria-label={`${t.approved ? 'Withdraw approval' : 'Approve'}: ${t.name}`} onClick={() => run(() => saveRecord('messageTemplates', { approved: !t.approved }, t.id), t.approved ? 'Approval withdrawn.' : 'Template approved. The team can use it now.')}>{t.approved ? 'Withdraw approval' : 'Approve'}</Button>}
+              {can('manager') && t.channel === 'whatsapp' && t.metaName && t.metaLanguage && <Button className="ml-2" disabled={busy} aria-label={`${t.metaApproved ? 'Not approved by Meta any more' : 'Approved by Meta'}: ${t.name}`} onClick={() => run(() => saveRecord('messageTemplates', { metaApproved: !t.metaApproved }, t.id), t.metaApproved ? 'Saved. It cannot be sent from here now.' : 'Saved. It can be sent from here once WhatsApp is connected.')}>{t.metaApproved ? 'Not approved by Meta any more' : 'Meta approved these words'}</Button>}
             </Panel>
           ))}
         </div>
@@ -160,7 +201,7 @@ export default function Care({ openId, onOpen }) {
                 {shared && <p className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-sm">{newCustomer.name} uses the same phone number as {customer.name}, so their messages are kept here. If they are one person, ask a manager to merge the profiles.</p>}
                 {current && <Handling key={`${current.id}${millis(current.updatedAt)}`} conversation={current} run={run} busy={busy} />}
               </div>
-              {current && <Thread conversation={current} />}
+              {current && <Thread conversation={current} canSend={status?.whatsappSend} />}
               <Composer key={customer.id} customer={customer} conversation={current} templates={templates.data} canSend={status?.whatsappSend} />
             </Panel>
           )}

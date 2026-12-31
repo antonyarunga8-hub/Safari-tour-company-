@@ -169,11 +169,23 @@ const RECORDS = {
       body: F.text('Message', { required: true, max: 2000, multiline: true }),
       isActive: F.flag('In use', { initial: true }),
       approved: F.flag('Approved'),
+      // Meta approves the exact words under a name of its own. Needed only for sending through the API.
+      metaName: F.text('Name at Meta', { max: 120 }),
+      metaLanguage: F.text('Language at Meta', { max: 10 }),
+      metaApproved: F.flag('Approved by Meta'),
     },
     // Approval covers the exact words, so new words need a new approval.
-    adjust: ({ before, changes }) => { if (before && changes.body !== undefined && changes.body !== before.body && changes.approved === undefined) changes.approved = false; },
+    adjust: ({ before, changes }) => {
+      if (before && changes.body !== undefined && changes.body !== before.body) { if (changes.approved === undefined) changes.approved = false; if (changes.metaApproved === undefined) changes.metaApproved = false; }
+      // Another name, language or channel is another template at Meta.
+      if (before && changes.metaApproved === undefined && ['metaName', 'metaLanguage', 'channel'].some((k) => changes[k] !== undefined && changes[k] !== (before[k] || ''))) changes.metaApproved = false;
+    },
     guard: ({ before, next, changes, actor }) => {
       if (next.approved && (!before || changes.approved) && !actor.can('manager')) throw new HttpsError('permission-denied', 'Only a manager can approve a template.');
+      if (next.metaName && !/^[a-z0-9_]+$/.test(next.metaName)) invalid('metaName', 'Meta names use small letters, digits and _ only.');
+      if (next.metaLanguage && !/^[a-z]{2,3}(_[A-Z]{2})?$/.test(next.metaLanguage)) invalid('metaLanguage', 'Write the language like en or en_US.');
+      if (next.metaApproved && (!before || changes.metaApproved) && !actor.can('manager')) throw new HttpsError('permission-denied', 'Only a manager can record that Meta approved a template.');
+      if (next.metaApproved && !(next.channel === 'whatsapp' && next.metaName && next.metaLanguage)) invalid('metaApproved', 'Add the name and language this template has at Meta first.');
     },
     derive: ({ before, next, actor }) => (Boolean(before && before.approved) !== Boolean(next.approved)
       ? { approvedBy: next.approved ? actor.actorUid : null, approvedAt: next.approved ? FieldValue.serverTimestamp() : null } : {}),

@@ -55,6 +55,24 @@ test('sales: a website message becomes a lead that is contacted, followed up and
   expect((await find('customers', 'email', 'lena@example.test')).country).toBe('Kenya');
 });
 
+test('an email that did not arrive shows as a problem, never as sent', async ({ page }) => {
+  await db.doc('emails/problem').set({ kind: 'quote', area: 'sales', to: 'gone@example.test', subject: 'Test quote', state: 'bounced', reason: 'Unknown mailbox', relatedType: 'bookings', relatedId: 'demo1', createdAt: new Date() });
+  await db.doc('emails/handed').set({ kind: 'booking_received', area: 'sales', to: 'guest@example.test', subject: 'Test receipt', state: 'accepted', relatedType: 'bookings', relatedId: 'demo1', createdAt: new Date() });
+  await logInAdmin(page);
+  await page.goto('/admin/#emails');
+  const list = page.getByRole('group', { name: 'Emails' });
+  await expect(list).toContainText('Did not arrive');
+  await expect(list).not.toContainText('Test receipt');
+  await page.goto('/admin/#bookings/demo1');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Handed over');
+  await expect(dialog).toContainText('Unknown mailbox');
+  await page.goto('/admin/#automation');
+  await expect(page.getByText('Email (SendGrid): not connected')).toBeVisible();
+  await expect(page.getByText(/Missing settings: SENDGRID_API_KEY, ADMIN_EMAIL, MAIL_FROM/)).toBeVisible();
+  for (const id of ['problem', 'handed']) await db.doc(`emails/${id}`).delete();
+});
+
 test('care: a WhatsApp conversation is recorded honestly, assigned and resolved', async ({ page }) => {
   await db.doc('customers/care1').set({ name: 'Otto Trial', email: '', phone: '+254700333444', phoneDigits: '254700333444', tags: [], source: 'phone', notes: '' });
   await as(page, 'sales');

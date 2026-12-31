@@ -267,7 +267,7 @@ test('customer care records messages and never pretends to send', async () => {
   assert.equal((await read(`conversations/${conversationId}`)).status, 'waiting_customer');
   await ok(save('sales', 'conversations', { status: 'resolved', assigneeUid: 'sales2' }, conversationId));
   await refused(save('sales', 'conversations', { status: 'resolved' }), 'FAILED_PRECONDITION');
-  assert.deepEqual(await call('integrationStatus', {}, 'sales'), { email: false, whatsappSend: false, whatsappReceive: false });
+  assert.deepEqual(await call('integrationStatus', {}, 'sales'), { email: false, emailTracking: false, whatsappSend: false, whatsappReceive: false });
   assert.equal((await fetch(`http://127.0.0.1:5201/${PROJECT}/us-central1/whatsappWebhook`, { method: 'POST', body: '{}' })).status, 503);
 });
 
@@ -304,7 +304,8 @@ test('with credentials, WhatsApp messages arrive once and replies go through Met
   global.fetch = (url, options) => { if (!String(url).startsWith('https://graph.facebook.com/')) return realFetch(url, options); sentTo = JSON.parse(options.body).to; return Promise.resolve(answer); };
   const reply = () => operations.careMessage.run({ data: { customerId, mode: 'send', body: 'July is good.' }, auth: { uid: 'sales', token: { roles: ['sales'] } }, rawRequest: {} });
   await assert.rejects(reply(), /Nothing was sent/);
-  assert.equal((await db.collection(`${conversation}/messages`).get()).size, 1);
+  assert.deepEqual((await db.collection(`${conversation}/messages`).where('direction', '==', 'out').get()).docs.map((d) => d.data().delivery), ['failed'], 'kept, and marked as not sent');
+  assert.equal((await read(conversation)).status, 'waiting_staff', 'the customer still waits');
   answer = { ok: true, status: 200, json: async () => ({ messages: [{ id: 'wamid.B' }] }) };
   assert.equal((await reply()).delivery, 'accepted');
   assert.equal(sentTo, '254700000077');
