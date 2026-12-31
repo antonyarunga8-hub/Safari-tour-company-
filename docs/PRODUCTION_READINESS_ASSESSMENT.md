@@ -16,9 +16,9 @@
 
 ## Claims to confirm
 
-All of these were on the site before this work. They were kept, because they are business content.
+**Updated 30 December 2026:** the testimonials, company figures, "guaranteed" sightings and street address are now off the pages in this branch until you confirm them. See [CLAIMS-REGISTER.md](CLAIMS-REGISTER.md). The list below is the original finding.
 
-- Testimonials: ten reviews share five names. They show only until the first real review is approved and are not counted in any average.
+- Testimonials: ten reviews share five names. They are no longer shown and are not counted in any average.
 - "Founded in 2010", "award-winning", "5000+ happy travelers", "50+ expert guides", "15 awards"
 - "Guaranteed" Big Five sightings in the Kenya Big Five safari
 - Address "123 Safari Way", phone and WhatsApp +254 702398699

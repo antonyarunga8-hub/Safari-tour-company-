@@ -139,14 +139,14 @@ App Check is off. Switch it on after the first deployment works.
 
 ## Test results
 
-Commit `fe2e25a`, all code included, on a clean computer: [GitHub check](https://github.com/antonyarunga8-hub/Safari-tour-company-/actions/runs/52705696237), 30 December 2026. **Passed.**
+Commit `b0872e2`, all code included, on a clean computer: [GitHub check](https://github.com/antonyarunga8-hub/Safari-tour-company-/actions/runs/52778253928), 30 December 2026. **Passed.** Later commits on this branch change documents only.
 
 | Check | Result |
 |---|---|
 | Lint, shared header and footer, portal build | Pass |
 | Unit tests | 30 of 30 |
 | Security rules and functions | 94 of 94 (29 new) |
-| Browser tests | 44 of 44, several extended |
+| Browser tests | 45 of 45, several extended |
 
 On the owner's computer the complete server suite and the workflow browser tests did not finish cleanly in one run. Other projects used nearly all its memory, and Windows reported "The paging file is too small". Two GitHub runs during the review failed one test each, both because of the test. One expected the wrong name for an exported file. The other sometimes counted a task left by the test before it. Both tests were corrected and the application was not at fault.
 
