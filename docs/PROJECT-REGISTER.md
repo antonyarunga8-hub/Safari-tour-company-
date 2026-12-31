@@ -1,6 +1,6 @@
 # Project register
 
-31 December 2026, for Phases 3, 4 and 5. **Production was never contacted, and nothing is deployed.** With the owner's approval, pull requests 3 (`bc04e4a`) and 4 (`1843c42`) were merged into `main` on 31 December 2026. GitHub shows the state of pull request 5.
+31 December 2026, for Phases 3, 4 and 5. **Production was never contacted, and nothing is deployed.** With the owner's approval, pull requests 3 (`bc04e4a`), 4 (`1843c42`) and 5 (`d9d44e7`) were merged into `main` on 31 December 2026.
 
 "Verified" means it passed automated tests against local emulators or on GitHub's computers. Outside services were replaced by stand-ins. Nothing here is proven on the live service.
 
@@ -12,7 +12,7 @@
 | 2 | [4](https://github.com/antonyarunga8-hub/Safari-tour-company-/pull/4) | `feat/phase-4-integrations` | Email, WhatsApp, sign-in, schedule, health checks |
 | 3 | [5](https://github.com/antonyarunga8-hub/Safari-tour-company-/pull/5) | `feat/phase-5-insight` | Visits, payment records, posting, reports |
 
-Each branch is built on the one before. Pull request 5 points at `main`. Merge only when the GitHub check on the latest commit is green. Merging does not deploy.
+All three are merged. Merge later ones only when the GitHub check on the latest commit is green. Merging does not deploy.
 
 ## Completed and verified in tests
 
@@ -49,7 +49,7 @@ You enter these yourself, in the untracked environment file or Secret Manager. N
 
 | Service | Why |
 |---|---|
-| Firebase Blaze plan | Functions, the schedule and Storage need it. It has no hard spending limit. See [SCHEDULE-AND-BILLING.md](SCHEDULE-AND-BILLING.md) |
+| Firebase Blaze plan, for the live project and again for staging | Functions, the schedule and Storage need it. It has no hard spending limit. See [SCHEDULE-AND-BILLING.md](SCHEDULE-AND-BILLING.md) |
 | SendGrid, WhatsApp, payment provider | Their own prices. Check them before you decide |
 | Backups | Stored data is charged |
 
@@ -81,10 +81,10 @@ Merging each pull request. Blaze plan and budget alert. Outside accounts. Change
 
 ## What blocks deployment
 
-1. The approvals above, and pull request 5 merged.
+1. The approvals above.
 2. The live Firestore, Storage and sign-in settings checked by you.
 3. Live data exported, current rules saved, backups switched on and one restore tried.
-4. A staging project, or an agreed quiet time. Without staging, the first deployment is the first live test.
+4. The trial run on a staging project, which the owner chose on 31 December 2026. The tools are ready; the owner creates the project: [STAGING.md](STAGING.md).
 5. Smoke tests and someone to watch the logs: [DEPLOYMENT_AND_OPERATIONS_PLAN.md](DEPLOYMENT_AND_OPERATIONS_PLAN.md).
 
 ## Recovery point

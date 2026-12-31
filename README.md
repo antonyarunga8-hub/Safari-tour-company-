@@ -86,6 +86,7 @@ Local work uses emulators and a demo project. It never touches live data.
 | `npm run test:e2e` | Browser, workflow and accessibility tests |
 | `npm run lint` | Checks the functions code |
 | `npm run layout` | Copies the shared navigation and footer into every page |
+| `npm run staging:prepare` | Makes and checks a copy for the staging project. Deploys nothing. See [docs/STAGING.md](docs/STAGING.md) |
 | `npm run snapshots` | Takes JPEG pictures of every screen into `docs/snapshots` |
 | `npm run build` | Builds the staff portal into `public/admin` |
 
@@ -99,7 +100,7 @@ Local work uses emulators and a demo project. It never touches live data.
 | Supplier team | [Supplier guide](docs/guides/SUPPLIERS.md) |
 | Marketing | [Marketing guide](docs/guides/MARKETING.md), [eight-week calendar](docs/EIGHT-WEEK-CALENDAR.md) |
 | Developers | [System reference](docs/SYSTEM-REFERENCE.md), [testing](docs/TESTING_AND_QA_STRATEGY.md) |
-| The owner, before going live | [Project register](docs/PROJECT-REGISTER.md), [production readiness](docs/PRODUCTION-READINESS.md), [data protection](docs/DATA-PROTECTION.md), [integrations](docs/INTEGRATION-REGISTER.md) |
+| The owner, before going live | [Project register](docs/PROJECT-REGISTER.md), [staging trial](docs/STAGING.md), [production readiness](docs/PRODUCTION-READINESS.md), [data protection](docs/DATA-PROTECTION.md), [integrations](docs/INTEGRATION-REGISTER.md) |
 
 Stop `npm run dev` before running the tests that start emulators.
 

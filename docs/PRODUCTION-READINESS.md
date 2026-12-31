@@ -36,7 +36,7 @@ SendGrid and WhatsApp: see [INTEGRATION-REGISTER.md](INTEGRATION-REGISTER.md) an
 
 ## Known limits
 
-- One database region, one hosting site, no separate staging project. Create one before real customers depend on the system.
+- One database region, one hosting site, no staging project yet. Create one and do the trial run in [STAGING.md](STAGING.md) before real customers depend on the system.
 - Portal pages load whole collections. This is fine for thousands of records, not for hundreds of thousands.
 - No bulk email, online payment or two-factor sign-in. Posting works for Facebook only, once connected.
 - Visit counting, payment records and posting are off until an administrator switches them on.

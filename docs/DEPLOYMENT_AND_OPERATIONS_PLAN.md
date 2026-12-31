@@ -2,6 +2,8 @@
 
 Nothing has been deployed. Every command below that names `safari-tour-701eb` changes production.
 
+Do the trial run in [STAGING.md](STAGING.md) first.
+
 ## Before the first deployment
 
 1. Blaze plan active, with a budget alert. Cloud Functions need it.
