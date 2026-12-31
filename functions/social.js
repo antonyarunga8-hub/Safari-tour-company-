@@ -30,7 +30,9 @@ exports.publishSocial = onCall({ timeoutSeconds: 120 }, guarded('publishSocial',
       const first = (await tx.get(db.collection('contentItems').doc(found.dependsOnId))).data();
       if (first && first.status !== 'published') refuse(`"${first.title}" has to be published first.`);
     }
-    const { state } = found.posting || {};
+    const { state, at } = found.posting || {};
+    // Longer than this function may run, so nobody posts again while the first attempt is still under way.
+    if (state === 'sending' && Date.now() - at.toMillis() < 180000) refuse('This item is being posted right now. Try again in a few minutes.');
     if (['sending', 'unknown'].includes(state) && notPosted !== true) refuse('An earlier attempt gave no clear answer. Look on the Page first. If the post is there, add its address.');
     tx.update(ref, { posting: { state: 'sending', at: attempt, by: actor.actorUid } });
     return found;

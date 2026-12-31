@@ -245,8 +245,9 @@ test('emails: each team sees its own, and nobody sees their text', async () => {
 
 test('visits, payments and refunds: only their team reads them, and no browser writes them', async () => {
   await env.withSecurityRulesDisabled(async (context) => {
-    for (const name of ['visitStats', 'payments', 'refunds', 'paymentEvents']) await setDoc(doc(context.firestore(), `${name}/x`), { a: 1 });
-    for (const name of ['finance', 'social']) await setDoc(doc(context.firestore(), `settings/${name}`), { on: false });
+    const db = context.firestore();
+    for (const name of ['visitStats', 'payments', 'refunds', 'paymentEvents']) await setDoc(doc(db, `${name}/x`), { a: 1 });
+    for (const name of ['finance', 'social']) await setDoc(doc(db, `settings/${name}`), { on: false });
   });
   const sees = async (role, paths) => { for (const path of paths) await assertSucceeds(getDoc(doc(as(role).firestore(), path))); };
   const closed = async (db, paths) => { for (const path of paths) await assertFails(getDoc(doc(db, path))); };

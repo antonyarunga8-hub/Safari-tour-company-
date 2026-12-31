@@ -167,6 +167,10 @@ test('social: only approved content, only when connected, and never twice by its
   assert.ok((await all('tasks')).some((t) => /Check whether this was posted/.test(t.title)));
   await refused(post(), /no clear answer/);
   assert.equal(calls, 1);
+  const before = (await read('contentItems/i1')).posting;
+  await db.doc('contentItems/i1').update({ 'posting.state': 'sending', 'posting.at': admin.firestore.Timestamp.now() });
+  await refused(post('marketing_lead', { notPosted: true }), /being posted right now/);
+  await db.doc('contentItems/i1').update({ posting: before });
   let body;
   global.fetch = async (url, options) => { calls++; body = JSON.parse(options.body); return { ok: true, status: 200, json: async () => ({ id: '12345_1' }) }; };
   const race = await Promise.allSettled([post('marketing_lead', { notPosted: true }), post()]);
