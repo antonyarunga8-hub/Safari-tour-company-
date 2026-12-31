@@ -99,7 +99,7 @@ Local work uses emulators and a demo project. It never touches live data.
 | Supplier team | [Supplier guide](docs/guides/SUPPLIERS.md) |
 | Marketing | [Marketing guide](docs/guides/MARKETING.md), [eight-week calendar](docs/EIGHT-WEEK-CALENDAR.md) |
 | Developers | [System reference](docs/SYSTEM-REFERENCE.md), [testing](docs/TESTING_AND_QA_STRATEGY.md) |
-| The owner, before going live | [Production readiness](docs/PRODUCTION-READINESS.md), [data protection](docs/DATA-PROTECTION.md), [integrations](docs/INTEGRATION-REGISTER.md) |
+| The owner, before going live | [Project register](docs/PROJECT-REGISTER.md), [production readiness](docs/PRODUCTION-READINESS.md), [data protection](docs/DATA-PROTECTION.md), [integrations](docs/INTEGRATION-REGISTER.md) |
 
 Stop `npm run dev` before running the tests that start emulators.
 

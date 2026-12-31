@@ -31,6 +31,18 @@ Sign in at `/admin/`. You see only the pages your role includes. The bell shows 
 
 A booking or supplier lists the emails we sent. **Handed over** only means the email service took it. **Delivered** means the customer's mail server took it. If an email did not arrive, you get a task: check the address, then call or write another way. Managers see every email under Email delivery.
 
+## Payments and refunds
+
+Only when an administrator switched payment records on. **The portal moves no money.** It keeps a record of what you did at the bank, on M-Pesa or in cash.
+
+1. Open the booking and press **Record payment**. Copy the reference exactly. The same reference cannot be entered twice.
+2. To give money back, press **Ask for a refund**. A different manager approves or declines it under Payment records.
+3. The manager sends the money, then presses **Record as sent**.
+4. A wrong entry is corrected by a manager and stays visible.
+5. **Check against a statement:** managers paste references and amounts from the bank and see what is missing. Nothing is changed.
+
+Recording a payment does not confirm the trip. When a paid trip is cancelled, a task reminds you to decide about the money.
+
 ## WhatsApp care
 
 - Until the Business Platform is connected, send messages in WhatsApp yourself, then press **I sent this**.

@@ -41,8 +41,8 @@ Prices, booking terms and the cancellation policy were not changed.
 | Not done | Reason |
 |---|---|
 | Deployment, live test, Google sign-in, real email, real WhatsApp | Need your approval and accounts |
-| Online payment | You asked to keep it off. The design is in [PAYMENTS-ARCHITECTURE.md](PAYMENTS-ARCHITECTURE.md) |
-| Posting to social networks, bulk email, visitor analytics | Need accounts and, for some, paid plans. Staff post and record results |
+| Online payment | You asked to keep it off. The state is in [PAYMENTS-ARCHITECTURE.md](PAYMENTS-ARCHITECTURE.md) |
+| Real Facebook posts, other networks, bulk email | Need accounts and, for some, paid plans. Staff post and record results |
 | Automatic count of rooms, vehicles and guides | Not built. Staff check availability before confirming |
 | Major library upgrades | Not needed for a fault we could reach, and risky inside this change |
 | Real team photos, offers, biographies and testimonials | Only you can supply them. None were invented |

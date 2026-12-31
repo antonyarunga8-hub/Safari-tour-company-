@@ -21,7 +21,7 @@ Idea → Draft → In review → Approved → Published. Only a marketing lead, 
 
 1. Fill in the brief, audience, text, call to action and photo needs. Give each job to someone with a due date.
 2. Send for review. The reviewer approves or asks for changes.
-3. Post it yourself on the platform. **The portal does not post to social networks.**
+3. Post it yourself on the platform. If your Facebook Page is connected and posting is switched on, a marketing lead can post an approved Facebook item from the portal instead.
 4. Press **Mark as published** and add the address of the post.
 5. After a few days, copy the numbers from the platform with **Enter results**. Never estimate them.
 
@@ -30,5 +30,9 @@ Idea → Draft → In review → Approved → Published. Only a marketing lead, 
 ## Results
 
 On an approved item, copy the tracked link with its button and use that link in the post. Requests that come through it count for the campaign. Leads and bookings come from our records; reach and engagement come from what you entered.
+
+If visit counting is switched on, Reports and Campaigns also show visits. These cover only visitors who agreed to be counted, so the real number is higher.
+
+If a post gives "no clear answer", look on the Page before you try again. It may already be there.
 
 The starter plan is in [EIGHT-WEEK-CALENDAR.md](../EIGHT-WEEK-CALENDAR.md).
