@@ -1,12 +1,11 @@
 import { useState } from 'react';
-import { Compass } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { Alert, Button, Field } from '../components/ui';
 
 function Screen({ title, children }) {
   return (
     <main className="min-h-screen bg-stone-900 flex flex-col items-center justify-center p-4">
-      <span className="w-14 h-14 rounded-2xl bg-savanna-400 flex items-center justify-center text-safari-950 mb-4"><Compass className="w-8 h-8" aria-hidden="true" /></span>
+      <img src="/assets/brand/logo-primary-dark.svg" alt="Wild Safari Tours" width="196" height="160" className="mb-5" />
       <h1 className="text-2xl font-bold text-white mb-6">{title}</h1>
       <div className="w-full max-w-md bg-white rounded-2xl p-6 sm:p-8 space-y-5">{children}</div>
       <a href="/" className="mt-6 text-sm text-stone-200 underline">Back to the website</a>
