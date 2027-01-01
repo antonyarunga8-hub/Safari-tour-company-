@@ -20,7 +20,7 @@ Branch `feat/phase-3-platform-completion`, 29 December 2026.
 | 7 Marketing | Complete as a tool. 64 drafts, nobody assigned, nothing posted |
 | 8 Automation | 16 rules complete in tests. The live clock has never fired |
 | 9 Staff portal | Complete. Seven roles plus administrator, allowed and refused access tested |
-| 10 Quality | Test results in [TESTING_AND_QA_STRATEGY.md](TESTING_AND_QA_STRATEGY.md), pictures in [snapshots](snapshots/README.md) |
+| 10 Quality | Test results in [TESTING_AND_QA_STRATEGY.md](TESTING_AND_QA_STRATEGY.md), pictures in [screenshots](../assets/screenshots/README.md) |
 
 The state of every single feature is in [FEATURE-COMPLETION-MATRIX.md](FEATURE-COMPLETION-MATRIX.md).
 

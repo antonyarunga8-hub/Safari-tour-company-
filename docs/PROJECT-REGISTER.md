@@ -1,6 +1,6 @@
 # Project register
 
-31 December 2026, for Phases 3, 4 and 5. **Production was never contacted, and nothing is deployed.** With the owner's approval, pull requests 3 (`bc04e4a`), 4 (`1843c42`) and 5 (`d9d44e7`) were merged into `main` on 31 December 2026.
+1 January 2027, for Phases 3, 4 and 5, staging and the brand. **Production was never contacted, and nothing is deployed.** With the owner's approval, pull requests 3 (`bc04e4a`), 4 (`1843c42`), 5 (`d9d44e7`) and 6 (`b285683`) were merged into `main` on 31 December 2026.
 
 "Verified" means it passed automated tests against local emulators or on GitHub's computers. Outside services were replaced by stand-ins. Nothing here is proven on the live service.
 
@@ -11,8 +11,10 @@
 | 1 | [3](https://github.com/antonyarunga8-hub/Safari-tour-company-/pull/3) | `feat/phase-3-platform-completion` | Platform completion and acceptance fixes |
 | 2 | [4](https://github.com/antonyarunga8-hub/Safari-tour-company-/pull/4) | `feat/phase-4-integrations` | Email, WhatsApp, sign-in, schedule, health checks |
 | 3 | [5](https://github.com/antonyarunga8-hub/Safari-tour-company-/pull/5) | `feat/phase-5-insight` | Visits, payment records, posting, reports |
+| 4 | [6](https://github.com/antonyarunga8-hub/Safari-tour-company-/pull/6) | `feat/staging-environment` | Tools and guide for a staging project |
+| 5 | Open for review | `feat/wild-safari-brand-readme-assets` | Logo, README, documents, screenshots |
 
-All three are merged. Merge later ones only when the GitHub check on the latest commit is green. Merging does not deploy.
+The first four are merged. Merge the last one only when the GitHub check on the latest commit is green. Merging does not deploy.
 
 ## Completed and verified in tests
 
@@ -111,4 +113,4 @@ It holds code only. **It is not a backup of the live database.**
 
 ## Pictures
 
-[The snapshots](snapshots/README.md): 195 JPEG pictures, all retaken on 31 December 2026 from the Phase 5 branch. They use demo records in a local test database. The question shown to website visitors has no picture, because visit counting is off.
+[The screenshots](../assets/screenshots/README.md) were all retaken on 1 January 2027 with the new logo. They use demo records in a test database. The question shown to website visitors has no picture, because visit counting is off.
