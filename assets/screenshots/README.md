@@ -1,6 +1,6 @@
 # Screenshots
 
-208 JPEG pictures taken on 2027-01-01 from this branch running on local emulators. **They do not show the live site.**
+211 JPEG pictures taken on 2027-01-01 from this branch running on local emulators. **They do not show the live site.**
 
 Sizes: desktop 1366 px, tablet 820 px, mobile 390 px.
 
@@ -30,6 +30,8 @@ To take them again: `npm run snapshots`. It replaces this index.
 | Unknown page | [open](public/state-page-not-found-desktop.jpg) | [open](public/state-page-not-found-tablet.jpg) | [open](public/state-page-not-found-mobile.jpg) |
 | Unknown safari | [open](public/state-safari-not-found-desktop.jpg) | [open](public/state-safari-not-found-tablet.jpg) | [open](public/state-safari-not-found-mobile.jpg) |
 | Search without results | [open](public/state-no-results-desktop.jpg) | [open](public/state-no-results-tablet.jpg) | [open](public/state-no-results-mobile.jpg) |
+| Home, first screen | [open](public/homepage-top-desktop.jpg) | Not taken | Not taken |
+| Safari page, first screen | [open](public/package-detail-top-desktop.jpg) | Not taken | Not taken |
 | Home in dark colours | [open](public/homepage-dark-desktop.jpg) | Not taken | Not taken |
 | Message sent | [open](public/enquiry-sent-desktop.jpg) | [open](public/enquiry-sent-tablet.jpg) | [open](public/enquiry-sent-mobile.jpg) |
 | Menu | Not taken | [open](public/navigation-menu-tablet.jpg) | [open](public/navigation-menu-mobile.jpg) |
@@ -44,6 +46,7 @@ To take them again: `npm run snapshots`. It replaces this index.
 | Request received, not confirmed | [open](booking/request-4-received-desktop.jpg) | [open](booking/request-4-received-tablet.jpg) | [open](booking/request-4-received-mobile.jpg) |
 | Customer account | [open](booking/customer-trips-desktop.jpg) | [open](booking/customer-trips-tablet.jpg) | [open](booking/customer-trips-mobile.jpg) |
 | Customer reads a quote | [open](booking/customer-quote-desktop.jpg) | [open](booking/customer-quote-tablet.jpg) | [open](booking/customer-quote-mobile.jpg) |
+| Customer reads a quote, first screen | [open](booking/customer-quote-top-desktop.jpg) | Not taken | Not taken |
 | Customer's confirmed trip | [open](booking/customer-trip-desktop.jpg) | [open](booking/customer-trip-tablet.jpg) | [open](booking/customer-trip-mobile.jpg) |
 | Bookings and quotes | [open](booking/staff-bookings-desktop.jpg) | [open](booking/staff-bookings-tablet.jpg) | [open](booking/staff-bookings-mobile.jpg) |
 | Quote accepted, ready to confirm | [open](booking/staff-quote-accepted-desktop.jpg) | [open](booking/staff-quote-accepted-tablet.jpg) | [open](booking/staff-quote-accepted-mobile.jpg) |

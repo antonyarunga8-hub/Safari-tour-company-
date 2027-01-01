@@ -191,6 +191,11 @@ const websiteDetails = async (page, size) => {
     await page.waitForTimeout(500);
     await shoot(page, 'public', size, 'navigation-menu', 'Menu', false);
   } else {
+    await shoot(page, 'public', size, 'homepage-top', 'Home, first screen', false);
+    await page.goto(`${BASE}/package-detail.html?slug=kenya-big-five`);
+    await page.locator('#start-booking-btn').waitFor();
+    await shoot(page, 'public', size, 'package-detail-top', 'Safari page, first screen', false);
+    await page.goto(`${BASE}/`);
     // Small screens have no button for dark colours.
     await page.locator('#theme-toggle').click();
     await shoot(page, 'public', size, 'homepage-dark', 'Home in dark colours', false);
@@ -245,6 +250,7 @@ const customerJourney = async (page, size) => {
     await page.goto(`${BASE}/trip.html#${id}`);
     await page.locator('#trip .trip-facts').first().waitFor();
     await step(name, title, true);
+    if (size === 'desktop' && name === 'customer-quote') await step('customer-quote-top', 'Customer reads a quote, first screen');
   }
 };
 

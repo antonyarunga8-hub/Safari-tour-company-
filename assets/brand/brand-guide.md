@@ -41,9 +41,9 @@ The website and portal keep their own colours: safari green `#2D5016`, gold `#D4
 |---|---|
 | Logo | Montserrat Bold and SemiBold, drawn as shapes, so no font is needed |
 | Website | Outfit for headings, Inter for text |
-| Staff portal | Playfair Display and Plus Jakarta Sans |
+| Staff portal | Playfair Display for headings, the computer's own font for text |
 
-All are open fonts.
+Montserrat, Outfit, Inter and Playfair Display are open fonts.
 
 ## Space and size
 

@@ -24,14 +24,18 @@ Wild Safari Tours is a tour business in Nairobi, Kenya, offering safaris in Keny
 
 These are real screenshots of this version running on a test computer. People, bookings and suppliers named "Demo" are test records. All pictures, with sizes and dates, are in the [screenshot index](assets/screenshots/README.md).
 
-<p align="center"><img src="assets/screenshots/public/destinations-desktop.jpg" alt="Destinations page of the website" width="100%"></p>
+<p align="center"><img src="assets/screenshots/public/homepage-top-desktop.jpg" alt="Homepage of the website" width="100%"></p>
 
 ### Website and customer journey
 
 <table>
   <tr>
-    <td width="50%"><img src="assets/screenshots/public/package-detail-desktop.jpg" alt="Safari page with itinerary, price and extras"><br><sub><b>Safari page.</b> Itinerary, price, what is included, optional extras.</sub></td>
-    <td width="50%"><img src="assets/screenshots/booking/request-2-travellers-desktop.jpg" alt="Booking request, travellers step"><br><sub><b>Booking request.</b> Always shown as a request, never as confirmed.</sub><br><br><img src="assets/screenshots/booking/request-4-received-desktop.jpg" alt="Booking request received"><br><sub><b>Received.</b> The traveller gets a reference number.</sub><br><br><img src="assets/screenshots/booking/customer-quote-desktop.jpg" alt="Customer reading a quote"><br><sub><b>Quote.</b> Read and accepted on a private page.</sub></td>
+    <td width="50%"><img src="assets/screenshots/public/package-detail-top-desktop.jpg" alt="Safari page with price and highlights"><br><sub><b>Safari page.</b> Itinerary, price, what is included, optional extras.</sub></td>
+    <td width="50%"><img src="assets/screenshots/booking/request-2-travellers-desktop.jpg" alt="Booking request, travellers step"><br><sub><b>Booking request.</b> Four short steps, no payment.</sub></td>
+  </tr>
+  <tr>
+    <td><img src="assets/screenshots/booking/request-4-received-desktop.jpg" alt="Booking request received"><br><sub><b>Received.</b> A reference number, and clear words that nothing is confirmed yet.</sub></td>
+    <td><img src="assets/screenshots/booking/customer-quote-top-desktop.jpg" alt="Customer reading a quote"><br><sub><b>Quote.</b> Read and accepted on a private page.</sub></td>
   </tr>
 </table>
 
