@@ -190,11 +190,12 @@ const websiteDetails = async (page, size) => {
     await page.locator('#hamburger').click();
     await page.waitForTimeout(500);
     await shoot(page, 'public', size, 'navigation-menu', 'Menu', false);
-    await page.goto(`${BASE}/`);
+  } else {
+    // Small screens have no button for dark colours.
+    await page.locator('#theme-toggle').click();
+    await shoot(page, 'public', size, 'homepage-dark', 'Home in dark colours', false);
+    await page.locator('#theme-toggle').click();
   }
-  await page.locator('#theme-toggle').click();
-  await shoot(page, 'public', size, 'homepage-dark', 'Home in dark colours', false);
-  await page.locator('#theme-toggle').click();
   await page.goto(`${BASE}/contact.html`);
   const form = page.locator('#contact-form');
   await form.getByLabel('Name').first().fill('Demo Visitor');
