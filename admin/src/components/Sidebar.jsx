@@ -1,4 +1,4 @@
-import { Compass, ExternalLink, LogOut, X } from 'lucide-react';
+import { ExternalLink, LogOut, X } from 'lucide-react';
 import { Fragment } from 'react';
 import { useAuth } from '../hooks/useAuth';
 
@@ -9,10 +9,9 @@ export default function Sidebar({ pages, current, badges, open, onClose }) {
       {open && <div className="fixed inset-0 bg-stone-900/60 z-40 lg:hidden" onClick={onClose} aria-hidden="true" />}
       <aside aria-label="Portal" className={`fixed inset-y-0 left-0 z-50 w-72 bg-safari-900 text-stone-100 flex flex-col transition-transform lg:visible lg:translate-x-0 ${open ? 'translate-x-0' : 'invisible -translate-x-full'}`}>
         <div className="p-6 border-b border-safari-800 flex items-center gap-3">
-          <span className="w-10 h-10 rounded-xl bg-savanna-400 flex items-center justify-center text-safari-950"><Compass className="w-6 h-6" aria-hidden="true" /></span>
           <span className="flex-1">
-            <span className="block font-serif text-lg font-bold text-white leading-tight">Wild Safari</span>
-            <span className="text-xs font-semibold text-savanna-300">Staff portal</span>
+            <img src="/assets/brand/logo-horizontal-dark.svg" alt="Wild Safari Tours" width="198" height="48" />
+            <span className="block mt-2 text-xs font-semibold text-savanna-300">Staff portal</span>
           </span>
           <button type="button" aria-label="Close menu" className="p-2 rounded-lg hover:bg-safari-800 lg:hidden" onClick={onClose}><X className="w-5 h-5" /></button>
         </div>

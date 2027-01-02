@@ -330,12 +330,12 @@ blockquote {
   gap: var(--spacing-sm);
   transition: color var(--transition-fast);
 }
-.nav-logo svg {
-  fill: var(--color-secondary);
-  width: 32px;
-  height: 32px;
-}
-.navbar.scrolled .nav-logo { color: var(--color-text); }
+.nav-logo img { width: auto; height: 48px; }
+/* The logo has one drawing for light and one for dark backgrounds. Over photos the dark one shows. */
+.on-light { display: none; }
+:root:not([data-theme="dark"]) :is(.navbar.scrolled, body:not(.has-hero) .navbar, .auth-logo) .on-light { display: block; }
+:root:not([data-theme="dark"]) :is(.navbar.scrolled, body:not(.has-hero) .navbar, .auth-logo) .on-dark { display: none; }
+.auth-logo { display: flex; justify-content: center; margin-bottom: 10px; }
 
 .nav-menu {
   display: flex;
@@ -1119,7 +1119,7 @@ textarea.form-control { resize: vertical; min-height: 100px; }
   gap: var(--spacing-sm);
   margin-bottom: var(--spacing-md);
 }
-.footer-logo svg { fill: var(--color-secondary); width: 32px; height: 32px; }
+.footer-logo img { width: auto; height: 64px; }
 
 .footer-desc { color: #B8AFA3; margin-bottom: var(--spacing-lg); }
 
@@ -1464,7 +1464,6 @@ textarea.form-control { resize: vertical; min-height: 100px; }
 
 /* Pages without a photo header get a solid bar and room beneath it */
 body:not(.has-hero) .navbar { background-color: var(--color-bg); box-shadow: var(--shadow-sm); }
-body:not(.has-hero) .nav-logo,
 body:not(.has-hero) .nav-link { color: var(--color-text); }
 body:not(.has-hero) .hamburger span { background-color: var(--color-text); }
 body:not(.has-hero) main { padding-top: 5rem; }

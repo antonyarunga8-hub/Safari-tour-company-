@@ -51,4 +51,4 @@ Administrators can do everything, and only they can delete records, manage acces
 - Unconnected services say "not connected" and never report success.
 - Older testimonials and company claims were on the site. They are now held back until the owner confirms them, in [CLAIMS-REGISTER.md](CLAIMS-REGISTER.md). See also [PRODUCTION_READINESS_ASSESSMENT.md](PRODUCTION_READINESS_ASSESSMENT.md).
 
-Pictures of every screen: [snapshots](snapshots/README.md).
+Pictures of every screen: [screenshots](../assets/screenshots/README.md).

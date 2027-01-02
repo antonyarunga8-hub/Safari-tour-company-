@@ -7,6 +7,8 @@ const adminEmail = () => process.env.ADMIN_EMAIL || '';
 const fromEmail = () => process.env.MAIL_FROM || '';
 const configured = () => Boolean(apiKey() && adminEmail() && fromEmail());
 const PORTAL = 'https://safari-tour-701eb.web.app/admin/';
+// PNG, because many mail programs do not show SVG. The name is read when pictures are blocked.
+const LOGO = 'https://safari-tour-701eb.web.app/assets/brand/email-logo.png';
 
 const escapeHtml = (value) => String(value === undefined || value === null ? '' : value)
   .replace(/&/g, '&amp;')
@@ -42,7 +44,7 @@ const attempt = async (message) => {
 
 const layout = (heading, body) => `
   <div style="font-family: Arial, sans-serif; color: #1A1A1A; max-width: 600px;">
-    <h1 style="color: #2D5016;">Wild Safari Tours</h1>
+    <h1 style="color: #2D5016;"><img src="${LOGO}" alt="Wild Safari Tours" width="220" style="border:0;max-width:100%;"></h1>
     <h2>${escapeHtml(heading)}</h2>
     ${body}
   </div>`;

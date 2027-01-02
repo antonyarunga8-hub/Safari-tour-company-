@@ -106,7 +106,11 @@ test('emails escape customer input and never claim a request is confirmed', () =
     customer: { name: '<img src=x onerror=alert(1)>', email: 'a@b.co', phone: '1' }, specialRequests: '<script>1</script>',
   };
   const received = bookingReceived(data);
-  assert.ok(!received.html.includes('<img'));
+  // The only picture is our own logo. What the customer typed stays text.
+  const pictures = received.html.match(/<img[^>]*>/g);
+  assert.equal(pictures.length, 1);
+  assert.match(pictures[0], /^<img src="https:\/\/safari-tour-701eb\.web\.app\/assets\/brand\/email-logo\.png" alt="Wild Safari Tours"/);
+  assert.match(received.html, /&lt;img src=x onerror=alert\(1\)&gt;/);
   assert.match(received.html, /not a confirmation yet/);
   assert.match(received.html, /USD 3,000/);
   assert.ok(!bookingAlert(data).html.includes('<script>'));
